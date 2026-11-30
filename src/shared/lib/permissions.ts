@@ -18,7 +18,8 @@ export function canView(user: User | null, service: Service): boolean {
  if (user.position == null || names.length === 0 || names.includes("admin")) return true;
  return required.some(role => names.includes(role));
 }
-export const STORE_DEPENDENT_SERVICES: readonly string[] = ["orders", "receipts"];
+// «Уценка» (markdown) is for every user of a store, it needs the store chosen.
+export const STORE_DEPENDENT_SERVICES: readonly string[] = ["orders", "receipts", "markdown"];
 export function canViewWithStore(user: User | null, service: Service, hasStore: boolean): boolean {
  return (!STORE_DEPENDENT_SERVICES.includes(service) || hasStore) && canView(user, service);
 }

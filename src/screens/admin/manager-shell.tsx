@@ -1,0 +1,156 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { useTheme } from "@/shared/lib/use-theme";
+import { roleTitle, serviceOpen, serviceRefused } from "./manager-access";
+import { AccessMessage, useManagerAccess } from "./manager-page";
+import "../equipment/equipment.css";
+
+// The pages of the manager role share this layout (from the «Оболочка офисных сервисов» prototype): a dark side
+// panel with the current service on top, its menu, the services to switch to and the profile at the bottom (the
+// theme and signing out are in its popup). The panel collapses to icons with tooltips; on a phone it slides in.
+const icons = {
+ stoppers: "<path d=\"M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z\"/><circle cx=\"7.5\" cy=\"7.5\" r=\"1.5\"/>",
+ stores: "<path d=\"M3 9l1.5-5h15L21 9M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM5 13v8h14v-8M10 21v-5h4v5\"/>",
+ types: "<path d=\"M4 5h16M4 12h16M4 19h16\"/><circle cx=\"7\" cy=\"5\" r=\"1\"/><circle cx=\"7\" cy=\"12\" r=\"1\"/><circle cx=\"7\" cy=\"19\" r=\"1\"/>",
+ models: "<rect x=\"5\" y=\"2.5\" width=\"14\" height=\"19\" rx=\"1.5\"/><path d=\"M5 9h14M5 15h14M16 5v2\"/>",
+ groups: "<path d=\"M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10\"/>",
+} as const;
+const glyphs = {
+ equipment: "<rect x=\"3\" y=\"4\" width=\"18\" height=\"12\" rx=\"2\"/><path d=\"M8 20h8M12 16v4\"/>",
+ home: "<path d=\"M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6\"/>",
+ out: "<path d=\"M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4\"/><path d=\"M10 17l5-5-5-5M15 12H3\"/>",
+ sun: "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>",
+ moon: "<path d=\"M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z\"/>",
+ chevron: "<path d=\"M9 6l6 6-6 6\"/>",
+ left: "<path d=\"M15 6l-6 6 6 6\"/>",
+ menu: "<path d=\"M4 7h16M4 12h16M4 17h16\"/>",
+ close: "<path d=\"M6 6l12 12M18 6L6 18\"/>",
+} as const;
+export type MenuKey = keyof typeof icons;
+// The equipment sections live on /equipment and are chosen by ?section= (a store of «Оборудование» — by ?store=).
+export const equipmentSections = ["stores", "types", "models", "groups"] as const;
+export type EquipmentSection = typeof equipmentSections[number];
+// roles: the office roles that open the service (admins open all); adminOnly: for admins only (the equipment). RMS checks it too.
+type Service = { key: string; name: string; note: string; color: string; icon: string; href: string; adminOnly?: boolean; roles?: readonly string[]; items: { key: MenuKey; label: string; href: string }[] };
+const services: Service[] = [
+ { key: "stoppers", name: "Стопперы", note: "Акционные товары", color: "#C8641A", icon: icons.stoppers, href: "/stoppers", roles: ["manager"], items: [{ key: "stoppers", label: "Управление стопперами", href: "/stoppers" }] },
+ { key: "equipment", name: "Оборудование", note: "Точки и справочники", color: "#1D5FA8", icon: glyphs.equipment, href: "/equipment?section=stores", adminOnly: true, items: [
+  { key: "stores", label: "Оборудование", href: "/equipment?section=stores" }, { key: "types", label: "Типы оборудования", href: "/equipment?section=types" },
+  { key: "models", label: "Модели оборудования", href: "/equipment?section=models" }, { key: "groups", label: "Группы хранения", href: "/equipment?section=groups" }] },
+];
+export function NavIcon({ markup }: { markup: string }) {
+ // The markup is a constant of the icon set.
+ return <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: markup }} />;
+}
+const ServiceIcon = ({ service }: { service: Service }) => <span className="eq-sico" style={{ background: service.color }}><NavIcon markup={service.icon} /></span>;
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(v => v[0]?.toUpperCase() ?? "").join("") || "?";
+
+// The collapsed panel is remembered in the browser.
+const collapsedKey = "equipment-side-collapsed";
+const collapsedEvent = "equipment-side-collapsed";
+function subscribeCollapsed(changed: () => void) {
+ window.addEventListener(collapsedEvent, changed);
+ window.addEventListener("storage", changed);
+ return () => { window.removeEventListener(collapsedEvent, changed); window.removeEventListener("storage", changed); };
+}
+function setCollapsedStored(value: boolean) {
+ localStorage.setItem(collapsedKey, value ? "1" : "0");
+ window.dispatchEvent(new Event(collapsedEvent));
+}
+const phone = () => window.matchMedia("(max-width:820px)").matches;
+
+export function ManagerShell({ active, title, counts = {}, children }: { active: MenuKey; title: string; counts?: Partial<Record<MenuKey, number>>; children: (access: ReturnType<typeof useManagerAccess>) => ReactNode }) {
+ const access = useManagerAccess();
+ const { isDark, toggleTheme } = useTheme();
+ const collapsed = useSyncExternalStore(subscribeCollapsed, () => localStorage.getItem(collapsedKey) === "1", () => false);
+ const [mobileOpen, setMobileOpen] = useState(false);
+ // The profile popup with its place: next to the profile, upwards (on a phone — across the panel).
+ const [profile, setProfile] = useState<CSSProperties | null>(null);
+ const profileOpen = profile !== null;
+ const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null);
+ const profileRef = useRef<HTMLButtonElement>(null);
+ const popRef = useRef<HTMLDivElement>(null);
+ const current = services.find(s => s.items.some(i => i.key === active)) ?? services[0];
+ // A manager sees only the services open to the role; an admin-only page opened by a manager is refused.
+ const available = services.filter(s => serviceOpen(s, access.state, access.roles));
+ const refused = serviceRefused(current, access.state, access.roles);
+ const roleName = roleTitle(access.state, access.roles);
+
+ // The profile popup closes on a click elsewhere and on Escape; it opens next to the profile, upwards.
+ useEffect(() => {
+  if (!profileOpen) return;
+  const click = (e: globalThis.MouseEvent) => { const t = e.target as Node; if (!popRef.current?.contains(t) && !profileRef.current?.contains(t)) setProfile(null); };
+  const key = (e: KeyboardEvent) => { if (e.key === "Escape") { setProfile(null); profileRef.current?.focus(); } };
+  document.addEventListener("mousedown", click);
+  document.addEventListener("keydown", key);
+  popRef.current?.querySelector<HTMLElement>("button, a")?.focus();
+  return () => { document.removeEventListener("mousedown", click); document.removeEventListener("keydown", key); };
+ }, [profileOpen]);
+ useEffect(() => {
+  if (!mobileOpen) return;
+  const key = (e: KeyboardEvent) => { if (e.key === "Escape") setMobileOpen(false); };
+  document.addEventListener("keydown", key);
+  return () => document.removeEventListener("keydown", key);
+ }, [mobileOpen]);
+ function toggleProfile() {
+  setTip(null);
+  if (profile) { setProfile(null); return; }
+  const r = profileRef.current?.getBoundingClientRect();
+  if (!r) return;
+  setProfile(phone() ? { left: 12, width: 248, bottom: window.innerHeight - r.top + 8 } : { left: r.right + 10, bottom: Math.max(12, window.innerHeight - r.bottom) });
+ }
+ // Tooltips name the items of the collapsed panel.
+ function showTip(e: MouseEvent<HTMLElement>) {
+  const el = (e.target as HTMLElement).closest<HTMLElement>("[data-tip]");
+  if (!el || !collapsed || profileOpen || phone()) { setTip(null); return; }
+  const r = el.getBoundingClientRect();
+  setTip(v => v && v.text === el.dataset.tip && v.y === r.top + r.height / 2 ? v : { text: el.dataset.tip ?? "", x: r.right + 10, y: r.top + r.height / 2 });
+ }
+ const toggleCollapsed = () => { setCollapsedStored(!collapsed); setTip(null); };
+ const close = () => setMobileOpen(false);
+
+ return <div className={`eq-app${collapsed ? " collapsed" : ""}${mobileOpen ? " open" : ""}`}>
+  <aside className="eq-side" aria-label="Навигация" onMouseOver={showTip} onMouseLeave={() => setTip(null)}>
+   <div className="eq-top">
+    <div className="eq-cur" data-tip={current.name}><ServiceIcon service={current} /><span className="eq-st eq-lbl"><b>{current.name}</b><small>{current.note}</small></span></div>
+    <button type="button" className="eq-ibtn eq-colbtn" aria-label={collapsed ? "Развернуть панель" : "Свернуть панель"} data-tip={collapsed ? "Развернуть панель" : "Свернуть панель"} onClick={toggleCollapsed}><NavIcon markup={collapsed ? glyphs.chevron : glyphs.left} /></button>
+    <button type="button" className="eq-ibtn eq-mclose" aria-label="Закрыть меню" onClick={close}><NavIcon markup={glyphs.close} /></button>
+   </div>
+   <nav className="eq-nav" aria-label="Разделы">
+    {!refused && current.items.map(item => <Link key={item.key} href={item.href} className={active === item.key ? "on" : ""} aria-current={active === item.key ? "page" : undefined} data-tip={item.label} onClick={close}>
+     <NavIcon markup={icons[item.key]} /><span className="eq-lbl">{item.label}</span>{counts[item.key] !== undefined && <span className="eq-cnt">{counts[item.key]}</span>}
+    </Link>)}
+   </nav>
+   <div className="eq-foot">
+    <div className="eq-dock"><div className="eq-dock-h eq-lbl">Сервисы</div>
+     <div className="eq-dock-row">{available.map(s => <Link key={s.key} href={s.href} className={`eq-dk${s.key === current.key ? " on" : ""}`} aria-label={s.name} aria-current={s.key === current.key ? "true" : undefined} data-tip={s.name} title={collapsed ? undefined : s.name} onClick={close}><ServiceIcon service={s} /></Link>)}</div>
+    </div>
+    <div className="eq-sep" />
+    <button ref={profileRef} type="button" className={`eq-me${profileOpen ? " open" : ""}`} aria-haspopup="menu" aria-expanded={profileOpen} data-tip={access.name || "Профиль"} onClick={toggleProfile}>
+     <span className="eq-ava">{initials(access.name)}</span><span className="eq-st eq-lbl"><b>{access.name || "Пользователь"}</b><small>{roleName}</small></span><span className="eq-chev eq-lbl"><NavIcon markup={glyphs.chevron} /></span>
+    </button>
+   </div>
+  </aside>
+  {mobileOpen && <div className="eq-ovl eq-side-ovl" onClick={close} />}
+  {profile && <div ref={popRef} className="eq-pop" role="menu" aria-label="Профиль" style={profile}>
+   <div className="eq-ph"><span className="eq-ava big">{initials(access.name)}</span><div><b>{access.name || "Пользователь"}</b><small>{roleName}</small></div></div>
+   <div className="eq-pb">
+    <div className="eq-themerow"><span>Тема</span><div className="eq-seg" role="radiogroup" aria-label="Тема">
+     <button type="button" role="radio" aria-checked={!isDark} className={isDark ? "" : "on"} onClick={() => { if (isDark) toggleTheme(); }}><NavIcon markup={glyphs.sun} />Светлая</button>
+     <button type="button" role="radio" aria-checked={isDark} className={isDark ? "on" : ""} onClick={() => { if (!isDark) toggleTheme(); }}><NavIcon markup={glyphs.moon} />Тёмная</button>
+    </div></div>
+    <hr />
+    {access.state === "admin" && <Link className="eq-mi" role="menuitem" href="/"><NavIcon markup={glyphs.home} />На главную</Link>}
+    {access.allowed && <button type="button" className="eq-mi danger" role="menuitem" disabled={access.leaving} onClick={() => { setProfile(null); void access.signOut(); }}><NavIcon markup={glyphs.out} />{access.leaving ? "Выход…" : "Выйти"}</button>}
+   </div>
+  </div>}
+  {tip && <div className="eq-tip" style={{ left: tip.x, top: tip.y }}>{tip.text}</div>}
+  <main className="eq-main">
+   <div className="eq-topbar"><button type="button" className="eq-ibtn" aria-label="Открыть меню" onClick={() => setMobileOpen(true)}><NavIcon markup={glyphs.menu} /></button><b>{title}</b></div>
+   {refused ? <div className="eq-access"><section className="admin-panel"><h2>Доступ ограничен</h2><p>Раздел «{current.name}» {current.adminOnly ? "доступен только администраторам" : "вашей роли недоступен"}.</p>{available[0] && <p><Link href={available[0].href}>Перейти: {available[0].name}</Link></p>}</section></div>
+    : access.allowed ? children(access) : <div className="eq-access"><AccessMessage access={access} /></div>}
+  </main>
+ </div>;
+}
