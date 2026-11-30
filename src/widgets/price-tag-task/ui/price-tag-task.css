@@ -27,7 +27,9 @@
 .price-tag-task-found small{display:block;font-weight:400;color:var(--muted);font-size:11.5px}
 .price-tag-task-found em{font-style:normal;font-size:12px;font-weight:700;color:var(--pt-accent)}
 .price-tag-task-body{flex:1;min-height:0;overflow:auto;padding:0 15px 10px}
-.price-tag-task-row{display:grid;grid-template-columns:22px 1fr 340px 128px;gap:4px 12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--border)}
+/* The columns: check, product, the dates of the task and of the last print, then the tag as 2 × 2 (a subgrid of
+   the last two columns): the price over the tag type, the quantity over the unit. */
+.price-tag-task-row{display:grid;grid-template-columns:22px minmax(0,1fr) 150px 196px 128px;gap:4px 12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--border)}
 .price-tag-task-row.head{position:sticky;top:0;z-index:1;background:var(--panel);padding:8px 0 6px;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700}
 .price-tag-task-row .r{text-align:right}
 .price-tag-task-row .check{display:grid;place-items:center}
@@ -58,15 +60,15 @@
 .price-tag-task-filter button span{color:var(--muted);font-variant-numeric:tabular-nums;margin-left:3px}
 .price-tag-task-filter button[aria-pressed="true"]{border-color:var(--pt-accent);background:color-mix(in srgb,var(--pt-accent) 12%,var(--panel));color:var(--pt-accent)}
 .price-tag-task-warn{color:var(--pt-crit)}
-.price-tag-task-tag{min-width:0}
-.price-tag-task-tag .controls{display:flex;gap:6px;align-items:center}
-.price-tag-task-tag .controls .price-tag-task-type{flex:1;min-width:0}
-.price-tag-task-price{flex:none;width:96px;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;line-height:1.15;font-variant-numeric:tabular-nums;text-align:right}
+.price-tag-task-dates{display:grid;gap:5px;font-size:12px;font-variant-numeric:tabular-nums;color:var(--text)}
+.price-tag-task-dates small{display:block;font-size:10.5px;color:var(--muted)}
+.price-tag-task-tag{grid-column:span 2;display:grid;grid-template-columns:subgrid;row-gap:6px;align-items:center;min-width:0}
+.price-tag-task-price{min-height:28px;display:flex;align-items:baseline;gap:7px;line-height:1.15;font-variant-numeric:tabular-nums}
 .price-tag-task-price b{font-size:15.5px;font-weight:800;color:var(--text);white-space:nowrap}
 .price-tag-task-price s,.price-tag-task-price small{font-size:11px;color:var(--muted);white-space:nowrap}
 .price-tag-task-price.promo b{color:var(--pt-warn)}
-.price-tag-task-price.warn{color:var(--pt-crit);font-size:12px;font-weight:700}
-.price-tag-task-unit{flex:none;width:72px;background:var(--panel-soft);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px 4px;font:inherit;font-size:12.5px;font-weight:600}
+.price-tag-task-price.warn{color:var(--pt-crit);font-size:12px;font-weight:700;align-items:center}
+.price-tag-task-unit{width:100%;box-sizing:border-box;background:var(--panel-soft);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px 4px;font:inherit;font-size:12.5px;font-weight:600}
 .price-tag-task-unit.only{display:grid;place-items:center;color:var(--muted)}
 .price-tag-task-type{width:100%;background:var(--panel-soft);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:6px 8px;font:inherit;font-size:12.5px;font-weight:600}
 .price-tag-task-type.promo{color:var(--pt-warn);border-color:var(--pt-warn);background:color-mix(in srgb,var(--pt-warn) 10%,var(--panel))}
@@ -101,6 +103,6 @@
  .price-tag-task{width:100vw;height:100dvh;border-radius:0;border:0}
  .price-tag-task-row{grid-template-columns:22px 1fr;row-gap:8px}
  .price-tag-task-row.head span:nth-child(n+3){display:none}
- .price-tag-task-tag,.price-tag-task-qty{grid-column:2}
- .price-tag-task-qty{justify-content:flex-start}
+ .price-tag-task-dates{grid-column:2;grid-template-columns:1fr 1fr}
+ .price-tag-task-tag{grid-column:2;grid-template-columns:minmax(0,1fr) 128px;column-gap:12px}
 }

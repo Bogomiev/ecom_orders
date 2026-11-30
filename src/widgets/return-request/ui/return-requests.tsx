@@ -13,6 +13,7 @@ import { useProductsCache } from "@/widgets/orders-list/model/use-products-cache
 import { cancelReturnRequest, fetchReturnList, fetchReturnRequest, fetchReturnRequestStatus, saveReturnRequest } from "../api/return-request";
 import { canModifyReturn, returnStatusLabel, type ReturnItem, type ReturnList, type ReturnStatus } from "../model/return-request";
 import { formatReturnDate, ReturnRequestView, ReturnStatusPill, type ReturnDraft } from "./return-request-view";
+import { Chevron } from "@/shared/ui/chevron";
 
 const buttonClass = "min-h-8 rounded-lg border app-border px-3 py-1 text-xs font-extrabold app-text disabled:opacity-50";
 
@@ -196,9 +197,9 @@ export function ReturnRequests({ storeId }: { storeId?: string }) {
         <svg aria-hidden="true" className="h-5 w-5" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5m4-1v5l3 2" /></svg>
       </button>
       <button type="button" aria-label={expanded ? "Свернуть заявки" : "Развернуть заявки"} aria-expanded={expanded} aria-controls="return-request-list" disabled={Boolean(pending)}
-        className="flex shrink-0 items-center gap-2 text-sm font-extrabold app-text" onClick={() => setExpanded(!expanded)}>
+        className="flex shrink-0 items-center gap-2 rounded-lg text-sm font-extrabold app-text focus:outline-none focus:ring-2 focus:ring-teal-400" onClick={() => setExpanded(!expanded)}>
         <span className="grid h-8 min-w-8 place-items-center rounded-full bg-indigo-100 text-xs font-black text-indigo-600">{list?.totalItems ?? 0}</span>
-        <span aria-hidden="true">{expanded ? "⌃" : "⌄"}</span>
+        <Chevron open={expanded} />
       </button>
     </div>
     <div id="return-request-list" hidden={!expanded} className="space-y-3 px-3 pb-3">
