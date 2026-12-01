@@ -136,14 +136,31 @@ describe("applyBarcodeToOrder", () => {
 
     expect(result.order.controlledItems[0].mark).toBe(expectedMark);
     expect(getCompleteOrderItems(result.order)[0].mark).toBe(expectedMark);
-    expect(applyBarcodeToOrder(result.order, index, scan)).toMatchObject({
+    expect(applyBarcodeToOrder(result.order, index, scan, skipFormatting, removeCryptoTail)).toMatchObject({
       status: "error",
       code: "mark-already-scanned"
     });
-    expect(applyBarcodeToOrder(result.order, index, "(01)04601234567890(21)qWeR~;")).toMatchObject({
+    expect(applyBarcodeToOrder(result.order, index, expectedMark, skipFormatting, removeCryptoTail)).toMatchObject({
       status: "error",
       code: "mark-already-scanned"
     });
+  });
+
+  it.each([false, true])("сравнивает итоговую марку при удалении криптохвоста %s", (removeCryptoTail) => {
+    const markedOrder = {
+      ...order,
+      items: [{ ...order.items[0], marking_product: true, quantity: 2 }]
+    };
+    const index = createBarcodeIndex([product]);
+    const first = applyBarcodeToOrder(markedOrder, index, "0104601234567890215b7Hpg93AAAA", false, removeCryptoTail);
+    if (first.status !== "success") throw new Error("Марка не добавлена");
+
+    const second = applyBarcodeToOrder(first.order, index, "(01)04601234567890(21)5b7Hpg(93)BBBB", false, removeCryptoTail);
+    if (removeCryptoTail) {
+      expect(second).toMatchObject({ status: "error", code: "mark-already-scanned" });
+    } else {
+      expect(second).toMatchObject({ status: "success", order: { items: [{ quantity_fact: 2 }] } });
+    }
   });
 
   const scannedMark = "010001622990644321serial";

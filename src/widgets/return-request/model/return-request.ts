@@ -57,11 +57,8 @@ export function addReturnScan(items: ReturnItem[], index: Map<string, BarcodeInd
   if (marked && !/^\(01\)\d{14}\(21\).+/.test(mark)) {
     throw new Error(`Отсканируйте марку товара «${match.product.name}»`);
   }
-  if (mark) {
-    const identity = formatScannedMark(mark, { removeCryptoTail: true });
-    if (items.some((line) => line.marks?.some((code) => formatScannedMark(code, { removeCryptoTail: true }) === identity))) {
-      throw new Error("Эта марка уже отсканирована");
-    }
+  if (mark && items.some((line) => line.marks?.includes(mark))) {
+    throw new Error("Эта марка уже отсканирована");
   }
 
   const product_id = match.product.uid;

@@ -3,6 +3,7 @@ import {
   createBarcodeIndex,
   parseScannedCode
 } from "../../../features/orders/model/scan-order";
+import { formatScannedMark } from "../../../shared/lib/format-scanned-mark";
 
 export const PRODUCT_COUNTING_STORAGE_KEY = "ecom-orders-product-counting";
 
@@ -12,6 +13,7 @@ export type ProductCountingLine = {
   productName: string;
   quantity: number;
   packageQuantity: number;
+  marks?: string[];
 };
 
 function roundQuantity(value: number) {
@@ -25,6 +27,11 @@ export function addBarcodeToProductCounting(
 ): { lines: ProductCountingLine[]; product: Product } | null {
   const barcode = scannedBarcode.trim();
   const parsedCode = parseScannedCode(barcode);
+  const mark = parsedCode.isMark ? formatScannedMark(barcode) : null;
+  if (mark !== null && lines.some((line) => line.marks?.includes(mark))) {
+    throw new Error("Эта марка уже отсканирована");
+  }
+
   const barcodeIndex = createBarcodeIndex(products);
   const exactMatch = barcodeIndex.get(barcode);
   const match = exactMatch ?? parsedCode.lookupBarcodes
@@ -51,7 +58,8 @@ export function addBarcodeToProductCounting(
           productId: match.product.uid,
           productName: match.product.name,
           quantity: roundQuantity(quantityToAdd),
-          packageQuantity: 1
+          packageQuantity: 1,
+          ...(mark ? { marks: [mark] } : {})
         }
       ]
     };
@@ -63,7 +71,8 @@ export function addBarcodeToProductCounting(
       ? {
           ...line,
           quantity: roundQuantity(line.quantity + quantityToAdd),
-          packageQuantity: line.packageQuantity + 1
+          packageQuantity: line.packageQuantity + 1,
+          ...(mark ? { marks: [...(line.marks ?? []), mark] } : {})
         }
       : line)
   };
@@ -75,6 +84,7 @@ function isProductCountingLine(value: unknown): value is ProductCountingLine {
     "productId" in value && typeof value.productId === "string" &&
     "productName" in value && typeof value.productName === "string" &&
     "quantity" in value && typeof value.quantity === "number" && Number.isFinite(value.quantity) && value.quantity > 0 &&
+    (!("marks" in value) || (Array.isArray(value.marks) && value.marks.every((mark) => typeof mark === "string"))) &&
     "packageQuantity" in value && typeof value.packageQuantity === "number" && Number.isInteger(value.packageQuantity) && value.packageQuantity > 0;
 }
 

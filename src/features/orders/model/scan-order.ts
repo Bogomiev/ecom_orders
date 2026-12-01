@@ -169,13 +169,13 @@ export function applyBarcodeToOrder(
     return { status: "error", code: "mark-required", barcode, product };
   }
 
-  const markIdentity = parsedCode.isMark
-    ? formatScannedMark(scannedBarcode, { removeCryptoTail: true })
+  const mark = orderItem.marking_product
+    ? formatScannedMark(scannedBarcode, {
+        skipFormatting: skipMarkFormatting,
+        removeCryptoTail: removeMarkCryptoTail
+      })
     : null;
-  if (
-    orderItem.marking_product &&
-    order.controlledItems.some((item) => formatScannedMark(item.mark, { removeCryptoTail: true }) === markIdentity)
-  ) {
+  if (mark !== null && order.controlledItems.some((item) => item.mark === mark)) {
     return {
       status: "error",
       code: "mark-already-scanned",
@@ -211,17 +211,14 @@ export function applyBarcodeToOrder(
           ? { ...item, quantity_fact: nextQuantityFact }
           : item
       ),
-      controlledItems: orderItem.marking_product
+      controlledItems: mark !== null
         ? [
             ...order.controlledItems,
             {
               product_id: product.uid,
               product_name: product.name,
               quantity: quantityToAdd,
-              mark: formatScannedMark(scannedBarcode, {
-                skipFormatting: skipMarkFormatting,
-                removeCryptoTail: removeMarkCryptoTail
-              }),
+              mark,
               result: true
             }
           ]
