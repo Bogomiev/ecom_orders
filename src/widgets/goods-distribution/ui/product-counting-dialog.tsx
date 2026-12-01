@@ -38,6 +38,7 @@ export function ProductCountingDialog({
   const scannerBufferRef = useRef({ lastAt: 0, startedAt: 0, value: "" });
   const [barcodeSearch, setBarcodeSearch] = useState("");
   const [lines, setLines] = useState<ProductCountingLine[]>(loadProductCounting);
+  const currentLines = useRef(lines);
   const [notification, setNotification] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [isClearConfirmationOpen, setIsClearConfirmationOpen] = useState(false);
@@ -52,13 +53,16 @@ export function ProductCountingDialog({
     const barcode = value.trim();
     if (barcode.length === 0 || isLoading) return;
 
-    const result = addBarcodeToProductCounting(lines, products, barcode);
-    if (result === null) {
-      setNotification(`По штрихкоду ${barcode} товар не найден`);
-    } else {
-      setLines(result.lines);
-      saveProductCounting(result.lines);
-      setNotification(null);
+    try {
+      const result = addBarcodeToProductCounting(currentLines.current, products, barcode);
+      if (result === null) {
+        setNotification(`По штрихкоду ${barcode} товар не найден`);
+      } else {
+        updateLines(result.lines);
+        setNotification(null);
+      }
+    } catch (error) {
+      setNotification(error instanceof Error ? error.message : "Не удалось обработать код");
     }
 
     setBarcodeSearch("");
@@ -109,17 +113,20 @@ export function ProductCountingDialog({
     [lines, pendingDeleteId]
   );
 
-  function deleteLine() {
-    if (pendingDeleteId === null) return;
-    const nextLines = lines.filter((line) => line.productId !== pendingDeleteId);
+  function updateLines(nextLines: ProductCountingLine[]) {
+    currentLines.current = nextLines;
     setLines(nextLines);
     saveProductCounting(nextLines);
+  }
+
+  function deleteLine() {
+    if (pendingDeleteId === null) return;
+    updateLines(currentLines.current.filter((line) => line.productId !== pendingDeleteId));
     setPendingDeleteId(null);
   }
 
   function clearLines() {
-    setLines([]);
-    saveProductCounting([]);
+    updateLines([]);
     setIsClearConfirmationOpen(false);
   }
 

@@ -15,6 +15,16 @@ describe("addBarcodeToProductCounting", () => {
     expect(second!.lines).toEqual([{ productCode: "10", productId: "piece", productName: "Штучный товар", quantity: 2, packageQuantity: 2 }]);
   });
 
+  it("сравнивает итоговые марки и сохраняет криптохвост", () => {
+    const first = addBarcodeToProductCounting([], products, "0104600000000001215b7Hpg93AAAA");
+    expect(first?.lines[0]).toMatchObject({ marks: ["(01)04600000000001(21)5b7Hpg(93)AAAA"] });
+    expect(() => addBarcodeToProductCounting(first!.lines, products, "(01)04600000000001(21)5b7Hpg(93)AAAA"))
+      .toThrow("Эта марка уже отсканирована");
+
+    const second = addBarcodeToProductCounting(first!.lines, products, "(01)04600000000001(21)5b7Hpg(93)BBBB");
+    expect(second?.lines[0]).toMatchObject({ quantity: 10, packageQuantity: 2 });
+  });
+
   it("берет вес из весового штрихкода", () => {
     // EAN-13 для кода товара 12345 и веса 0.750 кг с корректной контрольной цифрой.
     const result = addBarcodeToProductCounting([], products, "2012345007505");

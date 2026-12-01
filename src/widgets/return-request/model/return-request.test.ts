@@ -21,12 +21,19 @@ describe("return scans", () => {
     expect(addReturnScan(first, catalog, plainCode)).toEqual([{ product_id: "plain", amount: 2 }]);
   });
 
-  it("requires a mark and rejects the same serial in a different format", () => {
+  it("requires a mark and rejects equivalent formatted marks", () => {
     expect(() => addReturnScan([], catalog, markedCode)).toThrow("Отсканируйте марку");
     const items = addReturnScan([], catalog, "(01)04640068520186(21)5cb/SG");
     expect(() => addReturnScan(items, catalog, "0104640068520186215cb/SG")).toThrow("уже отсканирована");
     expect(addReturnScan(items, catalog, "(01)04640068520186(21)6cb/SG")).toEqual([{
       product_id: "marked", amount: 2, marks: ["(01)04640068520186(21)5cb/SG", "(01)04640068520186(21)6cb/SG"]
     }]);
+  });
+
+  it("сравнивает марку целиком вместе с криптохвостом", () => {
+    const items = addReturnScan([], catalog, "0104640068520186215b7Hpg93AAAA");
+    expect(() => addReturnScan(items, catalog, "(01)04640068520186(21)5b7Hpg(93)AAAA"))
+      .toThrow("Эта марка уже отсканирована");
+    expect(addReturnScan(items, catalog, "(01)04640068520186(21)5b7Hpg(93)BBBB")[0]?.amount).toBe(2);
   });
 });
