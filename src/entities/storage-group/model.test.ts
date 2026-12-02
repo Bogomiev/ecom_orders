@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { assortmentCounts, filterProducts, formatTemp, groupDraft, groupInput, storageConditions, type StorageGroup, type StorageProduct } from "./model";
 
-const group = (patch: Partial<StorageGroup> = {}): StorageGroup => ({ id: 1, name: "Икра", note: "", icon: "caviar", temp_min: -6, temp_max: 0, default_type_id: 5, products: 0, active: 0, ...patch });
+const group = (patch: Partial<StorageGroup> = {}): StorageGroup => ({ id: 1, name: "Икра", note: "", icon: "caviar", temp_min: -6, temp_max: 0, default_type_id: 5, type_ids: [5], products: 0, active: 0, ...patch });
 const product = (patch: Partial<StorageProduct>): StorageProduct => ({ id: "p", code: "ЦБ-1", name: "Товар", thermal_mode: false, active: true, storage_group_id: null, ...patch });
 
 describe("storage groups", () => {

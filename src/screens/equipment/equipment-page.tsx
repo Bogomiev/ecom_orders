@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { loadEquipmentModels, loadEquipmentTypes } from "@/entities/equipment-type/api";
-import type { EquipmentModel, EquipmentType } from "@/entities/equipment-type/model";
+import { sortTypes, type EquipmentModel, type EquipmentType } from "@/entities/equipment-type/model";
 import { loadStorageGroups } from "@/entities/storage-group/api";
 import type { StorageGroup } from "@/entities/storage-group/model";
 import { ManagerShell, equipmentSections, type EquipmentSection, type MenuKey } from "../admin/manager-shell";
@@ -12,6 +12,12 @@ import { EquipmentTypes } from "./equipment-types";
 import { StorageGroups } from "./storage-groups";
 import { StoreEquipment } from "./store-equipment";
 
+// The books in the order of the page: the types by their storage groups, the models by their types (as they were
+// added within one type).
+function ordered(groups: StorageGroup[], types: EquipmentType[], models: EquipmentModel[]) {
+ const sorted = sortTypes(types, groups), place = new Map(sorted.map((t, i) => [t.id, i]));
+ return { groups, types: sorted, models: models.map((m, i) => ({ m, i })).sort((a, b) => (place.get(a.m.type_id) ?? 1e6) - (place.get(b.m.type_id) ?? 1e6) || a.i - b.i).map(v => v.m) };
+}
 // The reference books shared by the sections: storage groups, equipment types and models (they refer to each other).
 function useReferences(enabled: boolean) {
  const [data, setData] = useState<{ groups: StorageGroup[]; types: EquipmentType[]; models: EquipmentModel[] }>({ groups: [], types: [], models: [] });
@@ -19,13 +25,13 @@ function useReferences(enabled: boolean) {
  const [error, setError] = useState("");
  // Loads the books; a failure is shown on the page and rejects the returned promise.
  const reload = useCallback(() => Promise.all([loadStorageGroups(), loadEquipmentTypes(), loadEquipmentModels()])
-  .then(([groups, types, models]) => { setData({ groups, types, models }); setError(""); }, (e: Error) => { setError(e.message); throw e; })
+  .then(([groups, types, models]) => { setData(ordered(groups, types, models)); setError(""); }, (e: Error) => { setError(e.message); throw e; })
   .finally(() => setLoading(false)), []);
  useEffect(() => {
   if (!enabled) return;
   let active = true;
   Promise.all([loadStorageGroups(), loadEquipmentTypes(), loadEquipmentModels()])
-   .then(([groups, types, models]) => { if (active) { setData({ groups, types, models }); setError(""); } }, (e: Error) => { if (active) setError(e.message); })
+   .then(([groups, types, models]) => { if (active) { setData(ordered(groups, types, models)); setError(""); } }, (e: Error) => { if (active) setError(e.message); })
    .finally(() => { if (active) setLoading(false); });
   return () => { active = false; };
  }, [enabled]);

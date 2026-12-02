@@ -112,7 +112,7 @@ export function GoodsReceipts({ storeId, receipts }: { storeId?: string; receipt
         </svg>
       </button>
       <button type="button" aria-label={expanded ? "Свернуть приемку" : "Развернуть приемку"} aria-expanded={expanded} aria-controls="goods-receipts-list" disabled={pending !== null} onClick={() => setExpanded((value) => !value)} className="flex shrink-0 items-center gap-2 rounded-lg text-sm font-semibold app-text focus:outline-none focus:ring-2 focus:ring-teal-400 disabled:opacity-60">
-        <span className="grid h-8 min-w-8 place-items-center rounded-full bg-indigo-100 text-xs font-black text-indigo-600">{data?.totalItems ?? 0}</span>
+        <span className="grid w-8 shrink-0 place-items-center"><span className="grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-xs font-extrabold tabular-nums bg-indigo-100 text-indigo-600">{data?.totalItems ?? 0}</span></span>
       </button>
       </div>
       <div id="goods-receipts-list" hidden={!expanded} className="space-y-3 px-3 pb-3">

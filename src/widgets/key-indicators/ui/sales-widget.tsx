@@ -7,8 +7,9 @@ import { rubles } from "@/entities/sales-plan/model";
 import { dayBar, dayMonth, depth, percent, total, type SalesChannel, type SalesDay, type StoreSales } from "@/entities/sales-plan/sales";
 import "./sales-widget.css";
 
-// RMS takes the sales from 1C every 30 minutes; the widget asks again every 5 minutes and on coming back to the tab.
-const refreshEvery = 5 * 60_000;
+// RMS takes the sales from 1C every 30 minutes; the widget asks again every minute and on coming back to the tab
+// or the window, so the new sales show up without reloading the page.
+const refreshEvery = 60_000;
 
 // «Продажи и план» (from the «Виджет продаж» prototype): today and yesterday of the selected store against the
 // plan of the day, by channel — the store (receipts) and e-com (orders by the delivery date).
@@ -28,12 +29,15 @@ function StoreSalesView({ storeId }: { storeId: string }) {
  const helpRef = useRef<HTMLDivElement>(null);
  useEffect(() => {
   let active = true;
-  const load = () => loadStoreSales(storeId).then(v => { if (active) { setData(v); setError(""); } }, (e: Error) => { if (active) setError(e.message); });
+  let asked = 0;
+  const load = () => { asked = Date.now(); return loadStoreSales(storeId).then(v => { if (active) { setData(v); setError(""); } }, (e: Error) => { if (active) setError(e.message); }); };
   void load();
   const timer = setInterval(() => void load(), refreshEvery);
-  const visible = () => { if (document.visibilityState === "visible") void load(); };
+  // Coming back fires both the visibility and the focus event: one request for both.
+  const visible = () => { if (document.visibilityState === "visible" && Date.now() - asked > 5_000) void load(); };
   document.addEventListener("visibilitychange", visible);
-  return () => { active = false; clearInterval(timer); document.removeEventListener("visibilitychange", visible); };
+  window.addEventListener("focus", visible);
+  return () => { active = false; clearInterval(timer); document.removeEventListener("visibilitychange", visible); window.removeEventListener("focus", visible); };
  }, [storeId]);
  useEffect(() => {
   if (!help) return;
@@ -53,11 +57,11 @@ function StoreSalesView({ storeId }: { storeId: string }) {
   <div className="sw-head" ref={helpRef}>
    <span className="sw-title">Продажи и план</span>
    <button type="button" className="sw-q" aria-expanded={help} aria-label="Пояснение" onClick={() => setHelp(v => !v)}>?</button>
-   <span className="sw-upd">{data.last_receipt ? `последний чек в ${data.last_receipt}` : "чеков сегодня нет"}</span>
+   <span className="sw-upd">{data.last_receipt ? `Время актуальности данных: ${data.last_receipt}` : "чеков сегодня нет"}</span>
    {help && <div className="sw-help" role="dialog" aria-label="Пояснение">
-    <p><b>Сегодня</b> — продажи по чекам кассы и заказам e-com с доставкой на сегодня. Данные приходят из 1С каждые 30 минут. Серая метка на полосе — сколько плана обычно набрано к этому часу (по чекам последних четырёх недель).</p>
+    <p><b>Сегодня</b> — продажи по чекам кассы и заказам e-com с доставкой на сегодня. Данные приходят из 1С каждые 30 минут, «время актуальности данных» — время последнего чека в них; виджет обновляется сам. Серая метка на полосе — сколько плана обычно набрано к этому часу (по чекам последних четырёх недель).</p>
     <p><b>Вчера</b> — итог дня. Он окончательный, когда сформирован отчёт о розничных продажах (ОРП). Пока отчёта нет — сумма серая, цифры предварительные.</p>
-    <p>Полоса — выполнение плана дня. План дня — из плана магазина на месяц: поровну на все дни или, если в файле плана месяц разбит на периоды, — сумма периода поровну на его дни. Цветом — доля продаж <i className="sw-sw retail" />в магазине и <i className="sw-sw ecom" />в e-com. Тёмная метка — план, если он перевыполнен.</p>
+    <p>Полоса — выполнение плана дня, под ней справа — план дня в рублях. План дня — из плана магазина на месяц: поровну на все дни или, если в файле плана месяц разбит на периоды, — сумма периода поровну на его дни. Цветом — доля продаж <i className="sw-sw retail" />в магазине и <i className="sw-sw ecom" />в e-com. Тёмная метка — план, если он перевыполнен.</p>
     <p><b>Чеки</b> — в e-com это заказы, отменённые не считаются. <b>Глубина</b> — сколько строк в среднем в чеке. Нажмите на день, чтобы увидеть разбивку по каналам.</p>
    </div>}
   </div>
@@ -93,11 +97,12 @@ function DayTile({ label, day, pace, now, active, preliminary, onClick }: { labe
    {bar.plan !== null && <b className="sw-mk plan" style={{ left: `${bar.plan}%` }} title={`План ${rubles(day.plan ?? 0)} ₽`} />}
   </span>
   <span className="sw-sub">{bar.done === null ? <span>плана на месяц нет</span> : <>
-   <span className={`sw-p ${bar.done >= (pace ?? 1) ? "up" : "down"}`}>{percent(bar.done)}</span>
-   <span>{pace !== null ? `плана · к ${now} обычно ${percent(pace)}` : `плана дня · ${rubles(day.plan ?? 0)} ₽`}</span>
+   <span className={`sw-p ${bar.done >= (pace ?? 1) ? "up" : "down"}`} title={pace !== null ? `Обычно к ${now}: ${percent(pace)} плана` : undefined}>{percent(bar.done)}</span>
+   <span>плана</span>
   </>}
-   {day.report !== null && <span className={`sw-status ${day.report ? "ok" : "wait"}`} title={day.report ? "Отчёт о розничных продажах сформирован" : "Отчёт о розничных продажах не сформирован"}><i />{day.report ? "ОРП" : "нет ОРП"}</span>}
+   {day.plan !== null && <span className="sw-plan" title="План дня">{rubles(day.plan)} ₽</span>}
   </span>
+  {day.report !== null && <span className={`sw-status ${day.report ? "ok" : "wait"}`} title={day.report ? "Отчёт о розничных продажах сформирован" : "Отчёт о розничных продажах не сформирован"}><i />{day.report ? "ОРП" : "нет ОРП"}</span>}
  </button>;
 }
 

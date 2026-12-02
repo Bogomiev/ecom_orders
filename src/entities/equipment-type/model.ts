@@ -3,10 +3,16 @@
 import { formatTemp, type StorageGroup } from "../storage-group/model";
 
 export type EquipmentClass = "cool" | "low" | "frz" | "none";
+// The class of equipment (kind): only trade equipment holds products — it has a temperature mode and storage groups.
+export type EquipmentKind = "trade" | "it" | "furniture" | "engineering" | "other";
 export type TemperatureMode = { set: number; lo: number; hi: number; alarm_lo: number | null; alarm_hi: number | null; delay: number };
-export type EquipmentType = { id: number; name: string; class: EquipmentClass; mode: TemperatureMode | null; code: string; color: TypeColor; frames: number; hint: string };
-export type EquipmentTypeInput = Omit<EquipmentType, "id">;
+export type EquipmentType = { id: number; name: string; kind: EquipmentKind; class: EquipmentClass; mode: TemperatureMode | null; code: string; color: TypeColor; frames: number; hint: string };
+// group_ids: the storage groups the type is allowed for (left out — kept as they are).
+export type EquipmentTypeInput = Omit<EquipmentType, "id"> & { group_ids?: number[] };
 
+export const kindLabels: Record<EquipmentKind, string> = { trade: "Торговое", it: "ИТ-оборудование", furniture: "Мебель", engineering: "Инженерное оборудование", other: "Прочее" };
+export const kindNotes: Record<EquipmentKind, string> = { trade: "для хранения товара", it: "компьютеры, кассы, сеть", furniture: "столы, шкафы, стулья", engineering: "свет, вентиляция, электрика", other: "всё остальное" };
+export const kindKeys = Object.keys(kindLabels) as EquipmentKind[];
 export const classLabels: Record<EquipmentClass, string> = { cool: "Охлаждение", low: "Низкотемпературное", frz: "Заморозка", none: "Без охлаждения" };
 export const typeColors = { teal: "Бирюзовый", blue: "Синий", purple: "Фиолетовый", pink: "Розовый", green: "Зелёный", yellow: "Жёлтый", brown: "Коричневый", orange: "Оранжевый", red: "Красный", gray: "Серый" } as const;
 export type TypeColor = keyof typeof typeColors;
@@ -46,8 +52,18 @@ export function whyNot(mode: TemperatureMode | null, group: Pick<StorageGroup, "
  return "";
 }
 // The group of a type: the group it is the default type of, else the first group it suits.
-export function typeGroup(type: Pick<EquipmentType, "id" | "mode">, groups: StorageGroup[]) {
- return groups.find(g => g.default_type_id === type.id) ?? groups.find(g => typeSuits(type.mode, g)) ?? null;
+// The storage group of a type (its icon and the numbering of codes): the group it is the default type of, else the
+// first group it is allowed for (set by hand).
+export function typeGroup(type: Pick<EquipmentType, "id">, groups: StorageGroup[]) {
+ return groups.find(g => g.default_type_id === type.id) ?? groups.find(g => g.type_ids?.includes(type.id)) ?? null;
+}
+// The storage groups a type is allowed for.
+export const typeGroups = (type: Pick<EquipmentType, "id">, groups: StorageGroup[]) => groups.filter(g => g.type_ids?.includes(type.id));
+// The order of types everywhere (the list, the compatibility table, the models, the stores): by their storage group in
+// the order of the groups, the types without a group after them by class; within one, as they were added.
+export function sortTypes(types: EquipmentType[], groups: StorageGroup[]) {
+ const place = (t: EquipmentType) => { const g = typeGroup(t, groups); return g ? groups.indexOf(g) : groups.length + kindKeys.indexOf(t.kind ?? "trade"); };
+ return types.map((t, i) => ({ t, i, p: place(t) })).sort((a, b) => a.p - b.p || a.i - b.i).map(v => v.t);
 }
 // The code of a type on the plan: its own, or its number among the types of its group.
 export function typeCode(type: EquipmentType, types: EquipmentType[], groups: StorageGroup[]) {
@@ -72,14 +88,18 @@ export function modeErrors(mode: Partial<Record<keyof TemperatureMode, number | 
 
 // The editor form keeps the numbers as typed.
 export type ModeDraft = Record<keyof TemperatureMode, string>;
-export type TypeDraft = { name: string; class: EquipmentClass; mode: ModeDraft; code: string; color: TypeColor; frames: string; hint: string };
+export type TypeDraft = { name: string; kind: EquipmentKind; groups: number[]; class: EquipmentClass; mode: ModeDraft; code: string; color: TypeColor; frames: string; hint: string };
 export const modeDraft = (m: TemperatureMode): ModeDraft => ({ set: String(m.set), lo: String(m.lo), hi: String(m.hi), alarm_lo: m.alarm_lo === null ? "" : String(m.alarm_lo), alarm_hi: m.alarm_hi === null ? "" : String(m.alarm_hi), delay: String(m.delay) });
-export function typeDraft(type?: EquipmentType): TypeDraft {
- if (!type) return { name: "", class: "cool", mode: modeDraft(classModes.cool), code: "", color: "gray", frames: "2", hint: "" };
- return { name: type.name, class: type.class, mode: modeDraft(type.mode ?? classModes.cool), code: type.code, color: type.color, frames: String(type.frames), hint: type.hint };
+export function typeDraft(type?: EquipmentType, groups: StorageGroup[] = []): TypeDraft {
+ if (!type) return { name: "", kind: "trade", groups: [], class: "cool", mode: modeDraft(classModes.cool), code: "", color: "gray", frames: "2", hint: "" };
+ return { name: type.name, kind: type.kind ?? "trade", groups: typeGroups(type, groups).map(g => g.id), class: type.class, mode: modeDraft(type.mode ?? classModes.cool), code: type.code, color: type.color, frames: String(type.frames), hint: type.hint };
 }
 // A class change takes the starting mode of the new class when the mode was not edited (it is the starting
 // mode of the old class) or the old class had no mode; an edited mode stays.
+// Equipment of another class than trade has no temperature mode and no storage groups.
+export function changeKind(draft: TypeDraft, next: EquipmentKind): TypeDraft {
+ return next === "trade" ? { ...draft, kind: next } : { ...draft, kind: next, class: "none", groups: [] };
+}
 export function changeClass(draft: TypeDraft, next: EquipmentClass): TypeDraft {
  const untouched = draft.class === "none" || JSON.stringify(draft.mode) === JSON.stringify(modeDraft(classModes[draft.class]));
  return { ...draft, class: next, mode: next !== "none" && untouched ? modeDraft(classModes[next]) : draft.mode };
@@ -105,7 +125,7 @@ export function typeInput(draft: TypeDraft, types: EquipmentType[], id: number |
   if (errors.length) return { error: "Исправьте температурный режим." };
   mode = values as TemperatureMode;
  }
- return { input: { name, class: draft.class, mode, code, color: draft.color, frames, hint } };
+ return { input: { name, kind: draft.kind, class: draft.class, mode, code, color: draft.color, frames, hint, group_ids: draft.kind === "trade" ? draft.groups : [] } };
 }
 
 // Equipment models: a model belongs to a type and by default takes its temperature mode; a model of a cooled

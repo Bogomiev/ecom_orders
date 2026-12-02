@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { changeModelType, formatDimensions, formatPassport, modelDraft, modelInput, modelMode, passportWarning, type EquipmentModel, type EquipmentType } from "./model";
 
-const cool: EquipmentType = { id: 1, name: "Холодильный шкаф", class: "cool", mode: { set: 2, lo: 0, hi: 4, alarm_lo: -2, alarm_hi: 6, delay: 30 }, code: "", color: "teal", frames: 2, hint: "" };
+const cool: EquipmentType = { id: 1, name: "Холодильный шкаф", kind: "trade", class: "cool", mode: { set: 2, lo: 0, hi: 4, alarm_lo: -2, alarm_hi: 6, delay: 30 }, code: "", color: "teal", frames: 2, hint: "" };
 const shelf: EquipmentType = { ...cool, id: 2, name: "Стеллаж", class: "none", mode: null };
 const model = (patch: Partial<EquipmentModel>): EquipmentModel => ({ id: 5, type_id: 1, name: "Briskly 8", standard: false, manufacturer: "Briskly", doors: 1, shelves: 6, width_mm: 600, depth_mm: 640, height_mm: 1950, pass_lo: 1, pass_hi: 10, mode: null, ...patch });
 

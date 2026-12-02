@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EquipmentModel } from "@/entities/equipment-type/model";
-import { changeUnitType, nextUnitNo, sortUnits, storeCount, storeMatches, typeModels, unitCode, unitDraft, unitInput, unitShelves, type StoreUnit } from "./model";
+import { changeUnitType, listedStore, nextUnitNo, unitName, sortUnits, storeCount, storeMatches, typeModels, unitCode, unitDraft, unitInput, unitShelves, type StoreUnit } from "./model";
 
 const model = (id: number, type_id: number, standard = false, shelves = 4) => ({ id, type_id, standard, shelves, name: `M${id}` }) as EquipmentModel;
 const models = [model(1, 1, true, 5), model(2, 1), model(3, 2, true), model(4, 2)];
@@ -43,12 +43,17 @@ describe("store equipment", () => {
   expect(unitDraft(unit({ shelves: 3, inv_no: "ОС-1" }), models, types)).toMatchObject({ type_id: 1, model_id: 1, shelves: "3", inv_no: "ОС-1" });
  });
  it("checks the card of a unit", () => {
-  const draft = { type_id: 1, model_id: 2, shelves: " ", inv_no: " ОС-7 ", place: " у кассы " };
-  expect(unitInput(draft, "s")).toEqual({ input: { store_id: "s", model_id: 2, shelves: null, inv_no: "ОС-7", place: "у кассы" } });
+  const draft = { type_id: 1, model_id: 2, name: " Шкаф у входа ", shelves: " ", inv_no: " ОС-7 ", place: " у кассы " };
+  expect(unitInput(draft, "s")).toEqual({ input: { store_id: "s", model_id: 2, name: "Шкаф у входа", shelves: null, inv_no: "ОС-7", place: "у кассы" } });
+  expect(unitInput({ ...draft, name: "я".repeat(81) }, "s")).toHaveProperty("error");
   expect(unitInput({ ...draft, shelves: "6" }, "s")).toMatchObject({ input: { shelves: 6 } });
   expect(unitInput({ ...draft, model_id: 0 }, "s")).toEqual({ error: "Выберите модель" });
   for (const shelves of ["0", "51", "2.5", "abc"]) expect(unitInput({ ...draft, shelves }, "s")).toHaveProperty("error");
   expect(unitInput({ ...draft, inv_no: "я".repeat(41) }, "s")).toHaveProperty("error");
   expect(unitInput({ ...draft, place: "я".repeat(101) }, "s")).toHaveProperty("error");
+ });
+ it("names a unit by its model unless it has its own name and leaves out the closed stores", () => {
+  expect([unitName({ name: "" }, { name: "Briskly 8" }), unitName({ name: "Шкаф у входа" }, { name: "Briskly 8" }), unitName({}, undefined)]).toEqual(["Briskly 8", "Шкаф у входа", ""]);
+  expect([listedStore({ name: "56_Астраханский" }), listedStore({ name: "ЯЯЯ_8061_Куусинена" }), listedStore({ name: " яяя_старый" })]).toEqual([true, false, false]);
  });
 });

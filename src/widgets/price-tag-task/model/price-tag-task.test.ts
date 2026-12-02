@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { unitPrice, byPrintStatus, expandTags, formatMoment, priceParts, printable, sheets, summary, tagName, tagPeriod, tagView, type PriceTagItem } from "./price-tag-task";
+import { unitPrice, byPrintStatus, expandTags, formatMoment, priceParts, printable, sheets, summary, tagName, tagPeriod, tagView, pickProduct, type PriceTagItem, type PriceTagProduct } from "./price-tag-task";
 
 const item = (patch: Partial<PriceTagItem>): PriceTagItem => ({
  id: 1, product_id: "p", source: "revaluation", doc_id: null, tag_type: "regular", quantity: 1, pending: true, actual_at: "2026-11-10T00:00:00", printed_at: null, last_printed_at: null, unit: "pc",
@@ -63,5 +63,13 @@ describe("price tag units", () => {
   expect(tagView(weighed)).toMatchObject({ unit: "100 г", price: 99, old: 129, state: "promo" });
   expect(tagView({ ...weighed, unit: "kg" })).toMatchObject({ unit: "кг", price: 990, old: 1290 });
   expect(tagView(item({ unit: "pc" })).unit).toBe("шт");
+ });
+ it("adds by Enter the product found by its barcode or PLU, else by its code, else the only one", () => {
+  const product = (id: string, patch: Partial<PriceTagProduct> = {}): PriceTagProduct => ({ id, code: `ЦБ-${id}`, name: id, barcode: "", added: false, ...patch });
+  expect(pickProduct([product("1", { match: true }), product("2")], "2200087012345")?.id).toBe("1");
+  expect(pickProduct([product("1"), product("2", { barcode: "4601234567893" })], " 4601234567893 ")?.id).toBe("2");
+  expect(pickProduct([product("1"), product("2")], "цб-2")?.id).toBe("2");
+  expect(pickProduct([product("1")], "икр")?.id).toBe("1");
+  expect(pickProduct([product("1"), product("2")], "икр")).toBeNull();
  });
 });

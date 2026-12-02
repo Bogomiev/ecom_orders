@@ -1,8 +1,13 @@
 // Storage groups: the conditions a product must be kept in (a temperature range or no cooling). Products
 // come from 1C; the groups and the group of a product are stored in RMS (see RMS docs/storage_groups.md).
-// default_type_id — the equipment type the products of the group go to in a store (null — not set).
-export type StorageGroup = { id: number; name: string; note: string; icon: StorageIcon; temp_min: number | null; temp_max: number | null; default_type_id: number | null; products: number; active: number };
-export type StorageGroupInput = Pick<StorageGroup, "name" | "note" | "icon" | "temp_min" | "temp_max" | "default_type_id">;
+// default_type_id — the equipment type the products of the group go to in a store (null — not set); type_ids — the
+// equipment types allowed for the group, set by hand (the default type is one of them).
+export type StorageGroup = { id: number; name: string; note: string; icon: StorageIcon; temp_min: number | null; temp_max: number | null; default_type_id: number | null; type_ids: number[]; products: number; active: number };
+// type_ids left out — the allowed types are kept as they are.
+export type StorageGroupInput = Pick<StorageGroup, "name" | "note" | "icon" | "temp_min" | "temp_max" | "default_type_id"> & { type_ids?: number[] };
+// A group to save as it is, with some changes (its allowed types, its default type).
+export const groupAsInput = (g: StorageGroup, patch: Partial<StorageGroupInput> = {}): StorageGroupInput =>
+ ({ name: g.name, note: g.note, icon: g.icon, temp_min: g.temp_min, temp_max: g.temp_max, default_type_id: g.default_type_id, type_ids: g.type_ids, ...patch });
 // active — the active assortment: stock above zero in at least one store.
 export type StorageProduct = { id: string; code: string; name: string; thermal_mode: boolean; active: boolean; storage_group_id: number | null };
 

@@ -278,3 +278,19 @@ input.eq-inp[type=search]{width:min(260px,100%)}
 
 /* /services opens a service at once: a note while it opens. */
 .eq-app.eq-redirect{grid-template-columns:minmax(0,1fr);place-items:center;padding:24px}
+
+/* The code of a store after its name, quieter than the name. */
+.eq-code{margin-left:6px;font-size:12px;font-weight:500;color:var(--muted)}
+/* The storage groups of a type set by hand: a checkbox per group, a mismatch by temperature marked. */
+.eq-checks{display:grid;gap:6px}
+.eq-check{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
+.eq-check input{accent-color:var(--accent)}
+.eq-check .eq-chip{font-size:11px;padding:0 6px}
+.eq-check.w{color:var(--warn)}
+/* The compatibility of the groups and the types set by hand: a checkbox per cell, the default type starred. */
+.eq-t.mx td.mxc{text-align:center;white-space:nowrap}
+.eq-t.mx td.mxc input{accent-color:var(--accent);cursor:pointer;vertical-align:middle}
+.eq-t.mx td.mxc.w{background:var(--warn-soft)}
+.eq-t.mx .mxstar{all:unset;cursor:pointer;margin-left:4px;color:var(--muted);font-size:13px;vertical-align:middle}
+.eq-t.mx .mxstar.on{color:var(--accent);cursor:default}
+.eq-t.mx .mxstar:hover:not(.on){color:var(--accent)}
