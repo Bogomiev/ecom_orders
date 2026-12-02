@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { AppVersionUpdater } from "@/shared/ui/app-version-updater";
-import Script from "next/script";
+import { BitrixAssistant } from "@/shared/ui/bitrix-assistant";
+import { THEME_BOOT_SCRIPT } from "@/shared/lib/theme-storage";
+import { ThemeSync } from "@/shared/ui/theme-sync";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -15,16 +17,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ru">
+    <html lang="ru" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+      </head>
       <body>
+        <ThemeSync />
         <AppVersionUpdater />
         {children}
-        <Script id="bitrix24-online-assistant" strategy="afterInteractive">
-          {`(function(w,d,u){
-            var s=d.createElement('script');s.async=true;s.src=u+'?'+(Date.now()/60000|0);
-            var h=d.getElementsByTagName('script')[0];h.parentNode.insertBefore(s,h);
-          })(window,document,'https://cdn-ru.bitrix24.ru/b24314144/crm/site_button/loader_6_paxpb9.js');`}
-        </Script>
+        <BitrixAssistant />
       </body>
     </html>
   );

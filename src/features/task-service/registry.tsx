@@ -18,14 +18,14 @@ const registry = new Map<string, Registration>([
  [TaskService.Stoppers, {
   Component: ({ task_id, onClose }) => <StopperTask task_id={task_id} onClose={onClose} />,
   parameters: {},
-  instructionsHref: "/instructions#stoppers",
+  instructionsHref: "/instructions/stoppers",
   showsStatus: true,
   oneActive: true,
  }],
  [TaskService.PricePrint, {
   Component: ({ task_id, onClose }) => <PriceTagTaskView task_id={task_id} onClose={onClose} />,
   parameters: {},
-  instructionsHref: "/instructions#price-tags",
+  instructionsHref: "/instructions/price-tags",
   // The tile shows the number of tags to print instead of the status.
   showsStatus: false,
   oneActive: true,

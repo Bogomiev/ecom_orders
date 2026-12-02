@@ -15,4 +15,4 @@ export function TaskIcon({ service }: { service: string }) {
 }
 
 // The tile of a task: like the «Товары» buttons, on the panel surface with a hover in the column color.
-export const taskTileClass = "app-border app-surface-muted app-text flex w-full items-center gap-3 rounded-xl border text-left text-sm font-extrabold transition hover:border-purple-400 hover:bg-purple-50";
+export const taskTileClass = "app-border app-surface-muted app-text flex w-full items-center gap-3 rounded-xl border text-left text-sm font-semibold transition hover:border-purple-400 hover:bg-purple-50";

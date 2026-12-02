@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { THEME_STORAGE_KEY } from "./theme-storage";
 
-const THEME_STORAGE_KEY = "ecom-orders-theme";
 const THEME_CHANGE_EVENT = "ecom-orders-theme-change";
 
 function getSnapshot() {

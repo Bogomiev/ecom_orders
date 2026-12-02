@@ -2,8 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { getCurrentUser } from "@/shared/api/auth";
+import { hasStoreAccess } from "@/shared/lib/permissions";
+import { usePageNotifications } from "@/shared/lib/use-page-notifications";
 import { useTheme } from "@/shared/lib/use-theme";
-import { roleTitle, serviceOpen, serviceRefused } from "./manager-access";
+import { PageNotificationStack } from "@/shared/ui/page-notification";
+import { useSelectedStore } from "@/entities/store";
+import { ScreenSettingsDialog, testNotifications } from "@/widgets/orders-screen-header";
+import { roleTitle, serviceOpen, serviceRefused, serviceTarget } from "./manager-access";
 import { AccessMessage, useManagerAccess } from "./manager-page";
 import "../equipment/equipment.css";
 
@@ -16,10 +23,19 @@ const icons = {
  types: "<path d=\"M4 5h16M4 12h16M4 19h16\"/><circle cx=\"7\" cy=\"5\" r=\"1\"/><circle cx=\"7\" cy=\"12\" r=\"1\"/><circle cx=\"7\" cy=\"19\" r=\"1\"/>",
  models: "<rect x=\"5\" y=\"2.5\" width=\"14\" height=\"19\" rx=\"1.5\"/><path d=\"M5 9h14M5 15h14M16 5v2\"/>",
  groups: "<path d=\"M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10\"/>",
+ plans: "<rect x=\"4\" y=\"3\" width=\"16\" height=\"18\" rx=\"2\"/><path d=\"M4 9h16M4 15h16M10 3v18\"/>",
+ planLog: "<path d=\"M3 12a9 9 0 1 0 3-6.7L3 8\"/><path d=\"M3 3v5h5M12 7v5l3 2\"/>",
+ users: "<circle cx=\"9\" cy=\"8\" r=\"3.5\"/><path d=\"M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.9.7 3.1 2.4 3.5 5.2\"/>",
+ files: "<path d=\"M3 7V5h7l3 3h8v12H3z\"/>",
+ tasks: "<path d=\"M10 6h10M10 12h10M10 18h10M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5 2.5-2.5M3.5 18l1.5 1.5 2.5-2.5\"/>",
+ shops: "<path d=\"M3 9l1.5-5h15L21 9M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM5 13v8h14v-8M10 21v-5h4v5\"/>",
 } as const;
 const glyphs = {
+ shield: "<path d=\"M12 3 4 6v6c0 4 4 7 8 9 4-2 8-5 8-9V6Z\"/><circle cx=\"12\" cy=\"10\" r=\"2.5\"/><path d=\"M8 16c.6-2.7 7.4-2.7 8 0\"/>",
+ target: "<circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"5\"/><circle cx=\"12\" cy=\"12\" r=\"1.3\"/>",
  equipment: "<rect x=\"3\" y=\"4\" width=\"18\" height=\"12\" rx=\"2\"/><path d=\"M8 20h8M12 16v4\"/>",
  home: "<path d=\"M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6\"/>",
+ gear: "<path d=\"m9.5 3-.6 2.4-2 .9-2.2-.3-1.5 2.6 1.6 1.8v3.2l-1.6 1.8 1.5 2.6 2.2-.3 2 .9.6 2.4h5l.6-2.4 2-.9 2.2.3 1.5-2.6-1.6-1.8v-3.2l1.6-1.8-1.5-2.6-2.2.3-2-.9L14.5 3Z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
  out: "<path d=\"M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4\"/><path d=\"M10 17l5-5-5-5M15 12H3\"/>",
  sun: "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>",
  moon: "<path d=\"M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z\"/>",
@@ -32,14 +48,48 @@ export type MenuKey = keyof typeof icons;
 // The equipment sections live on /equipment and are chosen by ?section= (a store of «Оборудование» — by ?store=).
 export const equipmentSections = ["stores", "types", "models", "groups"] as const;
 export type EquipmentSection = typeof equipmentSections[number];
-// roles: the office roles that open the service (admins open all); adminOnly: for admins only (the equipment). RMS checks it too.
+// The sales plans live on /sales-plans: the table of a year, the journal by ?section=log.
+export const planSections = ["plans", "planLog"] as const;
+export type PlanSection = typeof planSections[number];
+// The administration lives on /admin: users and roles by default, the other sections by ?section=.
+export const adminSections = ["users", "files", "tasks", "shops"] as const;
+export type AdminSection = typeof adminSections[number];
+// roles: the office roles that open the service (admins open all); adminOnly: for admins only (the equipment, the plans,
+// the administration). RMS checks it too.
 type Service = { key: string; name: string; note: string; color: string; icon: string; href: string; adminOnly?: boolean; roles?: readonly string[]; items: { key: MenuKey; label: string; href: string }[] };
+// «В магазин»: the way back to the panel of the store, first in the dock of the services for the users of a store.
+const storeService: Service = { key: "store", name: "В магазин", note: "Панель магазина", color: "#0F7A3D", icon: glyphs.home, href: "/", items: [] };
 const services: Service[] = [
  { key: "stoppers", name: "Стопперы", note: "Акционные товары", color: "#C8641A", icon: icons.stoppers, href: "/stoppers", roles: ["manager"], items: [{ key: "stoppers", label: "Управление стопперами", href: "/stoppers" }] },
  { key: "equipment", name: "Оборудование", note: "Точки и справочники", color: "#1D5FA8", icon: glyphs.equipment, href: "/equipment?section=stores", adminOnly: true, items: [
   { key: "stores", label: "Оборудование", href: "/equipment?section=stores" }, { key: "types", label: "Типы оборудования", href: "/equipment?section=types" },
   { key: "models", label: "Модели оборудования", href: "/equipment?section=models" }, { key: "groups", label: "Группы хранения", href: "/equipment?section=groups" }] },
+ { key: "plans", name: "Планы продаж", note: "Планы магазинов по месяцам", color: "#2E7A4E", icon: glyphs.target, href: "/sales-plans", adminOnly: true, items: [
+  { key: "plans", label: "Планы по месяцам", href: "/sales-plans" }, { key: "planLog", label: "Журнал загрузок", href: "/sales-plans?section=log" }] },
+ { key: "admin", name: "Администрирование", note: "Пользователи, файлы, задания", color: "#5B4BB7", icon: glyphs.shield, href: "/admin", adminOnly: true, items: [
+  { key: "users", label: "Пользователи и роли", href: "/admin" }, { key: "files", label: "Файлы", href: "/admin?section=files" },
+  { key: "tasks", label: "Задания", href: "/admin?section=tasks" }, { key: "shops", label: "Магазины", href: "/admin?section=shops" }] },
 ];
+// The services the user opens: all for admins, by the roles for the staff.
+function officeServices(access: ReturnType<typeof useManagerAccess>) {
+ return services.filter(s => serviceOpen(s, access.state, access.roles));
+}
+
+// The last service the user opened: the button of the services on the home page opens it again.
+const lastServiceKey = "office-last-service";
+function rememberService(key: string) {
+ try { localStorage.setItem(lastServiceKey, JSON.stringify({ key, href: location.pathname + location.search })); } catch { /* the browser keeps nothing */ }
+}
+// /services has no page of its own: it opens the last service of the user or the first one open to them.
+export function ServicesRedirect() {
+ const access = useManagerAccess();
+ const router = useRouter();
+ const target = access.allowed ? serviceTarget(officeServices(access), localStorage.getItem(lastServiceKey)) : null;
+ useEffect(() => { if (target) router.replace(target); }, [target, router]);
+ return <div className="eq-app eq-redirect"><div className="eq-access">{access.state === "loading" || target ? <p className="eq-empty">Открываем сервис…</p>
+  : access.allowed ? <section className="admin-panel"><h2>Нет доступных сервисов</h2><p>Вашей роли не открыт ни один сервис офиса.</p><p><Link href="/">В магазин</Link></p></section>
+  : <AccessMessage access={access} />}</div></div>;
+}
 export function NavIcon({ markup }: { markup: string }) {
  // The markup is a constant of the icon set.
  return <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: markup }} />;
@@ -74,9 +124,16 @@ export function ManagerShell({ active, title, counts = {}, children }: { active:
  const popRef = useRef<HTMLDivElement>(null);
  const current = services.find(s => s.items.some(i => i.key === active)) ?? services[0];
  // A manager sees only the services open to the role; an admin-only page opened by a manager is refused.
- const available = services.filter(s => serviceOpen(s, access.state, access.roles));
+ const available = officeServices(access);
  const refused = serviceRefused(current, access.state, access.roles);
+ // The service opened last: the button of the services on the home page returns to it.
+ useEffect(() => { if (access.allowed && !refused) rememberService(current.key); }, [access.allowed, refused, current.key, active]);
  const roleName = roleTitle(access.state, access.roles);
+ // The users of a store go back to the home page from the panel and open the settings of the home page from the profile.
+ const storeUser = access.allowed && hasStoreAccess(getCurrentUser());
+ const [settingsOpen, setSettingsOpen] = useState(false);
+ const selectedStore = useSelectedStore();
+ const { dismiss, notifications, notify } = usePageNotifications(8000);
 
  // The profile popup closes on a click elsewhere and on Escape; it opens next to the profile, upwards.
  useEffect(() => {
@@ -125,7 +182,7 @@ export function ManagerShell({ active, title, counts = {}, children }: { active:
    </nav>
    <div className="eq-foot">
     <div className="eq-dock"><div className="eq-dock-h eq-lbl">Сервисы</div>
-     <div className="eq-dock-row">{available.map(s => <Link key={s.key} href={s.href} className={`eq-dk${s.key === current.key ? " on" : ""}`} aria-label={s.name} aria-current={s.key === current.key ? "true" : undefined} data-tip={s.name} title={collapsed ? undefined : s.name} onClick={close}><ServiceIcon service={s} /></Link>)}</div>
+     <div className="eq-dock-row">{[...(storeUser ? [storeService] : []), ...available].map(s => <Link key={s.key} href={s.href} className={`eq-dk${s.key === current.key ? " on" : ""}`} aria-label={s.name} aria-current={s.key === current.key ? "true" : undefined} data-tip={s.name} title={collapsed ? undefined : s.name} onClick={close}><ServiceIcon service={s} /></Link>)}</div>
     </div>
     <div className="eq-sep" />
     <button ref={profileRef} type="button" className={`eq-me${profileOpen ? " open" : ""}`} aria-haspopup="menu" aria-expanded={profileOpen} data-tip={access.name || "Профиль"} onClick={toggleProfile}>
@@ -142,10 +199,12 @@ export function ManagerShell({ active, title, counts = {}, children }: { active:
      <button type="button" role="radio" aria-checked={isDark} className={isDark ? "on" : ""} onClick={() => { if (!isDark) toggleTheme(); }}><NavIcon markup={glyphs.moon} />Тёмная</button>
     </div></div>
     <hr />
-    {access.state === "admin" && <Link className="eq-mi" role="menuitem" href="/"><NavIcon markup={glyphs.home} />На главную</Link>}
+    {storeUser && <button type="button" className="eq-mi" role="menuitem" onClick={() => { setProfile(null); setSettingsOpen(true); }}><NavIcon markup={glyphs.gear} />Настройки</button>}
     {access.allowed && <button type="button" className="eq-mi danger" role="menuitem" disabled={access.leaving} onClick={() => { setProfile(null); void access.signOut(); }}><NavIcon markup={glyphs.out} />{access.leaving ? "Выход…" : "Выйти"}</button>}
    </div>
   </div>}
+  {settingsOpen && <ScreenSettingsDialog store={<p className="text-sm">{selectedStore?.name ?? "Не выбран — выбирается на главной"}</p>} onClose={() => setSettingsOpen(false)} onSignalTest={() => testNotifications(notify)} />}
+  <PageNotificationStack notifications={notifications} onClose={dismiss} />
   {tip && <div className="eq-tip" style={{ left: tip.x, top: tip.y }}>{tip.text}</div>}
   <main className="eq-main">
    <div className="eq-topbar"><button type="button" className="eq-ibtn" aria-label="Открыть меню" onClick={() => setMobileOpen(true)}><NavIcon markup={glyphs.menu} /></button><b>{title}</b></div>

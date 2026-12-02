@@ -38,8 +38,27 @@ export function canManageStoppers(user: User | null): boolean {
  const names = user?.roles?.map(r => r.name) ?? [];
  return user?.role === "admin" || names.includes("admin") || names.includes("manager");
 }
-// A manager without admin rights sees only the stopper management page.
+// The office roles: a role that opens an office service (the services with the side panel); admins open them all.
+export const OFFICE_ROLES: readonly string[] = ["manager"];
+// The roles of the store side: the services of the home page.
+const STORE_ROLES = new Set(Object.entries(SERVICE_ROLES).flatMap(([service, roles]) => service === "admin" ? [] : roles ?? []));
+const isAdminUser = (user: User | null) => user?.role === "admin" || (user?.roles ?? []).some(r => r.name === "admin");
+// hasStoreAccess tells whether the user works with a store on the home page: an admin, a user with a role of the
+// store side, or a user without roles (who sees every service, as in canView).
+export function hasStoreAccess(user: User | null): boolean {
+ if (!user) return false;
+ const names = user.roles?.map(r => r.name) ?? [];
+ return isAdminUser(user) || names.length === 0 || names.some(n => STORE_ROLES.has(n));
+}
+// hasOfficeAccess tells whether the user opens an office service: an admin (all of them, the administration among
+// them) or a user with an office role.
+export function hasOfficeAccess(user: User | null): boolean {
+ return isAdminUser(user) || (user?.roles ?? []).some(r => OFFICE_ROLES.includes(r.name));
+}
+// The shield of the home page opens the office services: for a user of a store who has some of them too.
+export const showsOfficeServices = (user: User | null) => hasStoreAccess(user) && hasOfficeAccess(user);
+// A manager without admin rights and without a role of the store side sees only the stopper management page.
 export function isStopperManagerOnly(user: User | null): boolean {
  const names = user?.roles?.map(r => r.name) ?? [];
- return names.includes("manager") && user?.role !== "admin" && !names.includes("admin");
+ return names.includes("manager") && !isAdminUser(user) && !hasStoreAccess(user);
 }

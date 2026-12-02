@@ -13,7 +13,6 @@ import { completeGoodsReceipts, printInvoice } from "../api/goods-receipts";
 import { formatReceiptDate } from "../model/format-receipt-date";
 import type { useGoodsReceipts } from "../model/use-goods-receipts";
 import { GoodsReceiptView } from "./goods-receipt-view";
-import { Chevron } from "@/shared/ui/chevron";
 
 export function GoodsReceipts({ storeId, receipts }: { storeId?: string; receipts: ReturnType<typeof useGoodsReceipts> }) {
   const { data, error, isLoading, refresh, isHistoryEnabled, setIsHistoryEnabled, historyDays } = receipts;
@@ -95,7 +94,7 @@ export function GoodsReceipts({ storeId, receipts }: { storeId?: string; receipt
   return (
     <section className="mt-3 min-h-0 rounded-xl border app-border app-surface-muted">
       <div className="flex items-center gap-2 pr-3">
-      <button type="button" aria-expanded={expanded} aria-controls="goods-receipts-list" disabled={pending !== null} onClick={() => setExpanded((value) => !value)} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-extrabold app-text transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-teal-400 disabled:opacity-60">
+      <button type="button" aria-expanded={expanded} aria-controls="goods-receipts-list" disabled={pending !== null} onClick={() => setExpanded((value) => !value)} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold app-text transition focus:outline-none focus:ring-2 focus:ring-inset focus:ring-teal-400 disabled:opacity-60">
         <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-teal-100 text-teal-700">↓</span>
         <span className="flex-1">Приемка</span>
       </button>
@@ -112,9 +111,8 @@ export function GoodsReceipts({ storeId, receipts }: { storeId?: string; receipt
           <path d="M3 3v5h5M12 7v5l3 2" />
         </svg>
       </button>
-      <button type="button" aria-label={expanded ? "Свернуть приемку" : "Развернуть приемку"} aria-expanded={expanded} aria-controls="goods-receipts-list" disabled={pending !== null} onClick={() => setExpanded((value) => !value)} className="flex shrink-0 items-center gap-2 rounded-lg text-sm font-extrabold app-text focus:outline-none focus:ring-2 focus:ring-teal-400 disabled:opacity-60">
+      <button type="button" aria-label={expanded ? "Свернуть приемку" : "Развернуть приемку"} aria-expanded={expanded} aria-controls="goods-receipts-list" disabled={pending !== null} onClick={() => setExpanded((value) => !value)} className="flex shrink-0 items-center gap-2 rounded-lg text-sm font-semibold app-text focus:outline-none focus:ring-2 focus:ring-teal-400 disabled:opacity-60">
         <span className="grid h-8 min-w-8 place-items-center rounded-full bg-indigo-100 text-xs font-black text-indigo-600">{data?.totalItems ?? 0}</span>
-        <Chevron open={expanded} />
       </button>
       </div>
       <div id="goods-receipts-list" hidden={!expanded} className="space-y-3 px-3 pb-3">

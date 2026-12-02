@@ -451,6 +451,12 @@ button {
 .product-info-skeleton { animation: product-info-skeleton-pulse 2.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .product-info-skeleton { animation: none; } }
 
+/* The Bitrix24 consultant is for the home page only (see BitrixAssistant): hidden elsewhere. */
+:root[data-b24="off"] .b24-widget-button-wrapper,
+:root[data-b24="off"] .b24-widget-button-popup,
+:root[data-b24="off"] .bx-livechat-wrapper,
+:root[data-b24="off"] .b24-window { display: none !important; }
+
 /* Keep the Bitrix24 support launcher close to the viewport corner. */
 .b24-widget-button-wrapper.b24-widget-button-position-bottom-right {
   right: max(12px, env(safe-area-inset-right, 0px)) !important;

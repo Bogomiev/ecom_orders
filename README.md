@@ -45,6 +45,13 @@ shown only for services with a published guide. General instructions live at
 uses screenshots of the current UI with explicitly labelled demonstration data
 for store 1116.
 
+The printed A5 guides of the store open as pages of their own, laid out as their
+originals (`src/features/store-guides`, light only, with a «Печать» button):
+`/instructions/stoppers` (the task «Стопперы»), `/instructions/price-tags` (the
+task «Ценники») and `/instructions/markdown` (the memo «Уценка», one A5 sheet).
+They are not in the common list at `/instructions`; the book buttons of the
+tasks and of «Уценка» lead to them.
+
 To regenerate the screenshots, start the development server and run:
 
 ```bash
@@ -70,6 +77,10 @@ original two-page PDF memo in the document viewer, where Print sends the PDF to
 the printer without recreating its layout in HTML. The source PDF is stored at
 `public/documents/contacts-memo.pdf`; replace this file to update the printed memo.
 Contact details are maintained in `src/widgets/service-desk/ui/contacts-dialog.tsx`.
+
+The Bitrix24 consultant button is shown on the home page only: `src/shared/ui/bitrix-assistant.tsx` loads its
+script on the first visit of `/` and hides the widget on the other pages (`data-b24` of the html element, see
+`globals.css`).
 
 ### Production deployment
 
@@ -165,7 +176,7 @@ Copy `.env.example` to `.env.local` for local development (or `.env` for Docker 
 
 Include this client’s `APP_ORIGIN` in RMS `app_origins` (YAML list) or `RMS_APP_ORIGINS` (comma-separated origins without spaces). RMS supports multiple clients; each Next.js client keeps its own single `APP_ORIGIN`. Legacy RMS `app_origin` / `RMS_APP_ORIGIN` remains a fallback when no list is configured. Both servers reject missing/foreign Origin on login and refresh. RMS does not need browser CORS: the browser calls same-origin Next.js routes, which forward credentials and both Set-Cookie headers. Production must terminate HTTPS in front of Next.js; the bundled plain HTTP nginx template needs TLS configuration or an external HTTPS proxy. Cookies deliberately remain Secure, including in development (use localhost or local HTTPS).
 
-Open `/?access_token=<user_token>` (or `/?user_token=<user_token>`). The invitation is checked by RMS `/usertokenvalid`. Only the store list is available before PIN login, and that route independently validates the invitation. Choose a store and enter the user's five-digit PIN: Next.js posts `{user_token,password}` to RMS `/auth/login`. RMS users must have their own PIN stored as a bcrypt password; the old shared 1C PIN is no longer used. Non-admin RMS users may be created with five-digit PINs; administrator passwords remain at least eight bytes.
+Open `/?access_token=<user_token>` (or `/?user_token=<user_token>`). The invitation is checked by RMS `/usertokenvalid`. Only the store list is available before PIN login, and that route independently validates the invitation. Choose a store and enter the user's five-digit PIN: Next.js posts `{user_token,password}` to RMS `/auth/login`. RMS users must have their own PIN stored as a bcrypt password; the old shared 1C PIN is no longer used. A new PIN («ПИН-код» in the user card of the administration) is exactly five digits for every user, administrators included; RMS rejects anything else.
 
 After success the invitation is removed from the URL and is not written to localStorage. Old `access_stores` and `ecom-orders-access-token` entries are deleted. Only CSRF and the selected store persist locally. Access and refresh JWTs are held in HttpOnly/Secure cookies with SameSite Lax/Strict respectively. Reloading restores and validates the session before authorizing the UI; a stored store selection alone never grants access.
 
@@ -178,6 +189,15 @@ The fifth wrong PIN returns HTTP 401, `result_code: 1001` (also `resultCode` for
 Verification: `npm run lint`, `npx tsc --noEmit --incremental false`, `npm test`, `npm run build`. Security behavior follows the [OWASP CSRF guidance](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html) and uses [Next.js Route Handler responses](https://nextjs.org/docs/app/api-reference/functions/next-response) to forward cookies.
 
 ### Администрирование файлов
+
+Администрирование — сервис общей офисной оболочки (в панели «Сервисы» слева внизу, только для администратора):
+`/admin` — пользователи и роли, `?section=files` — файлы, `?section=tasks` — задания, `?section=shops` — магазины.
+Кнопка «Сервисы» (четыре квадрата) в шапке главной открывает последний открытый сервис пользователя (запоминается в браузере),
+а если его нет или он больше недоступен — первый доступный; отдельной страницы со всеми сервисами нет (`/services` сразу
+переходит в сервис). Кнопка видна тем, кто работает с магазином на главной и при этом открывает хотя бы один офисный
+сервис (администратор; менеджер, у которого есть и роль магазина). В панели «Сервисы» слева внизу для них первая иконка —
+«В магазин» (на главную).
+Пользователь только с ролью `manager` по-прежнему попадает сразу на «Стопперы».
 
 Страница `/admin` доступна пользователю с ролью `admin`. Роль пользователя
 сохраняется при входе и обновлении сессии из `data.user.role` (также поддерживается
@@ -223,8 +243,8 @@ RMS: создание каталогов и загрузка файлов, ре�
 «Оборудование — прототип» в общей оболочке `src/screens/admin/manager-shell.tsx` (левая панель — по макету «Оболочка офисных
 сервисов»): панель в цветах выбранной темы (светлая или тёмная); сверху текущий сервис («Стопперы» или «Оборудование») и круглая кнопка
 сворачивания на краю, ниже меню сервиса со счётчиками, внизу блок «Сервисы» (иконки для перехода между сервисами) и
-профиль — инициалы, имя и роль; по нажатию на профиль — окно с темой (светлая/тёмная), «На главную» (администратор)
-и «Выйти». Свёрнутая панель — только иконки с подсказками при наведении, состояние запоминается; на телефоне панель
+профиль — инициалы, имя и роль; по нажатию на профиль — окно с темой (светлая/тёмная), «Настройки» (как на главной,
+для тех, кто работает с магазином) и «Выйти». Свёрнутая панель — только иконки с подсказками при наведении, состояние запоминается; на телефоне панель
 выезжает по кнопке ☰ в тёмной верхней строке. Рабочая область с плотными таблицами и карточки, выезжающие
 справа (`drawer.tsx`). Пояснения к разделам — только под знаком «?» у заголовка. Справочники групп хранения,
 типов и моделей оборудования загружаются один раз для всей страницы (они ссылаются друг на друга).
@@ -263,6 +283,42 @@ RMS: создание каталогов и загрузка файлов, ре�
 в `docs/storage_groups.md` репозитория RMS). Иерархии товаров 1С пока не передаёт, поэтому группа по
 категории или подгруппе не задаётся; типы оборудования появятся позже.
 
+### Планы продаж
+
+По макету «Планы продаж магазинов» — сервис в общей офисной оболочке рядом со «Стопперами» и «Оборудованием», только
+для администратора (`/sales-plans`, `src/screens/sales-plans`; журнал — `?section=log`). Таблица «магазины × месяцы» года
+в тыс. ₽: щелчок по заголовку месяца выбирает его для плиток (план сети с изменением к прошлому месяцу и году, магазины
+с планом, средний план) и фильтра «Без плана»; щелчок по сумме — ручная правка (Enter — сохранить, Esc — отменить,
+пусто — убрать план; исправленная ячейка подсвечена, в подсказке — сумма из файла). План месяца загружается из Excel:
+файл читается в браузере (`src/entities/sales-plan/xlsx.ts` — свой разбор .xlsx и .csv без библиотек, старый .xls не
+читается), строки сопоставляются с магазинами по коду RMS, номеру из названия или названию, показывается проверка
+(не найден, код и название — разные магазины, нет суммы, повтор, итог), затем план месяца заменяется целиком.
+Столбец плана берётся по заголовку: последний столбец «план…» с названием выбранного месяца (прогнозы, факты и планы
+других месяцев пропускаются), его можно сменить в окне загрузки. Если в шапке есть столбцы периодов месяца («*1-17»,
+«*18-31»), покрывающие все дни, их суммы загружаются вместе с планом: план дня — доля периода в плане месяца поровну
+на дни периода (видно в подсказке ячейки). Строки без магазина (суммы разделов, повтор шапки) пропускаются.
+Щелчок по выбранному месяцу разворачивает его по дням (RMS `/sales_plans/days`), как в прототипе «Планы продаж
+магазинов»: в шапке месяца — сколько планов разложено по дням, «Разложить по дням» и выгрузка плана по дням в Excel;
+дальше «Факт» с 1-го числа и столбец на каждый день — продажи магазина и e-com за день в тыс. ₽ (выходные на сером
+фоне), цвет — к плану дня (от 100% — зелёный, от 90% — жёлтый, меньше — красный), сегодня в рамке и не окрашивается, у
+будущих дней — план дня; строка «Итого по сети» — то же по всей сети.
+«Разложить по дням» (`split-dialog.tsx`, `src/entities/sales-plan/split.ts`) раскладывает планы выбранных магазинов,
+всех или ещё не разложенных: равномерно, по дням недели (по продажам сети за 8 недель — RMS `/sales_plans/weekdays` —
+или типовая неделя), своими коэффициентами на каждый день (заполняются по дням недели и праздникам) или коэффициентами
+из Excel (магазины × дни, «день — коэффициент» или «Пн…Вс — коэффициент»; есть шаблон). RMS хранит коэффициенты, план
+дня следует за планом месяца. «Сформировать» (`generate-dialog.tsx`) — план текущего или будущего месяца от другого
+месяца с коэффициентом (у магазина — свой), для всех или выбранных магазинов, с переносом разбивки по дням.
+Галочки у магазинов открывают панель действий с выбранными. Прошедшие месяцы закрыты (замок): суммы не правятся,
+формировать и раскладывать нельзя; загрузка из Excel — с отдельным подтверждением и причиной, в журнале она отмечена
+«задним числом».
+«Шаблон» — xlsx со всеми магазинами. API — RMS `/sales_plans/…` (`docs/sales_plans.md` репозитория RMS).
+
+Виджет «Продажи и план» в панели «Дашборд» на главной (`src/widgets/key-indicators/ui/sales-widget.tsx`, RMS
+`/sales/store`): сегодня и вчера выбранного магазина — сумма по чекам кассы и e-com заказам с доставкой в этот день
+(отменённые не считаются), полоса выполнения плана дня (по периодам файла плана или план месяца ÷ дней) с долями каналов и меткой «обычно к этому
+часу», разбивка по каналам (сумма, чеки, строки, глубина), за вчера — есть ли отчёт о розничных продажах (ОРП).
+Обновляется каждые 5 минут; данные из 1С приходят задачей RMS `sales_sync` каждые 30 минут.
+
 ### Уценка
 
 По макету «Прототип — уценка для разработчика». Магазин отправляет партии (товар + дата производства); RMS согласует
@@ -293,7 +349,7 @@ RMS: создание каталогов и загрузка файлов, ре�
 задание. Задание, которое ещё не начинали, при этом сначала переводится в работу.
 Поиск находит товар по названию, коду и штрих-коду; «Распечатать» берёт позиции с текущими фильтрами.
 На плашке задания — статус («Новое» / «Выполняется») и значок книги с «?», который открывает
-инструкцию — раздел «Задание «Стопперы»» на странице `/instructions` (`/instructions#stoppers`). Открытое задание «Стопперы» у магазина
+инструкцию «Стопперы» — отдельную страницу `/instructions/stoppers`. Открытое задание «Стопперы» у магазина
 может быть только одно (незавершённое остаётся на главной и в следующие дни с пометкой «с дд.мм»,
 пока его не завершат или не отменят), и его нельзя создать, если на сегодня в магазине нет стопперов,
 которые нужно проверить или снять: в окне «+» такой тип неактивен с пояснением.
@@ -318,8 +374,8 @@ RMS: создание каталогов и загрузка файлов, ре�
 Ценник, напечатанный в другой системе, отмечается напечатанным кнопкой «Отметить напечатанным» в его строке,
 а выбранные галочками ненапечатанные позиции — кнопкой «Отметить напечатанными» рядом с «Снять все» (с подтверждением). «Выбрать все / Снять все» у фильтров отмечает или снимает позиции текущего фильтра.
 В названии на ценнике не печатается отметка `$$$`, с которой начинаются названия 1С (в списках она остаётся).
-Значок книги с «?» на плашке «Ценники» открывает инструкцию — раздел «Задание «Ценники»» на странице `/instructions`
-(`/instructions#price-tags`, картинки в `public/instructions/price-tags`).
+Значок книги с «?» на плашке «Ценники» открывает инструкцию «Печать ценников» — отдельную страницу
+`/instructions/price-tags` (картинки в `public/instructions/price-tags`).
 Шрифты ценника встроены в приложение (`public/fonts/price-tag`), поэтому ценник печатается одинаково на любом компьютере:
 цифры цены — Anton (вместо Impact: 0.92 размера, без сжатия), название — Roboto Condensed Bold (вместо Arial Narrow),
 остальное — Arimo (метрики Arial). Печать ждёт загрузки шрифтов.
