@@ -1,16 +1,14 @@
 "use client";
 
-import { canView } from "@/shared/lib/permissions";
 import { TaskManager } from "./task-manager";
 import { PersonnelManager } from "./personnel-manager";
 import { StoreManager } from "./store-manager";
-import Link from "next/link";
 import { useCallback, useEffect, useId, useState, type CSSProperties, type FormEvent } from "react";
-import { AUTH_CHANGED_EVENT, getCurrentUser, restoreSession } from "@/shared/api/auth";
+import { useSearchParams } from "next/navigation";
+import { ManagerShell, adminSections, type AdminSection } from "./manager-shell";
 import { filesService, readBase64, type FileEntry, type FileInput } from "@/entities/file/api/files";
 import { FILE_FORMAT_ERROR, isAllowedFileName } from "@/entities/file/file-format";
 import { creationTarget, treeRows } from "@/entities/file/tree";
-import { useTheme } from "@/shared/lib/use-theme";
 import { AdminDialog as Dialog, RefreshButton, SaveActions, shouldCloseAfterSave } from "./admin-controls";
 import "./admin.css";
 
@@ -20,26 +18,14 @@ function Icon({ entry }: { entry: Pick<FileEntry, "icon" | "is_file"> }) {
   // eslint-disable-next-line @next/next/no-img-element
   return mime ? <img alt="" src={`data:${mime};base64,${entry.icon}`} className="file-icon" /> : <span aria-hidden="true" className="file-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round">{entry.is_file ? <path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h6" /> : <path d="M3 7V5h7l3 3h8v12H3z" />}</svg></span>;
 }
+// The administration: an office service for admins only (the shell refuses everyone else, RMS too); the section is
+// ?section= of the page (users and roles by default, files, tasks or shops).
 export function AdminPage() {
-  useTheme();
-  const [tab, setTab] = useState<"files" | "personnel" | "tasks" | "stores">("personnel");
-  const [access, setAccess] = useState("loading");
-  const [retry, setRetry] = useState(0);
-  useEffect(() => {
-    let active = true;
-    const changed = () => { if (active) setAccess(canView(getCurrentUser(), "admin") ? "admin" : "denied"); };
-    window.addEventListener(AUTH_CHANGED_EVENT, changed);
-    window.addEventListener("storage", changed);
-    restoreSession().then(session => { if (active) setAccess(session && canView(getCurrentUser(), "admin") ? "admin" : "denied"); }).catch(() => { if (active) setAccess("error"); });
-    return () => { active = false; window.removeEventListener(AUTH_CHANGED_EVENT, changed); window.removeEventListener("storage", changed); };
-  }, [retry]);
-  return <main className="admin-page admin-page-with-toolbar">
-    <div className="admin-toolbar">
-      <header className="admin-header"><h1>Администрирование</h1><Link href="/">← На главную</Link></header>
-      {access === "admin" && <div role="tablist" aria-label="Разделы администрирования" className="admin-tabs"><button id="personnel-tab" role="tab" aria-selected={tab === "personnel"} aria-controls="personnel-panel" onClick={() => setTab("personnel")}>Пользователи и роли</button><button id="files-tab" role="tab" aria-selected={tab === "files"} aria-controls="files-panel" onClick={() => setTab("files")}>Файлы</button><button id="tasks-tab" role="tab" aria-selected={tab === "tasks"} aria-controls="tasks-panel" onClick={() => setTab("tasks")}>Задания</button><button id="stores-tab" role="tab" aria-selected={tab === "stores"} aria-controls="stores-panel" onClick={() => setTab("stores")}>Магазины</button></div>}
-    </div>
-    {access === "loading" ? <p role="status">Проверяем доступ…</p> : access === "error" ? <div role="alert">Не удалось проверить сессию. <button onClick={() => { setAccess("loading"); setRetry(retry + 1); }}>Повторить</button></div> : access !== "admin" ? <section className="admin-panel"><h2>Доступ ограничен</h2><p>Войдите на главной странице под пользователем с ролью admin.</p></section> : tab === "stores" ? <section id="stores-panel" role="tabpanel" aria-labelledby="stores-tab"><StoreManager /></section> : tab === "tasks" ? <section id="tasks-panel" role="tabpanel" aria-labelledby="tasks-tab"><TaskManager /></section> : tab === "files" ? <section id="files-panel" role="tabpanel" aria-labelledby="files-tab"><FileManager /></section> : <section id="personnel-panel" role="tabpanel" aria-labelledby="personnel-tab"><PersonnelManager /></section>}
-  </main>;
+ const param = useSearchParams().get("section");
+ const section: AdminSection = adminSections.includes(param as AdminSection) ? param as AdminSection : "users";
+ return <ManagerShell active={section} title="Администрирование">{() => <div className="admin-page manager-content admin-service">
+  {section === "shops" ? <StoreManager /> : section === "tasks" ? <TaskManager /> : section === "files" ? <FileManager /> : <PersonnelManager />}
+ </div>}</ManagerShell>;
 }
 function CreateIcon({ file = false }: { file?: boolean }) {
   return <svg aria-hidden="true" viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round">{file ? <><path d="M7 3h12l6 6v20H7z" /><path d="M19 3v7h6" /></> : <path d="M3 9V6h10l3 4h13v17H3z" />}<path d="M16 14v9m-4.5-4.5h9" /></svg>;

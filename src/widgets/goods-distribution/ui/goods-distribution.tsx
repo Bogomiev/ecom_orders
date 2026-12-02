@@ -63,13 +63,13 @@ function GoodsDistributionService({ storeId }: { storeId?: string }) {
   return (
     <>
       <WidgetPanel className="goods-widget max-h-full min-h-0" accent="teal" instructionsHref="/instructions#goods" description="Товародвижение · заказы" icon="cube" title="Товары">
-        {can("productCounting") && <button className="flex w-full items-center gap-3 rounded-xl border app-border app-surface-muted px-3 py-3 text-left text-sm font-extrabold app-text transition hover:border-teal-400 hover:bg-teal-50 focus:outline-none focus:ring-2 focus:ring-teal-400" type="button" onClick={() => void openProductCounting()}>
+        {can("productCounting") && <button className="flex w-full items-center gap-3 rounded-xl border app-border app-surface-muted px-3 py-3 text-left text-sm font-semibold app-text transition hover:border-teal-400 hover:bg-teal-50 focus:outline-none focus:ring-2 focus:ring-teal-400" type="button" onClick={() => void openProductCounting()}>
           <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-teal-100 text-teal-700">
             <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M4 7h16M6 3v4m12-4v4M6 11h2m3 0h2m3 0h2M6 15h2m3 0h2m3 0h2M6 19h2m3 0h2" /><rect height="18" rx="2" width="18" x="3" y="3" /></svg>
           </span>
           <span>Подсчет товара</span>
         </button>}
-        {can("product") && <button className="mt-2 flex w-full items-center gap-3 rounded-xl border app-border app-surface-muted px-3 py-3 text-left text-sm font-extrabold app-text transition hover:border-teal-400 hover:bg-teal-50 focus:outline-none focus:ring-2 focus:ring-teal-400" type="button" onClick={() => setInfoOpen(true)}>
+        {can("product") && <button className="mt-2 flex w-full items-center gap-3 rounded-xl border app-border app-surface-muted px-3 py-3 text-left text-sm font-semibold app-text transition hover:border-teal-400 hover:bg-teal-50 focus:outline-none focus:ring-2 focus:ring-teal-400" type="button" onClick={() => setInfoOpen(true)}>
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-teal-100 text-teal-700"><ProductInfoIcon /></span>
           <span>Информация о товаре</span>
         </button>}
@@ -90,7 +90,7 @@ function MarkdownTile({ list, onOpen }: { list: Markdown[] | null; onOpen: () =>
   const active = (list ?? []).filter(v => v.status !== "done");
   const pending = active.filter(v => v.status === "pending").length;
   const approved = active.length - pending;
-  return <div className="mt-3 flex w-full items-center gap-2 rounded-xl border app-border app-surface-muted pr-2 text-sm font-extrabold app-text transition hover:border-teal-400">
+  return <div className="mt-3 flex w-full items-center gap-2 rounded-xl border app-border app-surface-muted pr-2 text-sm font-semibold app-text transition hover:border-teal-400">
     <button className="flex min-w-0 flex-1 items-center gap-3 rounded-xl py-3 pl-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400" type="button" onClick={onOpen}>
       <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-teal-100 text-teal-700">
         <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" viewBox="0 0 24 24"><path d="M19 5L5 19" /><circle cx="7" cy="7" r="2.5" /><circle cx="17" cy="17" r="2.5" /></svg>
@@ -98,6 +98,6 @@ function MarkdownTile({ list, onOpen }: { list: Markdown[] | null; onOpen: () =>
       <span className="min-w-0 flex-1">Уценка<small className="block truncate text-xs font-semibold app-muted">{active.length ? [pending ? `на согласовании: ${pending}` : "", approved ? `согласованы: ${approved}` : ""].filter(Boolean).join(" · ") : "Товары на уценку"}</small></span>
       <span className="grid h-8 min-w-8 shrink-0 place-items-center rounded-full bg-indigo-100 px-1 text-xs font-black text-indigo-600" aria-label={`Партий в работе: ${active.length}`}>{active.length}</span>
     </button>
-    <Link href="/instructions#goods-markdown" aria-label="Инструкция: Уценка" title="Инструкция: Уценка" className="app-border app-surface app-muted grid h-8 w-8 shrink-0 place-items-center rounded-lg border transition hover:border-blue-400 hover:text-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500"><InstructionsIcon /></Link>
+    <Link href="/instructions/markdown" aria-label="Памятка: Уценка" title="Памятка: Уценка" className="app-border app-surface app-muted grid h-8 w-8 shrink-0 place-items-center rounded-lg border transition hover:border-blue-400 hover:text-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500"><InstructionsIcon /></Link>
   </div>;
 }

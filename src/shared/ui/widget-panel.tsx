@@ -90,7 +90,7 @@ export function WidgetPanel({
               </span>
             ) : null}
             <div className="min-w-0 flex-1">
-              <h2 className="truncate text-sm font-extrabold leading-snug">{title}</h2>
+              <h2 className="truncate text-sm font-semibold leading-snug">{title}</h2>
               {description ? (
                 <p className="mt-0.5 truncate text-xs leading-snug">
                   {description}

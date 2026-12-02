@@ -56,6 +56,15 @@ it.each<[Method, string, string]>([
   ["PUT", "markdowns/7/finish", "/markdowns/7/finish"],
   ["POST", "markdowns/7/photos", "/markdowns/7/photos"],
   ["GET", "markdowns/photos/018e166f-4220-11f1-95f7-00155d1a2b22", "/markdowns/photos/018e166f-4220-11f1-95f7-00155d1a2b22"],
+  ["GET", "sales_plans?year=2026", "/sales_plans/?year=2026"],
+  ["GET", "sales_plans/log?year=2026", "/sales_plans/log?year=2026"],
+  ["GET", "sales_plans/days?year=2026&month=12", "/sales_plans/days?year=2026&month=12"],
+  ["PUT", "sales_plans/days", "/sales_plans/days"],
+  ["POST", "sales_plans/generate", "/sales_plans/generate"],
+  ["GET", "sales_plans/weekdays", "/sales_plans/weekdays"],
+  ["POST", "sales_plans/import", "/sales_plans/import"],
+  ["PUT", "sales_plans/plan", "/sales_plans/plan"],
+  ["GET", "sales/store?store_id=s", "/sales/store?store_id=s"],
   ["GET", "tasks/types", "/tasks/types"],
   ["POST", "tasks/manual", "/tasks/manual"],
   ["GET", "tasks/7/stoppers", "/tasks/7/stoppers"],
@@ -72,7 +81,7 @@ it.each<[Method, string, string]>([
   await call(method, path);
   expect(proxyRMS).toHaveBeenCalledWith(expect.any(Request), target);
 });
-it.each<[Method, string]>([["PUT", "stoppers"], ["GET", "stoppers/3"], ["DELETE", "stoppers/positions"], ["PUT", "stoppers/0"], ["GET", "stoppers/positions/period"], ["PUT", "stoppers/products"], ["PUT", "stoppers/storage_modes"], ["PUT", "storage_groups"], ["GET", "storage_groups/2"], ["POST", "storage_groups/products"], ["DELETE", "storage_groups/0"], ["PUT", "equipment_types"], ["GET", "equipment_types/4"], ["POST", "equipment_types/4"], ["PUT", "equipment_models"], ["GET", "equipment_models/12"], ["PUT", "store_equipment"], ["PUT", "markdowns"], ["GET", "markdowns/office"], ["PUT", "markdowns/7/answer"], ["GET", "markdowns/7"], ["POST", "markdowns/7/finish"], ["GET", "markdowns/photos/x"], ["DELETE", "markdowns/7/photos"], ["POST", "store_equipment/stores"], ["GET", "store_equipment/5"], ["DELETE", "store_equipment/0"], ["GET", "promotions"], ["POST", "tasks/types"], ["GET", "tasks/manual"], ["PUT", "tasks/0/stoppers/check"], ["POST", "tasks/7/stoppers"], ["DELETE", "tasks/7/price_tags"], ["GET", "tasks/7/price_tags/12"], ["DELETE", "tasks/7/price_tags/printed"], ["PUT", "tasks/7/price_tags/0"], ["POST", "tasks/7/price_tags/products"], ["PUT", "tasks/price_tags/product"]])("rejects %s %s before contacting RMS", async (method, path) => {
+it.each<[Method, string]>([["PUT", "stoppers"], ["GET", "stoppers/3"], ["DELETE", "stoppers/positions"], ["PUT", "stoppers/0"], ["GET", "stoppers/positions/period"], ["PUT", "stoppers/products"], ["PUT", "stoppers/storage_modes"], ["PUT", "storage_groups"], ["GET", "storage_groups/2"], ["POST", "storage_groups/products"], ["DELETE", "storage_groups/0"], ["PUT", "equipment_types"], ["GET", "equipment_types/4"], ["POST", "equipment_types/4"], ["PUT", "equipment_models"], ["GET", "equipment_models/12"], ["PUT", "store_equipment"], ["PUT", "markdowns"], ["GET", "markdowns/office"], ["PUT", "markdowns/7/answer"], ["GET", "markdowns/7"], ["POST", "markdowns/7/finish"], ["GET", "markdowns/photos/x"], ["DELETE", "markdowns/7/photos"], ["POST", "store_equipment/stores"], ["GET", "store_equipment/5"], ["DELETE", "store_equipment/0"], ["GET", "promotions"], ["POST", "tasks/types"], ["GET", "tasks/manual"], ["PUT", "tasks/0/stoppers/check"], ["POST", "tasks/7/stoppers"], ["DELETE", "tasks/7/price_tags"], ["GET", "tasks/7/price_tags/12"], ["DELETE", "tasks/7/price_tags/printed"], ["PUT", "tasks/7/price_tags/0"], ["POST", "tasks/7/price_tags/products"], ["PUT", "tasks/price_tags/product"], ["POST", "sales_plans"], ["DELETE", "sales_plans/plan"], ["GET", "sales_plans/import"], ["PUT", "sales_plans/2026"], ["GET", "sales"], ["POST", "sales/store"]])("rejects %s %s before contacting RMS", async (method, path) => {
   const response = await call(method, path);
   expect(response.status).toBe(404);
   expect(requireSession).not.toHaveBeenCalled();
