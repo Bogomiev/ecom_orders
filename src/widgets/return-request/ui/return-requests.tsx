@@ -197,7 +197,7 @@ export function ReturnRequests({ storeId }: { storeId?: string }) {
       </button>
       <button type="button" aria-label={expanded ? "Свернуть заявки" : "Развернуть заявки"} aria-expanded={expanded} aria-controls="return-request-list" disabled={Boolean(pending)}
         className="flex shrink-0 items-center gap-2 rounded-lg text-sm font-semibold app-text focus:outline-none focus:ring-2 focus:ring-teal-400" onClick={() => setExpanded(!expanded)}>
-        <span className="grid h-8 min-w-8 place-items-center rounded-full bg-indigo-100 text-xs font-black text-indigo-600">{list?.totalItems ?? 0}</span>
+        <span className="grid w-8 shrink-0 place-items-center"><span className="grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-xs font-extrabold tabular-nums bg-indigo-100 text-indigo-600">{list?.totalItems ?? 0}</span></span>
       </button>
     </div>
     <div id="return-request-list" hidden={!expanded} className="space-y-3 px-3 pb-3">

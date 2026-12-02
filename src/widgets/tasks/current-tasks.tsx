@@ -115,21 +115,24 @@ function CreateTaskDialog({storeID,activeServices,onCreated,onClose}:{storeID:st
 // Tiles are not colored by the task type: they follow the «Товары» buttons, with an icon of the service.
 // The standing «Печать ценников» task shows how many tags are to print: active (bright) with at least one,
 // inactive (dimmed) when everything shown today is printed.
+// The tiles of the home screen keep one grid on the right: 12px from the edge, the buttons 8px apart (as «Приемка»
+// and «Заявка на возврат»); a missing element leaves no gap, the next one takes its place.
+const serviceTileClass=taskTileClass.replace(" gap-3 "," gap-2 ");
 function ServiceTile({task,onOpen}:{task:CurrentTask;onOpen:()=>void}) {
  const info=taskServiceInfo(task.service);
  const pending=task.price_tags_pending;
  const counted=typeof pending==="number";
  // «Стопперы» stays until closed; a task from an earlier day shows its start day.
  const since=counted?"":earlierStart(task.start,storeToday());
- return <div data-active={counted?String(pending>0):undefined} className={`${taskTileClass} gap-2 pr-2 ${counted&&!pending?"opacity-60":""}`}>
+ return <div data-active={counted?String(pending>0):undefined} className={`${serviceTileClass} pr-3 ${counted&&!pending?"opacity-60":""}`}>
  <button type="button" className={`flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl py-3 pl-3 text-left ${counted?"pr-0":"pr-3"} focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400`} onClick={onOpen}>
  <TaskIcon service={task.service} />
  <span className="min-w-0 flex-1">{task.short_name}{since&&<small className="block whitespace-nowrap text-xs font-semibold opacity-75">{since}</small>}</span>
- {/* The counter takes the place of the instruction link of other tiles, so they line up. */}
- {counted&&<span className="grid w-8 shrink-0 place-items-center"><span title="Не напечатано ценников" aria-label={`Не напечатано ценников: ${pending}`} className={`grid h-6 min-w-6 shrink-0 place-items-center rounded-full px-1.5 text-xs font-extrabold tabular-nums ${pending?"bg-purple-600 text-white":"bg-slate-200 text-slate-600"}`}>{pending}</span></span>}
  {info.showsStatus&&!counted&&<span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${task.status==="new"?"bg-sky-100 text-sky-700":"bg-amber-100 text-amber-700"}`}>● {task.status==="new"?"Новое":"Выполняется"}</span>}
  </button>
 
 {info.instructionsHref&&<Link href={info.instructionsHref} aria-label={`Инструкция: ${task.short_name}`} title={`Инструкция: ${task.short_name}`} className="app-border app-surface app-muted grid h-8 w-8 shrink-0 place-items-center rounded-lg border transition hover:border-blue-400 hover:text-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500"><InstructionsIcon /></Link>}
+ {/* The counter is the rightmost on every tile of the home screen; it opens the task too. */}
+ {counted&&<button type="button" tabIndex={-1} className="grid w-8 shrink-0 place-items-center cursor-pointer" title="Не напечатано ценников" aria-label={`Не напечатано ценников: ${pending}`} onClick={onOpen}><span className={`grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-xs font-extrabold tabular-nums ${pending?"bg-purple-600 text-white":"bg-slate-200 text-slate-600"}`}>{pending}</span></button>}
  </div>;
 }

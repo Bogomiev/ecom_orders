@@ -20,7 +20,8 @@ export type PriceTagItem = {
  price: string | null; price_from: string | null; promo_price: string | null; promo_from: string | null; promo_to: string | null;
 };
 export type PriceTagTask = { task_id: number; status: "new" | "in_progress" | "completed" | "cancelled"; start: string; store_id: string; store_code: string; store_name: string; store_address: string; items: PriceTagItem[] };
-export type PriceTagProduct = { id: string; code: string; name: string; barcode: string; added: boolean };
+// match — the query is a barcode or PLU of the product (a scanned weighed label included); RMS lists these first.
+export type PriceTagProduct = { id: string; code: string; name: string; barcode: string; added: boolean; match?: boolean };
 
 export const maxQuantity = 99;
 export const tagTypeLabels: Record<PriceTagType, string> = { regular: "Стандартный", promo: "Скидка", card: "По карте" };
@@ -68,6 +69,13 @@ export function priceParts(value: number): [string, string] {
 export function matchesQuery(item: Pick<PriceTagItem, "name" | "code" | "barcode">, query: string) {
  const q = query.trim().toLowerCase();
  return !q || item.name.toLowerCase().includes(q) || item.code.toLowerCase().includes(q) || item.barcode.includes(q);
+}
+
+// The product Enter adds from the search: the first found by its barcode or PLU (a scanned label), else the one
+// with this barcode or code, else the only one found.
+export function pickProduct(items: PriceTagProduct[], query: string) {
+ const q = query.trim().toLowerCase();
+ return items.find(v => v.match) ?? items.find(v => v.barcode === q || v.code.toLowerCase() === q) ?? (items.length === 1 ? items[0] : null);
 }
 
 export function summary(items: PriceTagItem[], selected: ReadonlySet<number>) {

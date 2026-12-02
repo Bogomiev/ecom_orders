@@ -6,7 +6,7 @@ import { formatDimensions, formatRange, modelMode, typeCode, typeGroup, type Equ
 import { plural, type StorageGroup } from "@/entities/storage-group/model";
 import { createStoreUnit, deleteStoreUnit, loadEquipmentStores, loadStoreUnits, saveStoreUnit } from "@/entities/store-equipment/api";
 import { downloadSvg, labelPayload, labelSheets, labelSvg, labelsPerSheet, printSvgPages, type LabelData } from "@/entities/store-equipment/label";
-import { changeUnitType, maxInvNoLength, maxPlaceLength, maxUnitShelves, nextUnitNo, sortUnits, storeCount, storeMatches, typeModels, unitCode, unitDraft, unitInput, unitShelves, type EquipmentStore, type StoreUnit, type UnitDraft } from "@/entities/store-equipment/model";
+import { changeUnitType, listedStore, maxInvNoLength, maxPlaceLength, maxUnitNameLength, maxUnitShelves, unitName, nextUnitNo, sortUnits, storeCount, storeMatches, typeModels, unitCode, unitDraft, unitInput, unitShelves, type EquipmentStore, type StoreUnit, type UnitDraft } from "@/entities/store-equipment/model";
 import { Drawer } from "./drawer";
 import { Help, TempScale, TypeBadge } from "./equipment-ui";
 
@@ -33,15 +33,17 @@ function StoreList({ stores, error, references }: { stores: EquipmentStore[] | n
  const router = useRouter();
  const [query, setQuery] = useState("");
  const [withUnits, setWithUnits] = useState(false);
- const list = (stores ?? []).filter(s => storeMatches(s, query) && (!withUnits || s.total > 0));
- const equipped = (stores ?? []).filter(s => s.total > 0).length;
- const units = (stores ?? []).reduce((n, s) => n + s.total, 0);
+ // The stores closed for the equipment («ЯЯЯ…») are not listed.
+ const all = (stores ?? []).filter(listedStore);
+ const list = all.filter(s => storeMatches(s, query) && (!withUnits || s.total > 0));
+ const equipped = all.filter(s => s.total > 0).length;
+ const units = all.reduce((n, s) => n + s.total, 0);
  return <>
   <div className="eq-head"><div><h1>Оборудование <Help>
    <p>Все торговые точки и их оборудование по типам. Откройте точку, чтобы добавить, изменить или удалить оборудование.</p>
-   <p>Точки и их адреса приходят из учётной системы. Группировка по регионам, городам и форматам появится, когда эти данные будут приходить из 1С.</p>
+   <p>Точки и их адреса приходят из учётной системы. Закрытые точки (их названия в 1С начинаются с «ЯЯЯ») в списке не показываются. Группировка по регионам, городам и форматам появится, когда эти данные будут приходить из 1С.</p>
   </Help></h1></div></div>
-  {stores && <div className="eq-chips"><span className="eq-chip">{stores.length} {plural(stores.length, "точка", "точки", "точек")}</span><span className="eq-chip">с оборудованием: {equipped}</span><span className="eq-chip">{units} ед. оборудования</span></div>}
+  {stores && <div className="eq-chips"><span className="eq-chip">{all.length} {plural(all.length, "точка", "точки", "точек")}</span><span className="eq-chip">с оборудованием: {equipped}</span><span className="eq-chip">{units} ед. оборудования</span></div>}
   <div className="eq-toolbar">
    <input type="search" className="eq-inp eq-search" placeholder="Код, название или адрес точки" aria-label="Код, название или адрес точки" value={query} onChange={e => setQuery(e.target.value)} />
    <div className="eq-seg" role="group" aria-label="Точки"><button type="button" className={withUnits ? "" : "on"} aria-pressed={!withUnits} onClick={() => setWithUnits(false)}>Все</button><button type="button" className={withUnits ? "on" : ""} aria-pressed={withUnits} onClick={() => setWithUnits(true)}>С оборудованием</button></div>
@@ -50,12 +52,12 @@ function StoreList({ stores, error, references }: { stores: EquipmentStore[] | n
   <div className="eq-card"><div className="eq-tw"><table className="eq-t">
    <thead><tr><th>Точка</th>{types.map(t => <th key={t.id} className="c" title={t.name}><TypeBadge type={t} group={typeGroup(t, groups)} code={typeCode(t, types, groups)} /></th>)}<th className="r">Всего</th></tr></thead>
    <tbody>{list.map(s => <tr key={s.id} className="row" onClick={() => router.push(storeHref(s.id))}>
-    <td className="nm"><Link className="eq-rowlink" href={storeHref(s.id)} onClick={e => e.stopPropagation()}><b><span className="num">{s.code}</span> {s.name}</b><small>{s.address}</small></Link></td>
+    <td className="nm"><Link className="eq-rowlink" href={storeHref(s.id)} onClick={e => e.stopPropagation()}><b>{s.name} <span className="eq-code num">{s.code}</span></b><small>{s.address}</small></Link></td>
     {types.map(t => { const n = storeCount(s, t.id); return <td key={t.id} className="c num" title={`${t.name}: ${n}`}>{n || <span className="dim">·</span>}</td>; })}
     <td className="r num">{s.total || <span className="dim">0</span>}</td>
    </tr>)}</tbody>
   </table>{!stores && !error ? <p role="status" className="eq-empty">Загрузка…</p> : stores && !list.length && <p className="eq-empty">Точки не найдены. Измените поиск или фильтр.</p>}</div>
-  {stores && <div className="eq-pager"><span>Показано точек: {list.length} из {stores.length}</span></div>}</div>
+  {stores && <div className="eq-pager"><span>Показано точек: {list.length} из {all.length}</span></div>}</div>
  </>;
 }
 
@@ -136,11 +138,11 @@ function StorePage({ storeID, store, references, storesError, onChanged }: { sto
    <button type="button" className="eq-btn pri" disabled={!units || references.loading || !types.length} onClick={() => open(null)}>+ Добавить</button></div>
   {(error || storesError) && <p role="alert" className="eq-error">{error || storesError}</p>}
   <div className="eq-card"><div className="eq-tw"><table className="eq-t">
-   <thead><tr><th>Код</th><th>Тип и модель</th><th className="c">Ярусов</th><th>Место в зале</th><th>Инв. №</th><th>Темп. режим</th><th /></tr></thead>
+   <thead><tr><th>Код</th><th>Наименование и тип</th><th className="c">Ярусов</th><th>Место в зале</th><th>Инв. №</th><th>Темп. режим</th><th /></tr></thead>
    <tbody>{list.map(u => { const t = typeByID.get(u.type_id), m = modelByID.get(u.model_id), mode = m && t ? modelMode(m, t) : null;
     return <tr key={u.id} className={`row${editor?.unit?.id === u.id ? " selrow" : ""}`} tabIndex={0} onClick={() => open(u)} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(u); } }}>
      <td>{unitBadge(u)}</td>
-     <td className="nm"><b>{t?.name ?? "—"}</b><small>{m?.name ?? "—"}{m?.standard && <> · <span className="eq-chip w">стандартная</span></>}</small></td>
+     <td className="nm"><b>{unitName(u, m) || t?.name || "—"}</b><small>{t?.name ?? "—"}{u.name?.trim() ? ` · ${m?.name ?? "—"}` : ""}{m?.standard && <> · <span className="eq-chip w">стандартная</span></>}</small></td>
      <td className="c num">{unitShelves(u, m) || "—"}{u.shelves !== null && <small className="dim" title="Своё число ярусов, не как у модели"> *</small>}</td>
      <td>{u.place || <span className="dim">—</span>}</td>
      <td className="num">{u.inv_no || <span className="dim">—</span>}</td>
@@ -150,13 +152,14 @@ function StorePage({ storeID, store, references, storesError, onChanged }: { sto
   </table>{!units && !error ? <p role="status" className="eq-empty">Загрузка…</p> : units && !units.length && <p className="eq-empty">Оборудования пока нет. Нажмите «+ Добавить».</p>}</div></div>
   {editor && draft && <Drawer label={editor.unit ? "Карточка оборудования" : "Добавить оборудование"} busy={busy} onClose={() => setEditor(null)}
    title={editor.unit ? label(editor.unit) : "Добавить оборудование"}
-   head={<div className="eq-chips">{store && <span className="eq-chip"><span className="num">{store.code}</span> · {store.name}</span>}</div>}
+   head={<div className="eq-chips">{store && <span className="eq-chip">{store.name} <span className="eq-code num">{store.code}</span></span>}</div>}
    footer={editor.confirmDelete && editor.unit ? <div className="eq-confirm" role="alert"><span>Удалить {label(editor.unit)} из точки?</span><button type="button" className="eq-btn danger" disabled={busy} onClick={() => void remove()}>Удалить</button><button type="button" className="eq-btn" disabled={busy} onClick={() => setEditor(v => v && { ...v, confirmDelete: false })}>Отмена</button></div>
     : <>{editor.unit && <button type="button" className="eq-btn danger" disabled={busy} onClick={() => setEditor(v => v && { ...v, confirmDelete: true })}>Удалить</button>}<span className="sp" /><button type="button" className="eq-btn" disabled={busy} onClick={() => setEditor(null)}>Отмена</button><button type="submit" form="eq-unit-form" className="eq-btn pri" disabled={busy || !draft.model_id}>{busy ? "Сохранение…" : editor.unit ? "Сохранить" : "Добавить"}</button></>}>
    <form id="eq-unit-form" className="eq-db-form" onSubmit={e => void save(e)}>
     <div className="eq-form">
      <label className="eq-fl wide"><span>Тип оборудования</span><select className="eq-inp" value={draft.type_id} disabled={Boolean(editor.unit)} title={editor.unit ? "Тип не меняется: удалите оборудование и добавьте другое" : undefined} onChange={e => setEditor(v => v && { ...v, draft: changeUnitType(v.draft, Number(e.target.value), models) })}>{types.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
      <label className="eq-fl wide"><span>Модель</span><select className="eq-inp" value={draft.model_id} onChange={e => update({ model_id: Number(e.target.value) })}>{typeModels(models, draft.type_id).map(m => <option key={m.id} value={m.id}>{m.name}{m.manufacturer ? ` · ${m.manufacturer}` : ""}</option>)}</select><small>Если точная модель неизвестна, оставьте стандартную</small></label>
+     <label className="eq-fl wide"><span>Наименование</span><input className="eq-inp" maxLength={maxUnitNameLength} value={draft.name} placeholder={draftModel?.name ?? ""} onChange={e => update({ name: e.target.value })} /><small>пусто — как у модели</small></label>
      <label className="eq-fl"><span>Ярусов / полок</span><input className="eq-inp num" inputMode="numeric" value={draft.shelves} placeholder={draftModel ? `${draftModel.shelves || "—"} — как у модели` : ""} onChange={e => update({ shelves: e.target.value })} /><small>от 1 до {maxUnitShelves}; пусто — как у модели</small></label>
      <label className="eq-fl"><span>Инв. №</span><input className="eq-inp num" maxLength={maxInvNoLength} value={draft.inv_no} onChange={e => update({ inv_no: e.target.value })} /></label>
      <label className="eq-fl wide"><span>Место в зале</span><input className="eq-inp" maxLength={maxPlaceLength} value={draft.place} placeholder="например, у кассы" onChange={e => update({ place: e.target.value })} /></label>
@@ -164,6 +167,7 @@ function StorePage({ storeID, store, references, storesError, onChanged }: { sto
     {draftType && draftModel && <div className="eq-sec"><span className="eq-sec-t">{editor.unit ? "Оборудование" : "Будет добавлено"}</span>
      <div className="eq-kv">
       <span>Код</span><span>{previewNo !== undefined && unitBadge({ type_id: draftType.id, no: previewNo })}</span>
+      <span>Наименование</span><span>{draft.name.trim() || draftModel.name}</span>
       <span>Модель</span><span>{draftModel.name}{draftModel.standard && <> <span className="eq-chip w">стандартная</span></>}</span>
       <span>Габариты, мм</span><span className="num">{formatDimensions(draftModel)}</span>
       <span>Темп. режим</span><span className="num">{draftMode ? `${formatRange(draftMode)} · из ${draftModel.mode ? "модели" : "типа"}` : "не контролируется"}</span>

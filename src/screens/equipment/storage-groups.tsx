@@ -2,7 +2,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { typeCode, typeGroup, typeSuits, whyNot, formatRange, type EquipmentType } from "@/entities/equipment-type/model";
 import { createStorageGroup, deleteStorageGroup, loadStorageProducts, saveStorageGroup, setProductsStorageGroup } from "@/entities/storage-group/api";
-import { assortmentCounts, draftConditions, filterProducts, groupDraft, groupInput, maxGroupNameLength, maxGroupNoteLength, plural, storageConditions, storageIconKeys, storageIcons, type GroupDraft, type GroupFilter, type StorageGroup, type StorageProduct } from "@/entities/storage-group/model";
+import { assortmentCounts, draftConditions, groupAsInput, filterProducts, groupDraft, groupInput, maxGroupNameLength, maxGroupNoteLength, plural, storageConditions, storageIconKeys, storageIcons, type GroupDraft, type GroupFilter, type StorageGroup, type StorageProduct } from "@/entities/storage-group/model";
 import { Drawer } from "./drawer";
 import { GroupBadge, Help, StorageIconView, TypeBadge } from "./equipment-ui";
 
@@ -13,8 +13,9 @@ const pageSize = 200;
 // Assigning in the bulk bar: a group, or clearing the group.
 const clearGroup = "none";
 
-// «Группы хранения» of the equipment prototype: the groups with their default equipment type, and the storage
-// group of the products. The groups and types come from the page; the products are loaded here.
+// «Группы хранения» of the equipment prototype: the groups with the equipment types allowed for them (set by hand in
+// the compatibility table; a type that does not suit by temperature is marked) and their default type, and the
+// storage group of the products. The groups and types come from the page; the products are loaded here.
 export function StorageGroups({ groups, types, loading: dataLoading, reload }: { groups: StorageGroup[]; types: EquipmentType[]; loading: boolean; reload: () => Promise<void> }) {
  const [products, setProducts] = useState<StorageProduct[]>([]);
  const [tab, setTab] = useState<Tab>("groups");
@@ -49,13 +50,20 @@ export function StorageGroups({ groups, types, loading: dataLoading, reload }: {
  const reloadGroups = () => reload().catch(e => setError((e as Error).message));
  const typeByID = new Map(types.map(t => [t.id, t]));
  const badge = (t: EquipmentType) => <TypeBadge type={t} group={typeGroup(t, groups)} code={typeCode(t, types, groups)} />;
- async function setDefaultType(group: StorageGroup, typeID: number) {
+ // Only trade equipment is allowed for storage groups.
+ const tradeTypes = types.filter(t => (t.kind ?? "trade") === "trade");
+ async function changeGroup(group: StorageGroup, patch: { type_ids?: number[]; default_type_id?: number | null }, text: string) {
   if (busy) return;
   setBusy(true); setError("");
-  try {
-   await saveStorageGroup(group.id, { name: group.name, note: group.note, icon: group.icon, temp_min: group.temp_min, temp_max: group.temp_max, default_type_id: typeID });
-   await reload(); setToast(`«${group.name}»: по умолчанию — ${typeByID.get(typeID)?.name ?? ""}`);
-  } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  try { await saveStorageGroup(group.id, groupAsInput(group, patch)); await reload(); setToast(text); }
+  catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+ }
+ const setDefaultType = (group: StorageGroup, typeID: number) => changeGroup(group, { default_type_id: typeID }, `«${group.name}»: по умолчанию — ${typeByID.get(typeID)?.name ?? ""}`);
+ // A cell of the compatibility table: allows a type for a group or takes it away (with the default, when it was).
+ function toggleType(group: StorageGroup, type: EquipmentType, on: boolean) {
+  const ids = on ? [...group.type_ids, type.id] : group.type_ids.filter(id => id !== type.id);
+  const lostDefault = !on && group.default_type_id === type.id;
+  void changeGroup(group, { type_ids: ids, ...(lostDefault ? { default_type_id: null } : {}) }, on ? `«${type.name}» допустим для «${group.name}»` : `«${type.name}» убран из «${group.name}»${lostDefault ? " — группа без типа по умолчанию" : ""}`);
  }
 
  const byID = new Map(groups.map(g => [g.id, g]));
@@ -90,7 +98,7 @@ export function StorageGroups({ groups, types, loading: dataLoading, reload }: {
   const result = groupInput(editor.draft, groups, editor.group?.id ?? null);
   if ("error" in result) { setEditorError(result.error); return; }
   const chosen = result.input.default_type_id === null ? undefined : typeByID.get(result.input.default_type_id);
-  if (result.input.default_type_id !== null && (!chosen || !typeSuits(chosen.mode, result.input))) { setEditorError("Выберите подходящий тип оборудования по умолчанию."); return; }
+  if (result.input.default_type_id !== null && !chosen) { setEditorError("Выберите тип оборудования по умолчанию."); return; }
   setBusy(true); setEditorError("");
   try {
    if (editor.group) await saveStorageGroup(editor.group.id, result.input); else await createStorageGroup(result.input);
@@ -126,8 +134,9 @@ export function StorageGroups({ groups, types, loading: dataLoading, reload }: {
   {tab === "groups" ? <div className="eq-head"><div><h1>Группы хранения <Help>
     <p><b>Группа хранения</b> описывает условия, в которых должен храниться товар: допустимую температуру или «без охлаждения» (сухая полка).</p>
     <p>Нажмите на группу, чтобы открыть её карточку: там меняются иконка, название, описание и условия, там же группу можно удалить — её товары останутся без группы.</p>
-    <p><b>Тип по умолчанию</b> — к оборудованию какого типа товары группы привязываются в торговой точке. Тип подходит группе, если весь его допустимый диапазон лежит внутри условий хранения; группе без охлаждения подходят типы без температурного режима.</p>
-    <p>В таблице совместимости ★ — тип по умолчанию, ✓ — подходит (нажмите, чтобы сделать его основным), · — не подходит.</p>
+    <p><b>Допустимые типы оборудования</b> отмечаются вручную галочками в таблице совместимости (или в карточке типа): товары группы можно держать на этом оборудовании. Только торговое оборудование.</p>
+    <p>По температуре тип подходит группе, если весь его допустимый диапазон лежит внутри условий хранения (группе без охлаждения — типы без режима). Отмеченный, но не подходящий по температуре тип выделен жёлтым и помечен «не по температуре».</p>
+    <p><b>Тип по умолчанию</b> (★) — к оборудованию какого типа товары группы привязываются в торговой точке; он всегда среди допустимых. Нажмите ☆ у отмеченного типа, чтобы сделать его основным.</p>
    </Help></h1></div><span className="sp" /><button type="button" className="eq-btn pri" disabled={busy || dataLoading} onClick={() => openEditor(null)}>+ Добавить группу</button></div>
    : <div className="eq-head"><div><h1>Товары и группы хранения <Help>
     <p><b>Товары</b> — карточки из 1С. <b>Активный ассортимент</b> — товары с остатком больше нуля хотя бы в одном магазине.</p>
@@ -139,19 +148,22 @@ export function StorageGroups({ groups, types, loading: dataLoading, reload }: {
   {error && <p role="alert" className="eq-error">{error}</p>}
   {tab === "groups" ? <div className="eq-card"><div className="eq-tw"><table className="eq-t">
    <thead><tr><th>Группа хранения</th><th>Условия хранения</th><th>Тип по умолчанию</th><th>Допустимые типы оборудования</th><th className="r" title="Товары активного ассортимента">В ассортименте</th></tr></thead>
-   <tbody>{groups.map(g => { const def = g.default_type_id === null ? undefined : typeByID.get(g.default_type_id), ok = types.filter(t => typeSuits(t.mode, g)); return <tr key={g.id} className={`row${editor?.group?.id === g.id ? " selrow" : ""}`} tabIndex={0} onClick={() => openEditor(g)} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openEditor(g); } }}>
+   <tbody>{groups.map(g => { const def = g.default_type_id === null ? undefined : typeByID.get(g.default_type_id), ok = types.filter(t => g.type_ids.includes(t.id)); return <tr key={g.id} className={`row${editor?.group?.id === g.id ? " selrow" : ""}`} tabIndex={0} onClick={() => openEditor(g)} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openEditor(g); } }}>
     <td><div className="eq-sgn"><GroupBadge group={g} /><span><b>{g.name}</b>{g.note && <small>{g.note}</small>}</span></div></td>
     <td className="num">{storageConditions(g)}</td>
-    <td>{def ? <span className="eq-sgn">{badge(def)}<span>{def.name}{!typeSuits(def.mode, g) && <span className="eq-chip c" title={whyNot(def.mode, g)}>не подходит</span>}</span></span> : <span className="eq-chip c">не назначен</span>}</td>
-    <td><div className="eq-chips">{ok.length ? ok.map(t => <span key={t.id} className="eq-chip">{t.name}</span>) : <span className="eq-chip c">нет подходящих</span>}</div></td>
+    <td>{def ? <span className="eq-sgn">{badge(def)}<span>{def.name}{!typeSuits(def.mode, g) && <span className="eq-chip w" title={whyNot(def.mode, g)}>не по температуре</span>}</span></span> : <span className="eq-chip c">не назначен</span>}</td>
+    <td><div className="eq-chips">{ok.length ? ok.map(t => { const off = !typeSuits(t.mode, g); return <span key={t.id} className={`eq-chip${off ? " w" : ""}`} title={off ? `Не по температуре: ${whyNot(t.mode, g)}` : undefined}>{t.name}{off && " · не по температуре"}</span>; }) : <span className="eq-chip c">не отмечены</span>}</div></td>
     <td className="r num">{g.active}</td>
    </tr>; })}</tbody>
   </table>{dataLoading ? <p role="status" className="eq-empty">Загрузка…</p> : !groups.length && <p className="eq-empty">Групп хранения пока нет</p>}</div></div>
   : null}
-  {tab === "groups" && groups.length > 0 && types.length > 0 && <div className="eq-card"><div className="eq-ch"><h3>Совместимость групп и типов оборудования</h3><span className="sp" /><span className="dim small">★ — тип по умолчанию · нажмите ✓, чтобы сделать тип основным для группы</span></div>
-   <div className="eq-tw" style={{ marginTop: 8 }}><table className="eq-t mx"><thead><tr><th>Группа · условия</th>{types.map(t => <th key={t.id} className="c" title={`${t.name}: ${formatRange(t.mode)}`}>{badge(t)}</th>)}</tr></thead>
+  {tab === "groups" && groups.length > 0 && tradeTypes.length > 0 && <div className="eq-card"><div className="eq-ch"><h3>Совместимость групп и типов оборудования</h3><span className="sp" /><span className="dim small">галочка — тип допустим для группы · ★ — по умолчанию, ☆ — сделать основным · жёлтым — не по температуре</span></div>
+   <div className="eq-tw" style={{ marginTop: 8 }}><table className="eq-t mx"><thead><tr><th>Группа · условия</th>{tradeTypes.map(t => <th key={t.id} className="c" title={`${t.name}: ${formatRange(t.mode)}`}>{badge(t)}</th>)}</tr></thead>
     <tbody>{groups.map(g => <tr key={g.id}><td><div className="eq-sgn"><GroupBadge group={g} /><span><b>{g.name}</b><small className="num">{storageConditions(g)}</small></span></div></td>
-     {types.map(t => { const ok = typeSuits(t.mode, g), def = g.default_type_id === t.id; return <td key={t.id} className={def ? "mxd" : ok ? "mxo" : "mxn"} title={`${t.name}: ${def ? "по умолчанию" : ok ? "подходит — нажмите, чтобы сделать основным" : `не подходит, ${whyNot(t.mode, g)}`}`} onClick={ok && !def && !busy ? () => void setDefaultType(g, t.id) : undefined}>{def ? "★" : ok ? "✓" : "·"}</td>; })}</tr>)}</tbody>
+     {tradeTypes.map(t => { const on = g.type_ids.includes(t.id), fits = typeSuits(t.mode, g), def = g.default_type_id === t.id;
+      return <td key={t.id} className={`mxc${on && !fits ? " w" : ""}`} title={`${t.name} · ${g.name}: ${on ? "допустим" : "не отмечен"}${def ? ", по умолчанию" : ""}${fits ? "" : `; не по температуре — ${whyNot(t.mode, g)}`}`}>
+       <input type="checkbox" checked={on} disabled={busy} aria-label={`${t.name} для группы «${g.name}»`} onChange={e => toggleType(g, t, e.target.checked)} />
+       {on && <button type="button" className={`mxstar${def ? " on" : ""}`} disabled={busy || def} aria-label={def ? `${t.name} — по умолчанию для «${g.name}»` : `Сделать «${t.name}» основным для «${g.name}»`} onClick={() => void setDefaultType(g, t.id)}>{def ? "★" : "☆"}</button>}</td>; })}</tr>)}</tbody>
    </table></div></div>}
   {tab === "products" && <>
    <div className="eq-toolbar">
@@ -202,16 +214,17 @@ export function StorageGroups({ groups, types, loading: dataLoading, reload }: {
     <div className="eq-sec"><span className="eq-sec-t">Условия хранения</span>
      <label className="eq-layers"><input type="checkbox" checked={draft.dry} onChange={e => updateDraft({ dry: e.target.checked })} /> Без охлаждения (сухая полка)</label>
      {!draft.dry && <div className="eq-form"><label className="eq-fl"><span>Температура от, °C</span><input className="eq-inp num" inputMode="decimal" value={draft.min} onChange={e => updateDraft({ min: e.target.value })} /></label><label className="eq-fl"><span>Температура до, °C</span><input className="eq-inp num" inputMode="decimal" value={draft.max} onChange={e => updateDraft({ max: e.target.value })} /></label></div>}
-     <small className="dim">Тип оборудования будет подходить группе, если весь его допустимый диапазон лежит внутри условий хранения.</small></div>
+     <small className="dim">По температуре тип подходит группе, если весь его допустимый диапазон лежит внутри условий хранения.</small></div>
     <div className="eq-sec"><span className="eq-sec-t">Тип оборудования по умолчанию</span>{(() => {
      const conditions = draftConditions(draft);
      if (!conditions) return <div className="eq-banner"><b>Сначала заполните условия хранения</b><span>Список подходящих типов зависит от температуры группы.</span></div>;
-     const ok = types.filter(t => typeSuits(t.mode, conditions));
-     if (!ok.length) return <div className="eq-banner bad"><b>Нет подходящих типов оборудования</b><span>Расширьте условия хранения или добавьте тип с подходящим режимом.</span>{draft.defaultType !== null && <span><button type="button" className="eq-btn" onClick={() => updateDraft({ defaultType: null })}>Оставить группу без типа по умолчанию</button></span>}</div>;
+     // The allowed types of the group first, then the other trade types (choosing one allows it too).
+     const allowed = editor.group?.type_ids ?? [];
+     const list = [...tradeTypes.filter(t => allowed.includes(t.id)), ...tradeTypes.filter(t => !allowed.includes(t.id))];
      const current = draft.defaultType === null ? undefined : typeByID.get(draft.defaultType);
-     return <>{current && !typeSuits(current.mode, conditions) && <div className="eq-errs"><div>«{current.name}» не подходит этим условиям ({whyNot(current.mode, conditions)}) — выберите другой тип.</div></div>}
-      <select className="eq-inp" aria-label="Тип оборудования по умолчанию" value={current && typeSuits(current.mode, conditions) ? current.id : ""} onChange={e => updateDraft({ defaultType: e.target.value ? Number(e.target.value) : null })}><option value="">— не назначен —</option>{ok.map(t => <option key={t.id} value={t.id}>{t.name} · {formatRange(t.mode)}</option>)}</select></>;
-    })()}<small className="dim">В списке только типы, у которых весь допустимый диапазон лежит внутри условий хранения. Тип по умолчанию определяет, к какому оборудованию товары группы привязываются в торговой точке.</small></div>
+     return <>{current && !typeSuits(current.mode, conditions) && <div className="eq-banner"><b>«{current.name}» не по температуре</b><span>{whyNot(current.mode, conditions)} — тип можно оставить, в списках он будет помечен.</span></div>}
+      <select className="eq-inp" aria-label="Тип оборудования по умолчанию" value={current ? current.id : ""} onChange={e => updateDraft({ defaultType: e.target.value ? Number(e.target.value) : null })}><option value="">— не назначен —</option>{list.map(t => <option key={t.id} value={t.id}>{t.name} · {formatRange(t.mode)}{allowed.includes(t.id) ? "" : " · не отмечен"}{typeSuits(t.mode, conditions) ? "" : " · не по температуре"}</option>)}</select></>;
+    })()}<small className="dim">Сначала допустимые для группы типы. Тип по умолчанию определяет, к какому оборудованию товары группы привязываются в торговой точке; выбранный тип становится допустимым.</small></div>
     {editorError && <p role="alert" className="eq-error">{editorError}</p>}
    </form>
   </Drawer>}

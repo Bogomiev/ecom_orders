@@ -5,7 +5,7 @@ import { Dialog } from "@/shared/ui/dialog";
 import { LoadingDots } from "@/shared/ui/loading-dots";
 import { formatStopperPrice } from "@/entities/stopper/model";
 import { addPriceTag, deletePriceTag, loadPriceTagTask, markPriceTagsPrinted, savePriceTag, searchPriceTagProducts } from "../api";
-import { byPrintStatus, cardName, expandTags, formatMoment, hasPromo, maxQuantity, printable, sheets, sourceLabels, summary, tagPeriod, tagTypeLabels, unitLabels, unitPrice, type PrintFilter, type PriceTagItem, type PriceTagProduct, type PriceTagTask, type PriceTagUnit } from "../model/price-tag-task";
+import { byPrintStatus, cardName, expandTags, formatMoment, hasPromo, maxQuantity, pickProduct, printable, sheets, sourceLabels, summary, tagPeriod, tagTypeLabels, unitLabels, unitPrice, type PrintFilter, type PriceTagItem, type PriceTagProduct, type PriceTagTask, type PriceTagUnit } from "../model/price-tag-task";
 import { PriceTagSheet, priceTagSheetCss, printPriceTagSheet } from "./price-tag-sheet";
 import "./price-tag-task.css";
 
@@ -91,11 +91,10 @@ export function PriceTagTaskView({ task_id, onClose }: { task_id: number; onClos
   catch (e) { setError((e as Error).message); }
   finally { setBusy(false); inputRef.current?.focus(); }
  }
- // Enter adds the only match or the product whose barcode or code was scanned.
+ // Enter adds the product whose barcode, PLU or code was scanned or the only match.
  function addFromInput() {
   if (!results || results.error) return;
-  const exact = results.items.find(v => v.barcode === search || v.code.toLowerCase() === search.toLowerCase());
-  const product = exact ?? (results.items.length === 1 ? results.items[0] : null);
+  const product = pickProduct(results.items, search);
   if (product) void add(product);
  }
  async function remove(item: PriceTagItem) {

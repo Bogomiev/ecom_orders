@@ -3,13 +3,19 @@ import type { EquipmentModel, EquipmentType } from "@/entities/equipment-type/mo
 // A store in the list of the equipment: units by equipment type id (JSON object keys) and in total.
 export type EquipmentStore = { id: string; code: string; name: string; address: string; counts: Record<string, number>; total: number };
 // A unit of equipment in a store: a model of a type, numbered among the units of the type in the store; shelves is
-// null when the unit has as many shelves as its model.
-export type StoreUnit = { id: number; store_id: string; type_id: number; model_id: number; no: number; shelves: number | null; inv_no: string; place: string };
-export type StoreUnitInput = { store_id: string; model_id: number; shelves: number | null; inv_no: string; place: string };
+// null when the unit has as many shelves as its model; name — the name of the unit (empty — the name of its model).
+export type StoreUnit = { id: number; store_id: string; type_id: number; model_id: number; no: number; name?: string; shelves: number | null; inv_no: string; place: string };
+export type StoreUnitInput = { store_id: string; model_id: number; name: string; shelves: number | null; inv_no: string; place: string };
 
 export const maxUnitShelves = 50;
 export const maxInvNoLength = 40;
 export const maxPlaceLength = 100;
+export const maxUnitNameLength = 80;
+
+// The name of a unit: its own, else the name of its model.
+export const unitName = (unit: Pick<StoreUnit, "name">, model: Pick<EquipmentModel, "name"> | undefined) => unit.name?.trim() || model?.name || "";
+// The stores closed for the equipment (their names start with «ЯЯЯ» in 1C) are not listed.
+export const listedStore = (store: Pick<EquipmentStore, "name">) => !/^\s*ЯЯЯ/i.test(store.name);
 
 // The code of a unit: the code of its type and its number, e.g. «ХШ-2».
 export function unitCode(unit: Pick<StoreUnit, "no">, typeCode: string) { return `${typeCode}-${unit.no}`; }
@@ -32,12 +38,12 @@ export function storeMatches(store: Pick<EquipmentStore, "code" | "name" | "addr
 }
 export function storeCount(store: Pick<EquipmentStore, "counts">, typeID: number) { return store.counts[String(typeID)] ?? 0; }
 
-export type UnitDraft = { type_id: number; model_id: number; shelves: string; inv_no: string; place: string };
+export type UnitDraft = { type_id: number; model_id: number; name: string; shelves: string; inv_no: string; place: string };
 // A new unit starts with the first type and its standard model.
 export function unitDraft(unit: StoreUnit | undefined, models: EquipmentModel[], types: Pick<EquipmentType, "id">[]): UnitDraft {
- if (unit) return { type_id: unit.type_id, model_id: unit.model_id, shelves: unit.shelves === null ? "" : String(unit.shelves), inv_no: unit.inv_no, place: unit.place };
+ if (unit) return { type_id: unit.type_id, model_id: unit.model_id, name: unit.name ?? "", shelves: unit.shelves === null ? "" : String(unit.shelves), inv_no: unit.inv_no, place: unit.place };
  const typeID = types[0]?.id ?? 0;
- return { type_id: typeID, model_id: typeModels(models, typeID)[0]?.id ?? 0, shelves: "", inv_no: "", place: "" };
+ return { type_id: typeID, model_id: typeModels(models, typeID)[0]?.id ?? 0, name: "", shelves: "", inv_no: "", place: "" };
 }
 export function changeUnitType(draft: UnitDraft, typeID: number, models: EquipmentModel[]): UnitDraft {
  return { ...draft, type_id: typeID, model_id: typeModels(models, typeID)[0]?.id ?? 0 };
@@ -47,8 +53,9 @@ export function unitInput(draft: UnitDraft, storeID: string): { input: StoreUnit
  const text = draft.shelves.trim();
  const shelves = text === "" ? null : Number(text);
  if (shelves !== null && (!Number.isInteger(shelves) || shelves < 1 || shelves > maxUnitShelves)) return { error: `Ярусов / полок — целое число от 1 до ${maxUnitShelves} или пусто (как у модели)` };
- const inv = draft.inv_no.trim(), place = draft.place.trim();
+ const inv = draft.inv_no.trim(), place = draft.place.trim(), name = draft.name.trim();
+ if (name.length > maxUnitNameLength) return { error: `Наименование — не длиннее ${maxUnitNameLength} символов` };
  if (inv.length > maxInvNoLength) return { error: `Инвентарный номер — не длиннее ${maxInvNoLength} символов` };
  if (place.length > maxPlaceLength) return { error: `Место в зале — не длиннее ${maxPlaceLength} символов` };
- return { input: { store_id: storeID, model_id: draft.model_id, shelves, inv_no: inv, place } };
+ return { input: { store_id: storeID, model_id: draft.model_id, name, shelves, inv_no: inv, place } };
 }
