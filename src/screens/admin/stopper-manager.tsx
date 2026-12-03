@@ -1,7 +1,7 @@
 "use client";
 import { Fragment, useEffect, useState, type MouseEvent } from "react";
 import { addManualPosition, createStopper, deleteStopper, loadStopperPositions, loadStoppers, saveStopper, setPositionsPeriod, setPositionsStopper } from "@/entities/stopper/api";
-import { defaultWindow, filterPositions, promotedInStores, formatShortDate, formatStopperPrice, localDate, maxPriceStores, periodState, positionGroup, positionID, positionKey, sortPositions, stopperCounts, storageMode, type Stopper, type StopperInput, type StopperPosition, type StopperProduct, type StopperSort, type StopperTab } from "@/entities/stopper/model";
+import { defaultWindow, filterPositions, promotedInStores, sortPriceStores, formatShortDate, formatStopperPrice, localDate, maxPriceStores, periodState, positionGroup, positionID, positionKey, sortPositions, stopperCounts, storageMode, type Stopper, type StopperInput, type StopperPosition, type StopperProduct, type StopperSort, type StopperTab } from "@/entities/stopper/model";
 import { loadPickerStores, type PickStore } from "@/features/store-picker/store-picker";
 import { RefreshButton } from "./admin-controls";
 import { AddPositionDialog, DeleteStopperDialog, PeriodForm, Popover, StopperChip, StopperPicker } from "./stopper-popovers";
@@ -38,7 +38,7 @@ export function StopperManager() {
   const controller = new AbortController();
   loadPickerStores(controller.signal).then(data => {
    if (controller.signal.aborted) return;
-   const sorted = [...data].sort((a, b) => a.code.localeCompare(b.code, "ru", { numeric: true }));
+   const sorted = sortPriceStores(data);
    setStores(sorted); setColumns(sorted.slice(0, 1).map(v => v.id));
   }).catch(e => { if (!controller.signal.aborted) setError((e as Error).message); }).finally(() => { if (!controller.signal.aborted) setStoresReady(true); });
   return () => controller.abort();

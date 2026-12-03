@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, stopperDays, stopperDaysLabel, promotedInStores, defaultWindow, filterPositions, formatShortDate, formatStopperPrice, periodState, positionGroup, positionID, sortPositions, stopperCounts, stopperNameError, stopperTextColor, type Stopper, type StopperPosition } from "./model";
+import { addDays, stopperDays, stopperDaysLabel, promotedInStores, sortPriceStores, defaultWindow, filterPositions, formatShortDate, formatStopperPrice, periodState, positionGroup, positionID, sortPositions, stopperCounts, stopperNameError, stopperTextColor, type Stopper, type StopperPosition } from "./model";
 
 const stoppers: Stopper[] = [{ id: 1, name: "Выгодно", color: "#F2B705", days: null, positions: 1 }, { id: 2, name: "ХИТ", color: "#D7261E", days: 28, positions: 1 }];
 const position = (patch: Partial<StopperPosition>): StopperPosition => ({ doc_id: "doc", product_id: "p", code: "ЦБ-1", name: "Товар", thermal_mode: false, stopper_id: null, from: "2026-11-01", to: "2026-11-30", received: "2026-11-01", manual: false, stores: 1, prices: [], ...patch });
@@ -67,4 +67,9 @@ describe("stopper stores", () => {
   expect(promotedInStores(position({ prices: [{ store_id: "s", price: "100.00", promo_price: null }, { store_id: "t", price: null, promo_price: null }] }))).toBe(false);
   expect(promotedInStores(position({ manual: true, doc_id: null, prices: [{ store_id: "s", price: "100.00", promo_price: null }] }))).toBe(true);
  });
+});
+
+it("orders the stores of the price columns by their first characters", () => {
+ const stores = [{ code: "1101", name: "1101_Яна Фабрициуса" }, { code: "18162", name: "8162_ТЦ Ясенево" }, { code: "10002", name: "02_ЗИЛАРТ" }, { code: "10001", name: "01_Рогожский рынок" }];
+ expect(sortPriceStores(stores).map(s => s.code)).toEqual(["10001", "10002", "1101", "18162"]);
 });
