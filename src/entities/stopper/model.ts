@@ -88,4 +88,9 @@ export function sortPositions(items: StopperPosition[], sort: StopperSort, stopp
 export function positionGroup(v: StopperPosition, sort: StopperSort) { return sort === "stopper" ? String(v.stopper_id ?? "") : String(v.thermal_mode); }
 // The list shows promotions of the stores chosen in the price columns and products added by hand;
 // a 1C document of other regions has no promotional price in these stores.
+// The stores of the price columns in the order of their first characters, as they read in the list «код — название»:
+// «10001», «10002», …, «1101», «11010»… (not by the number of the code); the first one is the column by default.
+export function sortPriceStores<T extends { code: string; name: string }>(stores: T[]) {
+ return [...stores].sort((a, b) => `${a.code} — ${a.name}`.localeCompare(`${b.code} — ${b.name}`, "ru"));
+}
 export function promotedInStores(v: Pick<StopperPosition, "manual" | "prices">) { return v.manual || v.prices.some(p => p.promo_price !== null); }
