@@ -19,7 +19,9 @@ describe("equipment models", () => {
  });
  it("builds the input from the editor form", () => {
   const draft = modelDraft(model({}), [cool, shelf]);
-  expect(modelInput({ ...draft, name: " Briskly 9 ", height: "" }, [model({})], [cool, shelf], null)).toEqual({ input: { type_id: 1, name: "Briskly 9", manufacturer: "Briskly", doors: 1, shelves: 6, width_mm: 600, depth_mm: 640, height_mm: null, pass_lo: 1, pass_hi: 10, mode: null } });
+  expect(modelInput({ ...draft, name: " Briskly 9 ", height: "" }, [model({})], [cool, shelf], null)).toEqual({ input: { type_id: 1, name: "Briskly 9", manufacturer: "Briskly", doors: 1, shelves: 6, width_mm: 600, depth_mm: 640, height_mm: null, volume_l: null, pass_lo: 1, pass_hi: 10, mode: null } });
+  expect(modelInput({ ...draft, volume: " 700 " }, [], [cool], null)).toMatchObject({ input: { volume_l: 700 } });
+  for (const volume of ["0", "100001", "2.5", "много"]) expect(modelInput({ ...draft, volume }, [], [cool], null)).toHaveProperty("error");
   expect(modelInput(draft, [model({}), model({ id: 6 })], [cool], 5)).toEqual({ error: "Модель с таким названием уже есть." });
   expect(modelInput({ ...draft, passHi: "" }, [], [cool], null)).toHaveProperty("error");
   expect(modelInput({ ...draft, width: "0" }, [], [cool], null)).toHaveProperty("error");

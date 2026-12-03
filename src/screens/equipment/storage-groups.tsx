@@ -162,8 +162,8 @@ export function StorageGroups({ groups, types, loading: dataLoading, reload }: {
     <tbody>{groups.map(g => <tr key={g.id}><td><div className="eq-sgn"><GroupBadge group={g} /><span><b>{g.name}</b><small className="num">{storageConditions(g)}</small></span></div></td>
      {tradeTypes.map(t => { const on = g.type_ids.includes(t.id), fits = typeSuits(t.mode, g), def = g.default_type_id === t.id;
       return <td key={t.id} className={`mxc${on && !fits ? " w" : ""}`} title={`${t.name} · ${g.name}: ${on ? "допустим" : "не отмечен"}${def ? ", по умолчанию" : ""}${fits ? "" : `; не по температуре — ${whyNot(t.mode, g)}`}`}>
-       <input type="checkbox" checked={on} disabled={busy} aria-label={`${t.name} для группы «${g.name}»`} onChange={e => toggleType(g, t, e.target.checked)} />
-       {on && <button type="button" className={`mxstar${def ? " on" : ""}`} disabled={busy || def} aria-label={def ? `${t.name} — по умолчанию для «${g.name}»` : `Сделать «${t.name}» основным для «${g.name}»`} onClick={() => void setDefaultType(g, t.id)}>{def ? "★" : "☆"}</button>}</td>; })}</tr>)}</tbody>
+       <span className="mxbox"><input type="checkbox" checked={on} disabled={busy} aria-label={`${t.name} для группы «${g.name}»`} onChange={e => toggleType(g, t, e.target.checked)} />
+       {on && <button type="button" className={`mxstar${def ? " on" : ""}`} disabled={busy || def} aria-label={def ? `${t.name} — по умолчанию для «${g.name}»` : `Сделать «${t.name}» основным для «${g.name}»`} onClick={() => void setDefaultType(g, t.id)}>{def ? "★" : "☆"}</button>}{!on && <span className="mxstar ph" aria-hidden="true">☆</span>}</span></td>; })}</tr>)}</tbody>
    </table></div></div>}
   {tab === "products" && <>
    <div className="eq-toolbar">

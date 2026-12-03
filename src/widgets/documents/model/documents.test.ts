@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { FileEntry } from "../../../entities/file/api/files";
-import { filesInFolder, folderPath, isFresh, documentTitle } from "./documents";
+import { filesInFolder, folderPath, folderTree, isFresh, documentTitle } from "./documents";
 function entry(id: string, parent_id: string | null, is_file = false, name = id): FileEntry {
   return { id, parent_id, is_file, name, priority: 0, icon: null, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), deleted_at: null };
 }
@@ -29,6 +29,11 @@ it("marks documents updated within fourteen days, including the boundary", () =>
   expect(isFresh({ ...pdf, updated_at: "2026-10-11T00:00:00Z" }, now)).toBe(true);
   expect(isFresh({ ...pdf, updated_at: "2026-10-10T23:59:59Z" }, now)).toBe(false);
   expect(isFresh({ ...pdf, updated_at: "2026-10-26T00:00:00Z" }, now)).toBe(false);
+});
+
+it("lists the folders in the order of the tree with their depth", () => {
+  const entries = [entry("a", null), entry("b", null), entry("a1", "a"), entry("f", "a", true), entry("a11", "a1")];
+  expect(folderTree(entries).map(v => `${v.folder.id}:${v.depth}`)).toEqual(["a:0", "a1:1", "a11:2", "b:0"]);
 });
 
 it("hides only document extensions in the viewer title", () => {

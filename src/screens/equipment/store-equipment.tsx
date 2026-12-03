@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { formatDimensions, formatRange, modelMode, typeCode, typeGroup, type EquipmentModel, type EquipmentType } from "@/entities/equipment-type/model";
+import { formatDimensions, formatRange, formatVolume, modelMode, typeCode, typeGroup, type EquipmentModel, type EquipmentType } from "@/entities/equipment-type/model";
 import { plural, type StorageGroup } from "@/entities/storage-group/model";
 import { createStoreUnit, deleteStoreUnit, loadEquipmentStores, loadStoreUnits, saveStoreUnit } from "@/entities/store-equipment/api";
 import { downloadSvg, labelPayload, labelSheets, labelSvg, labelsPerSheet, printSvgPages, type LabelData } from "@/entities/store-equipment/label";
@@ -169,7 +169,7 @@ function StorePage({ storeID, store, references, storesError, onChanged }: { sto
       <span>Код</span><span>{previewNo !== undefined && unitBadge({ type_id: draftType.id, no: previewNo })}</span>
       <span>Наименование</span><span>{draft.name.trim() || draftModel.name}</span>
       <span>Модель</span><span>{draftModel.name}{draftModel.standard && <> <span className="eq-chip w">стандартная</span></>}</span>
-      <span>Габариты, мм</span><span className="num">{formatDimensions(draftModel)}</span>
+      <span>Габариты, мм</span><span className="num">{formatDimensions(draftModel)}{draftModel.volume_l ? ` · ${formatVolume(draftModel)}` : ""}</span>
       <span>Темп. режим</span><span className="num">{draftMode ? `${formatRange(draftMode)} · из ${draftModel.mode ? "модели" : "типа"}` : "не контролируется"}</span>
      </div>
      {draftMode && <TempScale mode={draftMode} />}

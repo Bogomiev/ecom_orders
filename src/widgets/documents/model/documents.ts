@@ -24,6 +24,19 @@ export function filesInFolder(entries: FileEntry[], folder: string | null, query
     (!fresh || isFresh(e)) && (!q || e.name.toLocaleLowerCase().includes(q)));
 }
 
+// The folders in the order of the tree, each with its depth (for the folder picker on a phone).
+export function folderTree(entries: FileEntry[]) {
+  const out: { folder: FileEntry; depth: number }[] = [];
+  const seen = new Set<string>();
+  const walk = (parent: string | null, depth: number) => {
+    for (const folder of entries.filter(e => !e.is_file && e.parent_id === parent && !seen.has(e.id))) {
+      seen.add(folder.id); out.push({ folder, depth }); walk(folder.id, depth + 1);
+    }
+  };
+  walk(null, 0);
+  return out;
+}
+
 export function documentTitle(name: string) {
   return name.replace(/\.(pdf|html)$/i, "");
 }

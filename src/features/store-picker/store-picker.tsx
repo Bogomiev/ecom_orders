@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { authenticatedFetch } from "@/shared/api/auth";
+import { openStores } from "@/entities/store/model/closed-store";
 import { AdminDialog as Dialog } from "@/screens/admin/admin-controls";
 
 export type PickStore = { id: string; code: string; name: string };
@@ -8,7 +9,8 @@ export async function loadPickerStores(signal?: AbortSignal): Promise<PickStore[
  const response = await authenticatedFetch("/api/rms/stores", { signal });
  const data = await response.json();
  if (!response.ok) throw new Error(data.messages?.join("\n") || "Не удалось загрузить магазины");
- return data.items;
+ // The stores closed in 1C («ЯЯЯ…») are not offered.
+ return openStores(data.items as PickStore[]);
 }
 export function StorePicker({ selected, multiple, onPick, onClose }: { selected: string[]; multiple: boolean; onPick: (store: PickStore) => void; onClose: () => void }) {
  const [stores, setStores] = useState<PickStore[]>([]);

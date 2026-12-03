@@ -8,6 +8,7 @@ export {
 } from "./model/store-selection";
 export type { StoreSelectionSnapshot } from "./model/store-selection";
 export { useSelectedStore } from "./model/use-selected-store";
+export { isClosedStore, openStores } from "./model/closed-store";
 export { useHasAccessToken } from "./model/use-access-token";
 export {
   setStoreAuthorized,
