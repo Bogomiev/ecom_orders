@@ -1,4 +1,5 @@
 import type { EquipmentModel, EquipmentType } from "@/entities/equipment-type/model";
+import { isClosedStore } from "../store/model/closed-store";
 
 // A store in the list of the equipment: units by equipment type id (JSON object keys) and in total.
 export type EquipmentStore = { id: string; code: string; name: string; address: string; counts: Record<string, number>; total: number };
@@ -15,7 +16,7 @@ export const maxUnitNameLength = 80;
 // The name of a unit: its own, else the name of its model.
 export const unitName = (unit: Pick<StoreUnit, "name">, model: Pick<EquipmentModel, "name"> | undefined) => unit.name?.trim() || model?.name || "";
 // The stores closed for the equipment (their names start with «ЯЯЯ» in 1C) are not listed.
-export const listedStore = (store: Pick<EquipmentStore, "name">) => !/^\s*ЯЯЯ/i.test(store.name);
+export const listedStore = (store: Pick<EquipmentStore, "name">) => !isClosedStore(store.name);
 
 // The code of a unit: the code of its type and its number, e.g. «ХШ-2».
 export function unitCode(unit: Pick<StoreUnit, "no">, typeCode: string) { return `${typeCode}-${unit.no}`; }

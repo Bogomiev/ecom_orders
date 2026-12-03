@@ -5,7 +5,7 @@ import type { FileEntry } from "@/entities/file/api/files";
 import { usePermissions } from "@/shared/lib/permissions";
 import { Dialog } from "@/shared/ui/dialog";
 import { documentsService } from "../api/documents";
-import { filesInFolder, folderPath, FRESH_DAYS, isFresh, documentTitle } from "../model/documents";
+import { filesInFolder, folderPath, folderTree, FRESH_DAYS, isFresh, documentTitle } from "../model/documents";
 import "./documents.css";
 
 function DocumentIcon({ entry }: { entry?: FileEntry }) {
@@ -73,6 +73,11 @@ function DocumentsDialog({ onClose }: { onClose: () => void }) {
           {freshCount > 0 && <button className={`docs-nav-special ${fresh && !query ? "active" : ""}`} onClick={() => select(null, true)}><span aria-hidden="true">◷</span><span>Обновлённые</span><b>{freshCount}</b></button>}
           <p className="docs-subhead">Разделы</p>{folders(null)}
         </nav>
+        {/* On a phone the tree does not fit: one picker of the folders instead. */}
+        <label className="docs-picker"><span>Раздел</span><select aria-label="Раздел документов" value={fresh && !query ? "fresh" : selectedFolder ?? ""} onChange={e => e.target.value === "fresh" ? select(null, true) : select(e.target.value)}>
+          {freshCount > 0 && <option value="fresh">Обновлённые ({freshCount})</option>}
+          {folderTree(entries).map(({ folder, depth }) => <option key={folder.id} value={folder.id}>{"   ".repeat(depth) + folder.name} ({filesInFolder(entries, folder.id, query).length})</option>)}
+        </select></label>
         <section className="docs-list-wrap" aria-label="Файлы">
           <nav className="docs-crumbs" aria-label="Путь каталога">{query ? "Результаты поиска" : fresh ? `Обновлённые за ${FRESH_DAYS} дней` : <>{crumbs.length ? crumbs.map((folder, index) => <span key={folder.id}>{index > 0 && " / "}<button onClick={() => select(folder.id)}>{folder.name}</button></span>) : "Документы"}</>}</nav>
           <div className="docs-files">{files.length === 0 ? <div className="docs-empty"><strong>{query ? "Ничего не найдено" : "Здесь пока пусто"}</strong><p>{query ? "Попробуйте другое название." : "Документы появятся после добавления в админке."}</p></div> : files.map((file, index) => {

@@ -1,13 +1,12 @@
 "use client";
 import { Fragment, useEffect, useState, type FormEvent } from "react";
 import { createEquipmentModel, deleteEquipmentModel, saveEquipmentModel } from "@/entities/equipment-type/api";
-import { changeModelType, classLabels, draftMode, formatDimensions, formatPassport, formatRange, maxManufacturerLength, maxModelNameLength, modeErrors, modelDraft, modelInput, modelMode, passportWarning, typeCode, typeGroup, type EquipmentModel, type EquipmentType, type ModeDraft, type ModelDraft } from "@/entities/equipment-type/model";
+import { changeModelType, classLabels, draftMode, formatDimensions, formatVolume, formatPassport, formatRange, maxManufacturerLength, maxModelNameLength, modeErrors, modelDraft, modelInput, modelMode, passportWarning, typeCode, typeGroup, type EquipmentModel, type EquipmentType, type ModeDraft, type ModelDraft } from "@/entities/equipment-type/model";
 import { plural, type StorageGroup } from "@/entities/storage-group/model";
 import { Drawer } from "./drawer";
-import { Help, TempScale, TypeBadge } from "./equipment-ui";
+import { Help, TempScale, TypeBadge, modeFields } from "./equipment-ui";
 
 type Editor = { model: EquipmentModel | null; draft: ModelDraft; confirmDelete: boolean };
-const modeFields: [keyof ModeDraft, string, string?][] = [["set", "Уставка, °C"], ["lo", "Допустимо от, °C"], ["hi", "Допустимо до, °C"], ["alarm_lo", "Авария ниже, °C", "пусто — порога нет"], ["alarm_hi", "Авария выше, °C", "пусто — порога нет"], ["delay", "Задержка до аварии, мин", "двери, загрузка товара"]];
 
 // «Модели оборудования» of the equipment prototype: models by type, the standard model of a type first.
 export function EquipmentModels({ models, types, groups, loading, reload }: { models: EquipmentModel[]; types: EquipmentType[]; groups: StorageGroup[]; loading: boolean; reload: () => Promise<void> }) {
@@ -68,7 +67,7 @@ export function EquipmentModels({ models, types, groups, loading, reload }: { mo
     {list.map(m => { const mode = modelMode(m, t); return <tr key={m.id} className={`row${editor?.model?.id === m.id ? " selrow" : ""}`} tabIndex={0} onClick={() => open(m)} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(m); } }}>
      <td><div className="eq-tnm"><b>{m.name}</b>{m.standard && <span className="eq-chip w">стандартная</span>}</div></td>
      <td>{m.manufacturer || <span className="dim">—</span>}</td><td className="c num">{m.doors || "—"}</td><td className="c num">{m.shelves || "—"}</td>
-     <td className="num">{formatDimensions(m)}</td><td className="num">{formatPassport(m)}</td>
+     <td className="num nw">{formatDimensions(m)}{m.volume_l ? <small className="eq-line dim">{formatVolume(m)}</small> : null}</td><td className="num">{formatPassport(m)}</td>
      <td>{mode ? <span className="eq-sgn"><b className="num">{formatRange(mode)}</b>{m.mode ? <span className="eq-chip p">свой</span> : <small className="dim">из типа</small>}</span> : <span className="dim">не контролируется</span>}</td>
     </tr>; })}
    </Fragment>; })}</tbody>
@@ -80,20 +79,21 @@ export function EquipmentModels({ models, types, groups, loading, reload }: { mo
    <form id="eq-model-form" className="eq-db-form" onSubmit={e => void save(e)}>
     <div className="eq-form">
      <label className="eq-fl wide"><span>Название модели</span><input className="eq-inp" required data-autofocus maxLength={maxModelNameLength} value={draft.name} onChange={e => update({ name: e.target.value })} /></label>
-     <label className="eq-fl"><span>Тип</span><select className="eq-inp" value={draft.type_id} disabled={editor.model?.standard} title={editor.model?.standard ? "Стандартная модель остаётся у своего типа" : undefined} onChange={e => setEditor(v => v && { ...v, draft: changeModelType(v.draft, Number(e.target.value), types) })}>{types.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
-     <label className="eq-fl"><span>Производитель</span><input className="eq-inp" maxLength={maxManufacturerLength} value={draft.manufacturer} onChange={e => update({ manufacturer: e.target.value })} /></label>
+     <label className="eq-fl wide"><span>Тип</span><select className="eq-inp" value={draft.type_id} disabled={editor.model?.standard} title={editor.model?.standard ? "Стандартная модель остаётся у своего типа" : undefined} onChange={e => setEditor(v => v && { ...v, draft: changeModelType(v.draft, Number(e.target.value), types) })}>{types.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+     <label className="eq-fl wide"><span>Производитель-Модель</span><input className="eq-inp" maxLength={maxManufacturerLength} value={draft.manufacturer} onChange={e => update({ manufacturer: e.target.value })} /></label>
      <label className="eq-fl"><span>Дверей</span><input className="eq-inp num" inputMode="numeric" value={draft.doors} onChange={e => update({ doors: e.target.value })} /></label>
      <label className="eq-fl"><span>Полок / ярусов</span><input className="eq-inp num" inputMode="numeric" value={draft.shelves} onChange={e => update({ shelves: e.target.value })} /></label>
     </div>
-    <div className="eq-sec"><span className="eq-sec-t">Габариты, мм</span><div className="eq-form">
-     <label className="eq-fl"><span>Ширина</span><input className="eq-inp num" inputMode="numeric" value={draft.width} onChange={e => update({ width: e.target.value })} /></label>
-     <label className="eq-fl"><span>Глубина</span><input className="eq-inp num" inputMode="numeric" value={draft.depth} onChange={e => update({ depth: e.target.value })} /></label>
-     <label className="eq-fl"><span>Высота</span><input className="eq-inp num" inputMode="numeric" value={draft.height} onChange={e => update({ height: e.target.value })} /><small>пусто — неизвестно</small></label>
+    <div className="eq-sec"><span className="eq-sec-t">Габариты и объём</span><div className="eq-form">
+     <label className="eq-fl"><span>Ширина, мм</span><input className="eq-inp num" inputMode="numeric" value={draft.width} onChange={e => update({ width: e.target.value })} /></label>
+     <label className="eq-fl"><span>Глубина, мм</span><input className="eq-inp num" inputMode="numeric" value={draft.depth} onChange={e => update({ depth: e.target.value })} /></label>
+     <label className="eq-fl"><span>Высота, мм</span><input className="eq-inp num" inputMode="numeric" value={draft.height} onChange={e => update({ height: e.target.value })} /><small>пусто — неизвестно</small></label>
+     <label className="eq-fl"><span>Внутренний объём, л</span><input className="eq-inp num" inputMode="numeric" value={draft.volume} onChange={e => update({ volume: e.target.value })} /><small>пусто — неизвестен</small></label>
     </div></div>
     {draftType?.mode ? <div className="eq-sec"><span className="eq-sec-t">Температурный режим</span>
      <div className="eq-form"><label className="eq-fl"><span>Паспорт от, °C</span><input className="eq-inp num" inputMode="decimal" value={draft.passLo} onChange={e => update({ passLo: e.target.value })} /></label><label className="eq-fl"><span>Паспорт до, °C</span><input className="eq-inp num" inputMode="decimal" value={draft.passHi} onChange={e => update({ passHi: e.target.value })} /><small>диапазон производителя; пусто — неизвестен</small></label></div>
      <label className="eq-layers"><input type="checkbox" checked={draft.own} onChange={e => update({ own: e.target.checked })} /> Свой режим для этой модели (иначе — как у типа «{draftType.name}»: {formatRange(draftType.mode)})</label>
-     {draft.own && <div className="eq-form">{modeFields.map(([key, label, hint]) => <label key={key} className="eq-fl"><span>{label}</span><input className="eq-inp num" inputMode="decimal" value={draft.mode[key]} onChange={e => updateMode(key, e.target.value)} />{hint && <small>{hint}</small>}</label>)}</div>}
+     {draft.own && <div className="eq-form eq-mode">{modeFields.map(([key, label, hint]) => <label key={key} className="eq-fl"><span>{label}</span><input className="eq-inp num" inputMode="decimal" value={draft.mode[key]} onChange={e => updateMode(key, e.target.value)} />{hint && <small>{hint}</small>}</label>)}</div>}
      <TempScale mode={draft.own ? ownValues : draftType.mode} big />
      {ownErrors.length > 0 && <div className="eq-errs">{ownErrors.map(v => <div key={v}>{v}</div>)}</div>}
      {warning && <div className="eq-warn">{draft.own ? warning : "Режим типа выходит за паспорт модели — задайте для модели свой режим."}</div>}

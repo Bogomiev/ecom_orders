@@ -2,6 +2,7 @@ import { authError, fetchRMS, requireSession } from "@/server/rms/client";
 import { NextResponse } from "next/server";
 import { StoresResponseSchema } from "@/entities/store";
 import { fetchOneCJson } from "@/server/one-c/client";
+import { openStores } from "@/entities/store/model/closed-store";
 
 export const dynamic = "force-dynamic";
 const revalidate = 900;
@@ -22,7 +23,9 @@ export async function GET(request: Request) {
       next: { revalidate }
     });
 
-    return NextResponse.json(stores, { headers: { "Cache-Control": "no-store" } });
+    // The stores closed in 1C («ЯЯЯ…») are not offered for the choice.
+    const items = openStores(stores.items);
+    return NextResponse.json({ ...stores, items, totalItems: stores.totalItems - (stores.items.length - items.length) }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Failed to load stores from 1C", error);
 

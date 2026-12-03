@@ -8,7 +8,9 @@ import "./globals.css";
 export const metadata: Metadata = {
   referrer: "no-referrer",
   title: "МОЙ МАГАЗИН",
-  description: "Order management dashboard for ecommerce teams"
+  description: "Order management dashboard for ecommerce teams",
+  // On the home screen of an iPhone the site opens without the browser bar, as the manifest asks on Android.
+  appleWebApp: { capable: true, title: "Мой магазин", statusBarStyle: "default" }
 };
 
 export default function RootLayout({

@@ -252,6 +252,7 @@ input.eq-inp[type=search]{width:min(260px,100%)}
 .eq-tsc b{position:absolute;top:-3px;bottom:-3px;width:3px;margin-left:-1.5px;background:var(--ink);border-radius:2px}
 .eq-tsc.big{height:14px;margin:24px 6px 26px}
 .eq-tsc .tk{position:absolute;top:19px;transform:translateX(-50%);font-size:11px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
+.eq-tsc .tk.low{top:33px}.eq-tsc.big:has(.tk.low){margin-bottom:40px}
 .eq-tsc .st{position:absolute;top:-21px;transform:translateX(-50%);font-size:11px;font-weight:600;white-space:nowrap;color:var(--ink)}
 .eq-legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted)}
 .eq-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
@@ -291,6 +292,20 @@ input.eq-inp[type=search]{width:min(260px,100%)}
 .eq-t.mx td.mxc{text-align:center;white-space:nowrap}
 .eq-t.mx td.mxc input{accent-color:var(--accent);cursor:pointer;vertical-align:middle}
 .eq-t.mx td.mxc.w{background:var(--warn-soft)}
-.eq-t.mx .mxstar{all:unset;cursor:pointer;margin-left:4px;color:var(--muted);font-size:13px;vertical-align:middle}
-.eq-t.mx .mxstar.on{color:var(--accent);cursor:default}
-.eq-t.mx .mxstar:hover:not(.on){color:var(--accent)}
+/* The checkbox and the star keep their places: an unticked cell holds an invisible star, so nothing moves. */
+.eq-t.mx .mxbox{display:inline-grid;grid-template-columns:auto 22px;align-items:center;gap:4px}
+.eq-t.mx .mxstar{all:unset;cursor:pointer;width:22px;text-align:center;line-height:1;color:var(--muted);opacity:.45;font-size:19px}
+.eq-t.mx .mxstar.ph{visibility:hidden}
+.eq-t.mx .mxstar.on{color:var(--accent);opacity:1;cursor:default}
+.eq-t.mx .mxstar:hover:not(.on),.eq-t.mx .mxstar:focus-visible{color:var(--accent);opacity:1}
+
+/* The temperature mode: «Охлаждение» on the line of the title; the fields in three columns, the pairs one under the other. */
+.eq-sec-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.eq-sec-h .eq-sec-t{flex:1}
+.eq-inline{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}.eq-inline .eq-inp{width:auto;min-width:180px}
+.eq-form.eq-mode{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:560px){.eq-form.eq-mode{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Numbers of the lists never break inside; a pair of values one under the other. */
+.eq-t td.nw{white-space:nowrap}.eq-line{display:block;white-space:nowrap}
+
+/* A field across the whole row of the form (the class of a type with its long notes). */
+.eq-fl.full{grid-column:1/-1}

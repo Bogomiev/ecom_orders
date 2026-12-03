@@ -133,11 +133,14 @@ export function typeInput(draft: TypeDraft, types: EquipmentType[], id: number |
 // the exact model is unknown (created and deleted with the type).
 export type EquipmentModel = {
  id: number; type_id: number; name: string; standard: boolean; manufacturer: string; doors: number; shelves: number;
- width_mm: number | null; depth_mm: number | null; height_mm: number | null; pass_lo: number | null; pass_hi: number | null; mode: TemperatureMode | null;
+ width_mm: number | null; depth_mm: number | null; height_mm: number | null; volume_l?: number | null; pass_lo: number | null; pass_hi: number | null; mode: TemperatureMode | null;
 };
 export type EquipmentModelInput = Omit<EquipmentModel, "id" | "standard">;
 export const maxModelNameLength = 80;
 export const maxManufacturerLength = 60;
+// The inner volume of a model, litres (next to the dimensions; empty — unknown).
+export const maxVolume = 100000;
+export const formatVolume = (model: Pick<EquipmentModel, "volume_l">) => model.volume_l ? `${model.volume_l.toLocaleString("ru-RU")} л` : "";
 
 // The mode a model works in: its own, else the mode of its type.
 export function modelMode(model: Pick<EquipmentModel, "mode">, type: Pick<EquipmentType, "mode"> | undefined) {
@@ -157,14 +160,14 @@ export function passportWarning(mode: Pick<TemperatureMode, "lo" | "hi"> | null,
  return `Допустимый диапазон выходит за паспорт модели (${formatTemp(passLo)}…${formatTemp(passHi)} °C): оборудование может его не держать`;
 }
 
-export type ModelDraft = { type_id: number; name: string; manufacturer: string; doors: string; shelves: string; width: string; depth: string; height: string; passLo: string; passHi: string; own: boolean; mode: ModeDraft };
+export type ModelDraft = { type_id: number; name: string; manufacturer: string; doors: string; shelves: string; width: string; depth: string; height: string; volume: string; passLo: string; passHi: string; own: boolean; mode: ModeDraft };
 const numberText = (v: number | null) => v === null ? "" : String(v);
 export function modelDraft(model: EquipmentModel | undefined, types: EquipmentType[]): ModelDraft {
  const typeID = model?.type_id ?? types.find(t => t.mode)?.id ?? types[0]?.id ?? 0;
  const type = types.find(t => t.id === typeID);
  return {
   type_id: typeID, name: model?.name ?? "", manufacturer: model?.manufacturer ?? "", doors: String(model?.doors ?? 1), shelves: String(model?.shelves ?? 4),
-  width: numberText(model?.width_mm ?? null), depth: numberText(model?.depth_mm ?? null), height: numberText(model?.height_mm ?? null),
+  width: numberText(model?.width_mm ?? null), depth: numberText(model?.depth_mm ?? null), height: numberText(model?.height_mm ?? null), volume: numberText(model?.volume_l ?? null),
   passLo: numberText(model?.pass_lo ?? null), passHi: numberText(model?.pass_hi ?? null), own: Boolean(model?.mode),
   mode: modeDraft(model?.mode ?? type?.mode ?? classModes.cool),
  };
@@ -184,12 +187,14 @@ export function modelInput(draft: ModelDraft, models: EquipmentModel[], types: E
  if (!name) return { error: "Заполните название модели." };
  if (name.length > maxModelNameLength) return { error: `Название — не длиннее ${maxModelNameLength} символов.` };
  if (models.some(m => m.id !== id && m.name.trim().toLowerCase() === name.toLowerCase())) return { error: "Модель с таким названием уже есть." };
- if (manufacturer.length > maxManufacturerLength) return { error: `Производитель — не длиннее ${maxManufacturerLength} символов.` };
+ if (manufacturer.length > maxManufacturerLength) return { error: `Производитель-Модель — не длиннее ${maxManufacturerLength} символов.` };
  const doors = parseCount(draft.doors, 20), shelves = parseCount(draft.shelves, 50);
  if (doors === null) return { error: "Дверей — целое число от 0 до 20." };
  if (shelves === null) return { error: "Полок / ярусов — целое число от 0 до 50." };
  const sizes = [draft.width, draft.depth, draft.height].map(v => v.trim() === "" ? null : parseCount(v, 20000));
  if (sizes.some((v, i) => v === 0 || v === null && [draft.width, draft.depth, draft.height][i].trim() !== "")) return { error: "Габариты — целые миллиметры от 1 до 20000." };
+ const volume = draft.volume.trim() === "" ? null : parseCount(draft.volume, maxVolume);
+ if (volume === 0 || volume === null && draft.volume.trim() !== "") return { error: `Внутренний объём — целые литры от 1 до ${maxVolume}.` };
  let passLo: number | null = null, passHi: number | null = null, mode: TemperatureMode | null = null;
  if (type.mode) {
   const pass = draftMode({ ...modeDraft(classModes.cool), lo: draft.passLo, hi: draft.passHi });
@@ -204,5 +209,5 @@ export function modelInput(draft: ModelDraft, models: EquipmentModel[], types: E
    mode = values as TemperatureMode;
   }
  }
- return { input: { type_id: type.id, name, manufacturer, doors, shelves, width_mm: sizes[0], depth_mm: sizes[1], height_mm: sizes[2], pass_lo: passLo, pass_hi: passHi, mode } };
+ return { input: { type_id: type.id, name, manufacturer, doors, shelves, width_mm: sizes[0], depth_mm: sizes[1], height_mm: sizes[2], volume_l: volume, pass_lo: passLo, pass_hi: passHi, mode } };
 }
