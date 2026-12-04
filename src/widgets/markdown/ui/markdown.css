@@ -50,6 +50,9 @@
 .md-btn.danger{color:var(--md-crit)}.md-btn.danger:hover:not(:disabled){border-color:var(--md-crit);color:var(--md-crit)}
 /* body and the table of batches */
 .md-body{flex:1;min-height:0;overflow:auto;padding:12px 18px;display:grid;gap:10px;align-content:start}
+/* The blocks of the body keep their height (the table clips its corners, so the grid would squeeze it to the window
+   and its rows would be cut instead of scrolled). */
+.md-body>*{min-height:min-content}
 .md-empty{padding:36px 16px;text-align:center;color:var(--md-ink-3);font-size:13px}
 .md-error{color:var(--md-crit);background:var(--md-crit-soft);border-radius:8px;padding:9px 12px;margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px}
 .md-dim{color:var(--md-ink-3);font-size:12px}
