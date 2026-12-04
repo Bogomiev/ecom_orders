@@ -86,8 +86,8 @@ export function ServicesRedirect() {
  const router = useRouter();
  const target = access.allowed ? serviceTarget(officeServices(access), localStorage.getItem(lastServiceKey)) : null;
  useEffect(() => { if (target) router.replace(target); }, [target, router]);
- return <div className="eq-app eq-redirect"><div className="eq-access">{access.state === "loading" || target ? <p className="eq-empty">Открываем сервис…</p>
-  : access.allowed ? <section className="admin-panel"><h2>Нет доступных сервисов</h2><p>Вашей роли не открыт ни один сервис офиса.</p><p><Link href="/">В магазин</Link></p></section>
+ return <div className="eq-app eq-redirect"><div className="eq-access">{access.state === "loading" || target ? <p className="eq-empty">Открываем приложение…</p>
+  : access.allowed ? <section className="admin-panel"><h2>Нет доступных приложений</h2><p>Вашей роли не открыто ни одно приложение офиса.</p><p><Link href="/">В магазин</Link></p></section>
   : <AccessMessage access={access} />}</div></div>;
 }
 export function NavIcon({ markup }: { markup: string }) {
@@ -181,7 +181,7 @@ export function ManagerShell({ active, title, counts = {}, children }: { active:
     </Link>)}
    </nav>
    <div className="eq-foot">
-    <div className="eq-dock"><div className="eq-dock-h eq-lbl">Сервисы</div>
+    <div className="eq-dock"><div className="eq-dock-h eq-lbl">Приложения</div>
      <div className="eq-dock-row">{[...(storeUser ? [storeService] : []), ...available].map(s => <Link key={s.key} href={s.href} className={`eq-dk${s.key === current.key ? " on" : ""}`} aria-label={s.name} aria-current={s.key === current.key ? "true" : undefined} data-tip={s.name} title={collapsed ? undefined : s.name} onClick={close}><ServiceIcon service={s} /></Link>)}</div>
     </div>
     <div className="eq-sep" />

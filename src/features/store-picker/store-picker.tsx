@@ -4,7 +4,8 @@ import { authenticatedFetch } from "@/shared/api/auth";
 import { openStores } from "@/entities/store/model/closed-store";
 import { AdminDialog as Dialog } from "@/screens/admin/admin-controls";
 
-export type PickStore = { id: string; code: string; name: string };
+// price_type_promo — the promotional price type of the store in 1C (its region of the promotions).
+export type PickStore = { id: string; code: string; name: string; price_type_promo?: string };
 export async function loadPickerStores(signal?: AbortSignal): Promise<PickStore[]> {
  const response = await authenticatedFetch("/api/rms/stores", { signal });
  const data = await response.json();

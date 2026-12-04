@@ -53,7 +53,7 @@ export function OrdersPageHeader({ ordersCount }: OrdersPageHeaderProps) {
         <div className="header-actions flex items-center gap-2.5">
           <span className="header-clock min-w-[4.5rem] text-sm font-extrabold tabular-nums">{currentTime}</span>
           <Link href="/instructions/general" aria-label="Общие инструкции" title="Общие инструкции" className="header-icon-button grid h-9 w-9 shrink-0 place-items-center rounded-lg border app-border app-surface-muted app-muted focus:outline-none focus:ring-2 focus:ring-blue-500"><InstructionsIcon /></Link>
-          {hasServices && <Link href="/services" aria-label="Сервисы" title="Сервисы" className="header-icon-button grid h-9 w-9 shrink-0 place-items-center rounded-lg border app-border app-surface-muted app-muted focus:outline-none focus:ring-2 focus:ring-blue-500">
+          {hasServices && <Link href="/services" aria-label="Приложения" title="Приложения" className="header-icon-button grid h-9 w-9 shrink-0 place-items-center rounded-lg border app-border app-surface-muted app-muted focus:outline-none focus:ring-2 focus:ring-blue-500">
             <svg aria-hidden="true" className="h-5 w-5" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" viewBox="0 0 24 24">
               <rect x="4" y="4" width="7" height="7" rx="1.5" />
               <rect x="13" y="4" width="7" height="7" rx="1.5" />

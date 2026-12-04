@@ -18,7 +18,7 @@ export const storageModes = [
 ] as const;
 export type StopperPrice = { store_id: string; price: string | null; promo_price: string | null };
 // doc_id is the 1C promotion document; it is null for a product added by hand.
-export type StopperPosition = { doc_id: string | null; product_id: string; code: string; name: string; thermal_mode: boolean; stopper_id: number | null; from: string; to: string | null; received: string; manual: boolean; stores: number; prices: StopperPrice[] };
+export type StopperPosition = { doc_id: string | null; product_id: string; code: string; name: string; thermal_mode: boolean; stopper_id: number | null; from: string; to: string | null; received: string; manual: boolean; stores: number; types?: string[]; prices: StopperPrice[] };
 export type StopperPositionKey = { doc_id: string | null; product_id: string };
 export type StopperProduct = { id: string; code: string; name: string; added: boolean };
 export type StopperTab = "nostop" | "stop" | "all" | "manual";
@@ -92,5 +92,30 @@ export function positionGroup(v: StopperPosition, sort: StopperSort) { return so
 // «10001», «10002», …, «1101», «11010»… (not by the number of the code); the first one is the column by default.
 export function sortPriceStores<T extends { code: string; name: string }>(stores: T[]) {
  return [...stores].sort((a, b) => `${a.code} — ${a.name}`.localeCompare(`${b.code} — ${b.name}`, "ru"));
+}
+// The same promotion in other stores: 1C makes a document of a promotion per promotional price type (region), all
+// starting the same day, so the same product in a document of another region with the same start of the promotion
+// (received — the 1C start, not the edited period) is the same promotion elsewhere. Several documents of one region
+// are different promotions; manual positions go to every store and have none.
+const sharesType = (a: string[] | undefined, b: string[] | undefined) => (a ?? []).some(t => (b ?? []).includes(t));
+export function relatedPositions(v: StopperPosition, all: StopperPosition[]) {
+ if (v.manual || v.doc_id === null || !v.types?.length) return [];
+ return all.filter(o => o.product_id === v.product_id && !o.manual && o.doc_id !== null && o.doc_id !== v.doc_id && o.received === v.received && o.types?.length && !sharesType(v.types, o.types));
+}
+// The related positions of the chosen ones whose stopper differs from the given one (not chosen themselves).
+export function differingRelated(ids: string[], all: StopperPosition[], stopperID: number | null) {
+ const chosen = new Set(ids), out = new Map<string, StopperPosition>();
+ for (const v of all) if (chosen.has(positionID(v))) for (const o of relatedPositions(v, all)) if (!chosen.has(positionID(o)) && o.stopper_id !== stopperID) out.set(positionID(o), o);
+ return [...out.values()];
+}
+// The stores of a promotion: the open stores whose promotional price type is among the types of its document.
+export type PromoStore = { code: string; name: string; price_type_promo?: string };
+export function promoStores<T extends PromoStore>(types: string[] | undefined, stores: T[]) {
+ return types?.length ? stores.filter(s => s.price_type_promo !== undefined && types.includes(s.price_type_promo)) : [];
+}
+// «17 маг. (1101_Яна Фабрициуса…)» — where a promotion goes, by its stores.
+export function promoPlace(types: string[] | undefined, stores: PromoStore[]) {
+ const list = promoStores(types, stores);
+ return list.length ? `${list.length} маг. (${list[0].name}${list.length > 1 ? "…" : ""})` : "другие магазины";
 }
 export function promotedInStores(v: Pick<StopperPosition, "manual" | "prices">) { return v.manual || v.prices.some(p => p.promo_price !== null); }
