@@ -65,6 +65,7 @@ it.each<[Method, string, string]>([
   ["POST", "sales_plans/import", "/sales_plans/import"],
   ["PUT", "sales_plans/plan", "/sales_plans/plan"],
   ["GET", "sales/store?store_id=s", "/sales/store?store_id=s"],
+  ["GET", "sales/rating?period=today", "/sales/rating?period=today"],
   ["GET", "tasks/types", "/tasks/types"],
   ["POST", "tasks/manual", "/tasks/manual"],
   ["GET", "tasks/7/stoppers", "/tasks/7/stoppers"],

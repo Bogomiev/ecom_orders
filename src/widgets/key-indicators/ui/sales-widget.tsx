@@ -5,6 +5,7 @@ import { useIsStoreAuthorized, useSelectedStore } from "@/entities/store";
 import { loadStoreSales } from "@/entities/sales-plan/api";
 import { rubles } from "@/entities/sales-plan/model";
 import { dayBar, dayMonth, depth, percent, total, type SalesChannel, type SalesDay, type StoreSales } from "@/entities/sales-plan/sales";
+import { MonthBlock } from "./month-block";
 import "./sales-widget.css";
 
 // RMS takes the sales from 1C every 30 minutes; the widget asks again every minute and on coming back to the tab
@@ -53,7 +54,7 @@ function StoreSalesView({ storeId }: { storeId: string }) {
  // Before the store opens the usual pace is about nothing: no mark then.
  const pace = data.pace !== null && data.pace >= 0.01 ? data.pace : null;
  const preliminary = data.yesterday.report === false;
- return <div className="sw-sales">
+ return <div className="sw-stack"><div className="sw-sales">
   <div className="sw-head" ref={helpRef}>
    <span className="sw-title">Продажи и план</span>
    <button type="button" className="sw-q" aria-expanded={help} aria-label="Пояснение" onClick={() => setHelp(v => !v)}>?</button>
@@ -81,6 +82,8 @@ function StoreSalesView({ storeId }: { storeId: string }) {
   {day === "yesterday" && (data.yesterday.report
    ? <div className="sw-note good"><b>Данные за {dayMonth(data.yesterday.date)} полные.</b> Отчёт о розничных продажах сформирован.</div>
    : <div className="sw-note warn"><b>Отчёт о розничных продажах за {dayMonth(data.yesterday.date)} не сформирован.</b> Цифры по чекам кассы, после закрытия отчёта могут измениться.</div>)}
+ </div>
+ <MonthBlock data={data} storeId={storeId} />
  </div>;
 }
 

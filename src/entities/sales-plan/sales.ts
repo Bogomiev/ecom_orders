@@ -4,7 +4,37 @@
 export type SalesChannel = { sum: number; count: number; lines: number };
 export type SalesDay = { date: string; plan: number | null; retail: SalesChannel; ecom: SalesChannel; report: boolean | null };
 // pace: the share of a day's retail sales usually made by now (null: too little history).
-export type StoreSales = { now: string; last_receipt: string; pace: number | null; today: SalesDay; yesterday: SalesDay };
+// The place of the store in the network by the share of the plan done since the 1st: now, a day before, of how many.
+export type SalesPlace = { place: number; was: number; total: number };
+// The month to date: day — today, days — in the month, plan — of the month (null: no plan), plan_past and sum_past —
+// the plan and the sales of the days before today; today / past — the place with today or by the days before only.
+export type SalesMonth = { day: number; days: number; plan: number | null; plan_past: number; sum_past: number; today: SalesPlace | null; past: SalesPlace | null };
+// month: null for a store closed in 1C (an RMS before the month block sends none).
+export type StoreSales = { now: string; last_receipt: string; pace: number | null; today: SalesDay; yesterday: SalesDay; month?: SalesMonth | null };
+export type MonthMode = "today" | "past";
+// The rating of the network since the 1st (the window «Рейтинг магазинов»): share — of the plan done, sum — the sales.
+export type RatingStore = { store_id: string; name: string; rank: number; share: number; sum: number };
+export type SalesRating = { period: MonthMode; date: string; last: number; stores: RatingStore[] };
+
+// «С начала месяца»: with today — the sales of today and the plan of today by the usual pace (no history — none of
+// it, as RMS ranks); past — the days before today only.
+export function monthStats(s: StoreSales, mode: MonthMode) {
+ const m = s.month;
+ if (!m) return null;
+ const withToday = mode === "today";
+ const sum = m.sum_past + (withToday ? total(s.today).sum : 0);
+ const planToDate = m.plan_past + (withToday ? (s.today.plan ?? 0) * (s.pace ?? 0) : 0);
+ const last = withToday ? m.day : m.day - 1;
+ const scale = Math.max(m.plan ?? 0, sum) || 1;
+ return {
+  sum, planToDate, last, plan: m.plan, place: withToday ? m.today : m.past,
+  share: m.plan && planToDate > 0 ? sum / planToDate : null,
+  monthShare: m.plan ? sum / m.plan : null,
+  left: m.plan ? Math.max(0, m.plan - sum) : null, daysLeft: m.days - last,
+  // The bar: the whole — the plan of the month (or the sales above it), the mark — the plan by now.
+  bar: m.plan ? { fill: sum / scale * 100, mark: planToDate / scale * 100 } : null,
+ };
+}
 
 export const total = (d: SalesDay): SalesChannel => ({ sum: d.retail.sum + d.ecom.sum, count: d.retail.count + d.ecom.count, lines: d.retail.lines + d.ecom.lines });
 export const percent = (x: number) => `${Math.round(x * 100)}%`;
