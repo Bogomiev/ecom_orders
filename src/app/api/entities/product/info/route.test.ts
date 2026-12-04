@@ -36,3 +36,10 @@ it.each(["name=abc", "store_id=&name=abc"])("forwards an empty store when none i
   expect((await GET(request)).status).toBe(200);
   expect(proxyRMS).toHaveBeenCalledWith(request, "/product_info?store_id=&name=abc", false, 90_000);
 });
+
+it("forwards the full-text search and all alternate barcodes", async () => {
+  const query = "store_id=store&q=00123&barcode=123&barcode=2_0012300000_";
+  const request = new Request(`http://app.test/api/entities/product/info?${query}`);
+  await GET(request);
+  expect(proxyRMS).toHaveBeenCalledWith(request, `/product_info?${query}`, false, 90_000);
+});
