@@ -3,14 +3,13 @@
 import { formatSalesWeek } from "@/shared/lib/sales-week";
 import { ZodError } from "zod";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { formatReceiptDate, fetchProductInfo, type Product, type ProductInfo } from "@/entities/product";
-import { createBarcodeIndex, parseScannedCode } from "@/features/orders/model/scan-order";
+import { formatReceiptDate, fetchProductInfo, searchProductInfo, type ProductInfo } from "@/entities/product";
+import { parseScannedCode } from "@/features/orders/model/scan-order";
 import { HonestSignIcon } from "@/features/orders/ui/order-control/order-control-details-panel";
 import { BARCODE_SCANNER_CAPTURE_EVENT, formatNumber } from "@/features/orders/ui/order-control/order-control-shared";
 import { Dialog } from "@/shared/ui/dialog";
 import { LoadingDots } from "@/shared/ui/loading-dots";
-import { fetchProducts } from "@/widgets/orders-list/api/orders";
-import { findDisplayBarcode, getBarcodeFormat, isNumericBarcode } from "@/shared/lib/barcode-format";
+import { findDisplayBarcode, getBarcodeFormat } from "@/shared/lib/barcode-format";
 import { ProductBarcode } from "@/shared/ui/product-barcode";
 import { ProductPriceTag } from "./product-price-tag";
 import { PriceTagTaskControl, usePriceTagProduct } from "./price-tag-task-control";
@@ -18,7 +17,6 @@ import { ProductInfoIcon } from "./product-info-icon";
 
 export function ProductInfoDialog({ storeId, onClose }: { storeId?: string; onClose: () => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const productsRef = useRef<Promise<Product[]> | null>(null);
   const requestRef = useRef<AbortController | null>(null);
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<ProductInfo[]>([]);
@@ -31,7 +29,7 @@ export function ProductInfoDialog({ storeId, onClose }: { storeId?: string; onCl
     void search(inputRef.current?.value ?? query);
   }
 
-  async function search(value: string, scanned = false) {
+  async function search(value: string) {
     const term = value.trim();
     if (!term) return;
     requestRef.current?.abort();
@@ -44,22 +42,8 @@ export function ProductInfoDialog({ storeId, onClose }: { storeId?: string; onCl
     setResultsOpen(false);
     setSelected(null);
     try {
-      let lookup = term;
-      let products: Product[] = [];
-      let searchById = false;
-      if (isNumericBarcode(term)) {
-        if (!productsRef.current) productsRef.current = fetchProducts().catch((error) => { productsRef.current = null; throw error; });
-        products = await productsRef.current;
-        if (controller.signal.aborted) return;
-        const index = createBarcodeIndex(products);
-        const match = index.get(term) ?? parseScannedCode(term).lookupBarcodes.map((barcode) => index.get(barcode)).find(Boolean);
-        if (scanned && !match) throw new Error(`По штрихкоду ${term} товар не найден`);
-        if (match) {
-          lookup = match.product.uid;
-          searchById = true;
-        }
-      }
-      const found = await fetchProductInfo(storeId ?? "", lookup, products, searchById, controller.signal);
+      const { isMark, lookupBarcodes } = parseScannedCode(term);
+      const found = await searchProductInfo(storeId ?? "", isMark ? lookupBarcodes[0] : term, lookupBarcodes, controller.signal);
       if (controller.signal.aborted) return;
       setItems(found);
       setResultsOpen(found.length > 1);
@@ -76,7 +60,7 @@ export function ProductInfoDialog({ storeId, onClose }: { storeId?: string; onCl
     }
   }
 
-  const scan = useEffectEvent((value: string) => { void search(value, true); });
+  const scan = useEffectEvent((value: string) => { void search(value); });
   useEffect(() => {
     inputRef.current?.focus();
     let buffer = "";
@@ -119,7 +103,14 @@ export function ProductInfoDialog({ storeId, onClose }: { storeId?: string; onCl
               aria-controls={resultsOpen ? "product-info-results" : undefined}
               className={`h-10 sm:h-11 w-full min-w-0 border app-border app-surface px-3 text-sm app-text outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 ${resultsOpen ? "rounded-t-lg" : "rounded-lg"}`}
               placeholder="Отсканируйте или введите…" value={query}
-              onChange={(event) => { setQuery(event.target.value); setResultsOpen(false); setItems([]); }}
+              onChange={(event) => {
+                requestRef.current?.abort();
+                setBusy(false);
+                setMessage(null);
+                setQuery(event.target.value);
+                setResultsOpen(false);
+                setItems([]);
+              }}
               onFocus={(event) => event.target.select()}
               onClick={() => { if (items.length > 1) setResultsOpen(true); }}
               onKeyDown={(event) => {
@@ -151,7 +142,7 @@ export function ProductInfoDialog({ storeId, onClose }: { storeId?: string; onCl
       </form>
       <div aria-live="polite" role="status">{busy ? <p className="sr-only">Поиск товара…</p> : message ? <p className="mt-4 rounded-lg app-surface-muted p-4 text-sm app-text">{message}</p> : null}</div>
 
-      {selected ? <ProductCard key={selected.id} product={selected} storeId={storeId} /> : <ProductCardSkeleton />}
+      {selected ? <ProductCard key={selected.id} initialProduct={selected} storeId={storeId} /> : <ProductCardSkeleton />}
     </div>
   </Dialog>;
 }
@@ -166,7 +157,22 @@ function CarouselControls({ index, count, label, onChange }: { index: number; co
   </>;
 }
 
-function ProductCard({ product, storeId }: { product: ProductInfo; storeId?: string }) {
+function ProductCard({ initialProduct, storeId }: { initialProduct: ProductInfo; storeId?: string }) {
+  const [live, setLive] = useState<{ product?: ProductInfo; failed?: boolean; storeId: string }>();
+  const currentLive = live?.storeId === storeId ? live : undefined;
+  const product = currentLive?.product ?? initialProduct;
+
+  useEffect(() => {
+    if (!storeId) return;
+    const controller = new AbortController();
+    fetchProductInfo(storeId, initialProduct.id, controller.signal).then((product) => {
+      if (!controller.signal.aborted) setLive(product ? { product, storeId } : { failed: true, storeId });
+    }).catch(() => {
+      if (!controller.signal.aborted) setLive({ failed: true, storeId });
+    });
+    return () => controller.abort();
+  }, [storeId, initialProduct.id]);
+
   const [mobileSection, setMobileSection] = useState<"stock" | "price" | "photos">("stock");
   const tag = usePriceTagProduct(storeId, product.id);
   const [imageIndex, setImageIndex] = useState(0);
@@ -192,6 +198,9 @@ function ProductCard({ product, storeId }: { product: ProductInfo; storeId?: str
     { label: formatSalesWeek(), sold: product.sold_week_quantity, receipts: product.receipts_week_quantity }
   ];
   return <article className="mt-4 app-text">
+    <div role="status" className="text-sm app-muted">
+      {currentLive?.failed ? "Не удалось загрузить данные из 1С" : storeId && !currentLive ? "Загрузка данных из 1С…" : null}
+    </div>
     <p className="text-sm app-muted">Код: <span className="font-mono app-text">{product.code}</span></p>
     <h3 className="mt-2 flex items-center gap-3 text-lg font-bold leading-tight sm:text-2xl">{product.markingType !== "БезОсобенностейУчета" ? <span className="flex shrink-0 items-center"><HonestSignIcon /></span> : null}<span className="min-w-0 break-words">{product.name}</span></h3>
     <div className="mt-4 grid grid-cols-3 gap-1 rounded-xl app-surface-muted p-1 md:hidden" role="group" aria-label="Разделы карточки">
@@ -211,7 +220,7 @@ function ProductCard({ product, storeId }: { product: ProductInfo; storeId?: str
           <h4 className="product-info-metrics-heading text-sm font-semibold uppercase tracking-wider">Остаток</h4>
           <p className="product-info-metrics-muted mt-3 text-sm">На складе</p>
           <p className="mt-1"><strong className="text-2xl tabular-nums">{quantity(product.stock)}</strong> <span className="product-info-metrics-heading">{unit}</span></p>
-          <p className="product-info-metrics-muted mt-1 text-sm">Ориентировочно хватит на {count(product.stock_days)} дн.</p>
+          <p className="product-info-metrics-muted mt-1 text-sm">Ориентировочно хватит на {count(currentLive?.product?.stock_days)} дн.</p>
         </div>
       </section>
       <div id="product-info-price" className={`min-w-0 ${mobileSection === "price" ? "" : "hidden md:block"}`}><ProductPriceTag product={product} stopper={tag.value?.stopper}><PriceTagTaskControl storeId={storeId} productId={product.id} tag={tag} /></ProductPriceTag></div>
@@ -232,7 +241,7 @@ function ProductCard({ product, storeId }: { product: ProductInfo; storeId?: str
       <div className="min-w-0">
       <h4 id="product-receipts-title" className="app-muted">Последнее поступление</h4>
       <p className="mt-1 break-words font-semibold tabular-nums sm:text-base">
-        {receipt ? <>{receipt.type} {receipt.number} от {formatReceiptDate(receipt.date)}, поставщик: {receipt.supplier}, поступило: {quantity(receipt.quantity)} {unit}.</> : "Нет данных о поступлении"}
+        {receipt ? <>{receipt.type} {receipt.number} от {formatReceiptDate(receipt.date)}, поставщик: {receipt.supplier}, поступило: {quantity(receipt.quantity)} {unit}.</> : currentLive?.product ? "Нет данных о поступлении" : "—"}
       </p>
       </div>
     </section>
