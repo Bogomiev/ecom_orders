@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, stopperDays, stopperDaysLabel, promotedInStores, sortPriceStores, defaultWindow, filterPositions, formatShortDate, formatStopperPrice, periodState, positionGroup, positionID, sortPositions, stopperCounts, stopperNameError, stopperTextColor, type Stopper, type StopperPosition } from "./model";
+import { addDays, stopperDays, stopperDaysLabel, promotedInStores, sortPriceStores, relatedPositions, differingRelated, promoPlace, defaultWindow, filterPositions, formatShortDate, formatStopperPrice, periodState, positionGroup, positionID, sortPositions, stopperCounts, stopperNameError, stopperTextColor, type Stopper, type StopperPosition } from "./model";
 
 const stoppers: Stopper[] = [{ id: 1, name: "Выгодно", color: "#F2B705", days: null, positions: 1 }, { id: 2, name: "ХИТ", color: "#D7261E", days: 28, positions: 1 }];
 const position = (patch: Partial<StopperPosition>): StopperPosition => ({ doc_id: "doc", product_id: "p", code: "ЦБ-1", name: "Товар", thermal_mode: false, stopper_id: null, from: "2026-11-01", to: "2026-11-30", received: "2026-11-01", manual: false, stores: 1, prices: [], ...patch });
@@ -72,4 +72,26 @@ describe("stopper stores", () => {
 it("orders the stores of the price columns by their first characters", () => {
  const stores = [{ code: "1101", name: "1101_Яна Фабрициуса" }, { code: "18162", name: "8162_ТЦ Ясенево" }, { code: "10002", name: "02_ЗИЛАРТ" }, { code: "10001", name: "01_Рогожский рынок" }];
  expect(sortPriceStores(stores).map(s => s.code)).toEqual(["10001", "10002", "1101", "18162"]);
+});
+
+it("finds the same promotion of a product in other regions and the stoppers that differ", () => {
+ const start = { received: "2026-12-01", from: "2026-12-01" };
+ const moscow = position({ ...start, doc_id: "m", to: null, stopper_id: 1, types: ["tm"] });
+ const sochi = position({ ...start, doc_id: "s", to: "2026-12-20", stopper_id: null, types: ["ts"] });
+ const ufa = position({ ...start, doc_id: "u", from: "2026-12-03", to: null, stopper_id: 1, types: ["tu"] });
+ // Not the same promotion: an earlier one of a region still open, another promotion of Moscow, another product,
+ // a position whose promotion is gone from 1C, a manual one.
+ const old = position({ doc_id: "o", received: "2026-10-01", from: "2026-10-01", to: null, stopper_id: null, types: ["ts"] });
+ const moscow2 = position({ doc_id: "m2", received: "2026-12-05", from: "2026-12-05", to: null, stopper_id: null, types: ["tm"] });
+ const other = position({ ...start, doc_id: "s", product_id: "q", stopper_id: null, types: ["ts"] });
+ const gone = position({ ...start, doc_id: "g", stopper_id: null, types: [] });
+ const hand = position({ ...start, doc_id: null, manual: true, stopper_id: null });
+ const all = [moscow, sochi, ufa, old, moscow2, other, gone, hand];
+ expect(relatedPositions(moscow, all).map(v => v.doc_id)).toEqual(["s", "u"]);
+ expect(relatedPositions(hand, all)).toEqual([]);
+ expect(differingRelated(["m:p"], all, 1).map(v => v.doc_id)).toEqual(["s"]);
+ expect(differingRelated(["m:p"], all, null).map(v => v.doc_id)).toEqual(["u"]);
+ expect(differingRelated(["m:p", "s:p"], all, 1)).toEqual([]);
+ const stores = [{ code: "1101", name: "1101_Яна Фабрициуса", price_type_promo: "ts" }, { code: "1102", name: "1102_Юных Ленинцев", price_type_promo: "ts" }, { code: "18271", name: "8271_Уфа", price_type_promo: "tu" }];
+ expect([promoPlace(["ts"], stores), promoPlace(["tu"], stores), promoPlace([], stores)]).toEqual(["2 маг. (1101_Яна Фабрициуса…)", "1 маг. (8271_Уфа)", "другие магазины"]);
 });
