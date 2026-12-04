@@ -1,7 +1,7 @@
 import { rmsRequest } from "@/entities/task/api";
 import type { PlanDays, PlanPeriod, PlanUpload, PlanYear } from "./model";
 import type { SplitMethod } from "./split";
-import type { StoreSales } from "./sales";
+import type { MonthMode, SalesRating, StoreSales } from "./sales";
 
 // The office service (admins only in RMS).
 export const loadPlanYear = (year: number) => rmsRequest<PlanYear>(`sales_plans?year=${year}`);
@@ -23,3 +23,5 @@ export const editPlan = (year: number, month: number, storeId: string, amount: n
 
 // The dashboard widget of a store.
 export const loadStoreSales = (storeId: string) => rmsRequest<StoreSales>(`sales/store?${new URLSearchParams({ store_id: storeId })}`);
+// The rating of the network since the 1st: with today or the days before today.
+export const loadSalesRating = (period: MonthMode) => rmsRequest<SalesRating>(`sales/rating?${new URLSearchParams({ period })}`);
