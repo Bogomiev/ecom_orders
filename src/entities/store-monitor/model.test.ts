@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import { belowPlan, done, filterStores, forDay, inScope, isFavorite, networkSummary, openTasks, pace, paceTone, sellersOf, sellerTimes, sortStores, taskLine, toggleFavorite, type MonitorStore, type MonitorTask } from "./model";
+
+const channel = (sum: number, count = 0) => ({ sum, count, lines: count * 3 });
+const store = (patch: Partial<MonitorStore>): MonitorStore => ({ store_id: "s", code: "10001", name: "01_Рогожский", address: "", plan: 100_000, retail: channel(0), ecom: channel(0), last_receipt: "", pace: 0.5, tasks: [], ...patch });
+const task = (patch: Partial<MonitorTask>): MonitorTask => ({ name: "Инкассация", short_name: "Инкассация", service: "cash_collection", status: "new", start: "09:00", pending: null, ...patch });
+
+describe("store monitor", () => {
+ it("compares the sales with the plan and the usual pace", () => {
+  const s = store({ retail: channel(40_000, 20), ecom: channel(5_000, 2) });
+  expect(done(s)).toBe(0.45);
+  expect(pace(s)).toBeCloseTo(0.9);
+  expect([paceTone(1.1), paceTone(0.9), paceTone(0.5), paceTone(null)]).toEqual(["g", "w", "c", ""]);
+  expect(belowPlan(store({ retail: channel(30_000) }))).toBe(true);
+  // No plan, no history or before the store usually sells — no pace.
+  expect([pace(store({ plan: null })), pace(store({ pace: null })), pace(store({ pace: 0 }))]).toEqual([null, null, null]);
+ });
+ it("tells the first task not done and how many more", () => {
+  expect(taskLine(store({}))).toEqual({ tone: "", text: "Заданий на сегодня нет", more: 0 });
+  expect(taskLine(store({ tasks: [task({ status: "completed" }), task({ service: "price_print", short_name: "Ценники", status: "in_progress", pending: 0 })] }))).toEqual({ tone: "g", text: "Задания дня выполнены 2/2", more: 0 });
+  const s = store({ tasks: [task({ start: "08:00" }), task({ service: "price_print", short_name: "Ценники", status: "in_progress", pending: 12, start: "09:00" }), task({ short_name: "Стопперы", status: "in_progress", start: "07:00" })] });
+  expect(openTasks(s)).toHaveLength(3);
+  expect(taskLine(s)).toEqual({ tone: "w", text: "Стопперы · выполняется", more: 2 });
+  expect(taskLine(store({ tasks: [task({ service: "price_print", short_name: "Ценники", status: "in_progress", pending: 12 })] })).text).toBe("Ценники · к печати 12");
+ });
+ it("filters and sorts the stores", () => {
+  const low = store({ store_id: "low", name: "Б", retail: channel(10_000) });
+  const busy = store({ store_id: "busy", name: "А", retail: channel(60_000), tasks: [task({})] });
+  const ok = store({ store_id: "ok", name: "В", retail: channel(55_000) });
+  const none = store({ store_id: "none", name: "Г", plan: null, retail: channel(70_000) });
+  const all = [low, busy, ok, none];
+  expect(filterStores(all, "low").map(s => s.store_id)).toEqual(["low"]);
+  expect(filterStores(all, "tasks").map(s => s.store_id)).toEqual(["busy"]);
+  expect(filterStores(all, "ok").map(s => s.store_id)).toEqual(["ok", "none"]);
+  expect(sortStores(all, "pct").map(s => s.store_id)).toEqual(["low", "ok", "busy", "none"]);
+  expect(sortStores(all, "pctd").map(s => s.store_id)).toEqual(["busy", "ok", "low", "none"]);
+  expect(sortStores(all, "rev").map(s => s.store_id)).toEqual(["none", "busy", "ok", "low"]);
+  expect(sortStores(all, "name").map(s => s.store_id)).toEqual(["busy", "low", "ok", "none"]);
+ });
+ it("sums the network: sales against the plans, the usual share by now weighted by the plans", () => {
+  const a = store({ plan: 100_000, pace: 0.5, retail: channel(40_000, 20), ecom: channel(10_000, 2) });
+  const b = store({ plan: 300_000, pace: 0.3, retail: channel(60_000, 30), tasks: [task({})] });
+  const c = store({ plan: null, pace: 0.4, retail: channel(5_000, 5) });
+  expect(networkSummary([a, b, c])).toEqual({ fact: 115_000, plan: 400_000, done: 0.275, expected: 0.35, checks: 55, average: 105_000 / 55, orders: 2, planned: 2, below: 1, withTasks: 1 });
+ });
+ it("judges yesterday against the whole plan", () => {
+  const y = forDay({ day: "yesterday", now: "10:00", date: "2026-12-06", stores: [store({ plan: 100_000, pace: null, retail: channel(90_000) }), store({ plan: null, pace: null })] });
+  expect(y.stores.map(pace)).toEqual([0.9, null]);
+  expect(forDay({ now: "10:00", date: "2026-12-07", stores: [store({ pace: 0.5 })] }).stores[0].pace).toBe(0.5);
+ });
+ it("keeps the favourite stores and shows them in «Мои»", () => {
+  const all = [store({ store_id: "A" }), store({ store_id: "b" })];
+  expect(inScope(all, "mine", ["a"]).map(s => s.store_id)).toEqual(["A"]);
+  expect(inScope(all, "all", [])).toHaveLength(2);
+  expect([isFavorite(["A"], "a"), toggleFavorite(["A"], "a"), toggleFavorite([], "b")]).toEqual([true, [], ["b"]]);
+ });
+ it("lists the sellers in the store first", () => {
+  const s = store({ sellers: [{ seller_id: "1", name: "Ольга", in: "09:48", out: "14:10" }, { seller_id: "2", name: "Кирилл", in: "12:07", out: "" }, { seller_id: "3", name: "Ирина", in: "09:50", out: "" }] });
+  expect(sellersOf(s).map(v => v.name)).toEqual(["Ирина", "Кирилл", "Ольга"]);
+  expect([sellerTimes(s.sellers![0]), sellerTimes(s.sellers![1]), sellerTimes({ seller_id: "4", name: "", in: "", out: "18:00" })]).toEqual(["вход 09:48 · вышел 14:10", "вход 12:07", "вышел 18:00"]);
+ });
+});

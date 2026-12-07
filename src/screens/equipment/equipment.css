@@ -49,6 +49,9 @@
 .eq-dock{display:grid;gap:6px}
 .eq-dock-h{padding:0 6px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;opacity:.55}
 .eq-dock-row{display:flex;gap:4px;row-gap:8px;flex-wrap:wrap;padding:0 2px}
+/* The rows of the apps fill from the bottom: the last row is always full, the rest goes up and to the left; the items
+   keep their order (the reversed order of the flex lines and the negative order of the items cancel out), so does Tab. */
+.eq-dock-row{flex-direction:row-reverse;flex-wrap:wrap-reverse;justify-content:flex-end}
 .eq-dk{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;position:relative}
 .eq-dk .eq-sico{opacity:.82}
 .eq-dk:hover .eq-sico{opacity:1}
@@ -82,7 +85,7 @@
   .eq-app.collapsed .eq-lbl,.eq-app.collapsed .eq-cnt{display:none}
   .eq-app.collapsed .eq-cur{flex:none}
   .eq-app.collapsed .eq-nav a{justify-content:center;padding:9px 0}
-  .eq-app.collapsed .eq-dock-row{flex-direction:column;align-items:center;padding:0}
+  .eq-app.collapsed .eq-dock-row{flex-direction:column-reverse;flex-wrap:nowrap;align-items:center;padding:0}
   .eq-app.collapsed .eq-me{justify-content:center;padding:6px 0}
 }
 

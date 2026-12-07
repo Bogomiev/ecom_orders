@@ -28,6 +28,7 @@ const icons = {
  users: "<circle cx=\"9\" cy=\"8\" r=\"3.5\"/><path d=\"M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.9.7 3.1 2.4 3.5 5.2\"/>",
  files: "<path d=\"M3 7V5h7l3 3h8v12H3z\"/>",
  tasks: "<path d=\"M10 6h10M10 12h10M10 18h10M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5 2.5-2.5M3.5 18l1.5 1.5 2.5-2.5\"/>",
+ monitor: "<path d=\"M3 12.5h3.5l2.5-6 4 12 2.8-8 1.7 2H21\"/>",
  shops: "<path d=\"M3 9l1.5-5h15L21 9M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM5 13v8h14v-8M10 21v-5h4v5\"/>",
 } as const;
 const glyphs = {
@@ -35,6 +36,7 @@ const glyphs = {
  target: "<circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"5\"/><circle cx=\"12\" cy=\"12\" r=\"1.3\"/>",
  equipment: "<rect x=\"3\" y=\"4\" width=\"18\" height=\"12\" rx=\"2\"/><path d=\"M8 20h8M12 16v4\"/>",
  home: "<path d=\"M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6\"/>",
+ pulse: "<path d=\"M3 12.5h3.5l2.5-6 4 12 2.8-8 1.7 2H21\"/>",
  gear: "<path d=\"m9.5 3-.6 2.4-2 .9-2.2-.3-1.5 2.6 1.6 1.8v3.2l-1.6 1.8 1.5 2.6 2.2-.3 2 .9.6 2.4h5l.6-2.4 2-.9 2.2.3 1.5-2.6-1.6-1.8v-3.2l1.6-1.8-1.5-2.6-2.2.3-2-.9L14.5 3Z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
  out: "<path d=\"M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4\"/><path d=\"M10 17l5-5-5-5M15 12H3\"/>",
  sun: "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>",
@@ -61,6 +63,9 @@ type Service = { key: string; name: string; note: string; color: string; icon: s
 const storeService: Service = { key: "store", name: "В магазин", note: "Панель магазина", color: "#0F7A3D", icon: glyphs.home, href: "/", items: [] };
 const services: Service[] = [
  { key: "stoppers", name: "Стопперы", note: "Акционные товары", color: "#C8641A", icon: icons.stoppers, href: "/stoppers", roles: ["manager"], items: [{ key: "stoppers", label: "Управление стопперами", href: "/stoppers" }] },
+ // «АРМ ТУ» (from the «АРМ территориального управляющего» prototype): for now only the monitoring of the stores.
+ { key: "territory", name: "АРМ ТУ", note: "Территориальный управляющий", color: "#0B6B70", icon: glyphs.pulse, href: "/territory", adminOnly: true, items: [
+  { key: "monitor", label: "Мониторинг магазинов", href: "/territory" }] },
  { key: "equipment", name: "Оборудование", note: "Точки и справочники", color: "#1D5FA8", icon: glyphs.equipment, href: "/equipment?section=stores", adminOnly: true, items: [
   { key: "stores", label: "Оборудование", href: "/equipment?section=stores" }, { key: "types", label: "Типы оборудования", href: "/equipment?section=types" },
   { key: "models", label: "Модели оборудования", href: "/equipment?section=models" }, { key: "groups", label: "Группы хранения", href: "/equipment?section=groups" }] },
@@ -182,7 +187,7 @@ export function ManagerShell({ active, title, counts = {}, children }: { active:
    </nav>
    <div className="eq-foot">
     <div className="eq-dock"><div className="eq-dock-h eq-lbl">Приложения</div>
-     <div className="eq-dock-row">{[...(storeUser ? [storeService] : []), ...available].map(s => <Link key={s.key} href={s.href} className={`eq-dk${s.key === current.key ? " on" : ""}`} aria-label={s.name} aria-current={s.key === current.key ? "true" : undefined} data-tip={s.name} title={collapsed ? undefined : s.name} onClick={close}><ServiceIcon service={s} /></Link>)}</div>
+     <div className="eq-dock-row">{[...(storeUser ? [storeService] : []), ...available].map((s, i) => <Link key={s.key} href={s.href} style={{ order: -i }} className={`eq-dk${s.key === current.key ? " on" : ""}`} aria-label={s.name} aria-current={s.key === current.key ? "true" : undefined} data-tip={s.name} title={collapsed ? undefined : s.name} onClick={close}><ServiceIcon service={s} /></Link>)}</div>
     </div>
     <div className="eq-sep" />
     <button ref={profileRef} type="button" className={`eq-me${profileOpen ? " open" : ""}`} aria-haspopup="menu" aria-expanded={profileOpen} data-tip={access.name || "Профиль"} onClick={toggleProfile}>

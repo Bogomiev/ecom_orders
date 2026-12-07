@@ -19,7 +19,8 @@ const registry = new Map<string, Registration>([
   Component: ({ task_id, onClose }) => <StopperTask task_id={task_id} onClose={onClose} />,
   parameters: {},
   instructionsHref: "/instructions/stoppers",
-  showsStatus: true,
+  // The tile of the home screen shows no status of the task.
+  showsStatus: false,
   oneActive: true,
  }],
  [TaskService.PricePrint, {
