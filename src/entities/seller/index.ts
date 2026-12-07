@@ -6,6 +6,9 @@ export {
   CURRENT_SELLER_STORAGE_KEY,
   CURRENT_SELLER_TTL_HOURS,
   getStoredCurrentSeller,
+  getStoredSellerSelection,
+  isSellerSelectionReported,
+  markSellerSelectionReported,
   setStoredCurrentSeller
 } from "./model/current-seller";
 export { useCurrentSeller } from "./model/use-current-seller";

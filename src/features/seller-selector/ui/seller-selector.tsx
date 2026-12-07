@@ -5,6 +5,9 @@ import { AUTH_CHANGED_EVENT, getCurrentUser } from "@/shared/api/auth";
 import type { Seller } from "@/entities/seller";
 import {
   clearStoredCurrentSeller,
+  getStoredSellerSelection,
+  isSellerSelectionReported,
+  markSellerSelectionReported,
   setStoredCurrentSeller,
   useCurrentSeller
 } from "@/entities/seller";
@@ -63,15 +66,30 @@ function AvailableSellerSelector() {
   // The coming in and out of the sellers goes to RMS («АРМ ТУ» shows who is in the store). A store may have several
   // sellers at once: another seller scanned in comes in, the one before stays in until «Выйти».
   function handleSelect(seller: Seller) {
-    if (currentSeller?.id !== seller.id) sendSellerEvent(store?.id, seller, "in");
+    const fresh = currentSeller?.id !== seller.id;
     setStoredCurrentSeller(seller);
+    // The same seller scanned again is in already: the new time of the scan is not sent.
+    const selection = getStoredSellerSelection();
+    if (!fresh && selection) markSellerSelectionReported(selection);
+    else reportSelection();
   }
+  // The coming in of the chosen seller goes to RMS once per choice — also for a seller chosen before the site sent the
+  // events (with the time of the scan): it is marked sent only when RMS has it, so a failure is sent again later.
+  function reportSelection() {
+    const selection = getStoredSellerSelection();
+    if (!selection || !store?.id || isSellerSelectionReported(selection)) return;
+    void sendSellerEvent(store.id, selection.seller, "in", selection.selectedAt).then(ok => { if (ok) markSellerSelectionReported(selection); });
+  }
+  useEffect(() => {
+    if (isStoreAuthorized) reportSelection();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once the store is known for the chosen seller
+  }, [isStoreAuthorized, store?.id, currentSeller?.id]);
 
   const handleModalClose = useCallback(() => setIsModalOpen(false), []);
 
   function handleLogout() {
     setIsMenuOpen(false);
-    if (currentSeller) sendSellerEvent(store?.id, currentSeller, "out");
+    if (currentSeller) void sendSellerEvent(store?.id, currentSeller, "out");
     clearStoredCurrentSeller();
   }
 
