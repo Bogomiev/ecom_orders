@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CURRENT_SELLER_TTL_HOURS,
   getStoredCurrentSeller,
+  getStoredSellerSelection,
+  isSellerSelectionReported,
+  markSellerSelectionReported,
   setStoredCurrentSeller
 } from "./current-seller";
 
@@ -37,5 +40,19 @@ describe("current seller storage", () => {
     setStoredCurrentSeller(seller);
     vi.advanceTimersByTime((CURRENT_SELLER_TTL_HOURS + 1) * 60 * 60 * 1000);
     expect(getStoredCurrentSeller()).toBeNull();
+  });
+
+  it("помнит, что выбор продавца уже отправлен, и новый выбор отправляет снова", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-07T09:48:00Z"));
+    setStoredCurrentSeller(seller);
+    const selection = getStoredSellerSelection()!;
+    expect(selection).toEqual({ seller, selectedAt: "2026-12-07T09:48:00.000Z" });
+    expect(isSellerSelectionReported(selection)).toBe(false);
+    markSellerSelectionReported(selection);
+    expect(isSellerSelectionReported(getStoredSellerSelection()!)).toBe(true);
+    vi.setSystemTime(new Date("2026-12-07T12:00:00Z"));
+    setStoredCurrentSeller(seller);
+    expect(isSellerSelectionReported(getStoredSellerSelection()!)).toBe(false);
   });
 });

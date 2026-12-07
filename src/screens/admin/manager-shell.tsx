@@ -34,7 +34,8 @@ const icons = {
 const glyphs = {
  shield: "<path d=\"M12 3 4 6v6c0 4 4 7 8 9 4-2 8-5 8-9V6Z\"/><circle cx=\"12\" cy=\"10\" r=\"2.5\"/><path d=\"M8 16c.6-2.7 7.4-2.7 8 0\"/>",
  target: "<circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"5\"/><circle cx=\"12\" cy=\"12\" r=\"1.3\"/>",
- equipment: "<rect x=\"3\" y=\"4\" width=\"18\" height=\"12\" rx=\"2\"/><path d=\"M8 20h8M12 16v4\"/>",
+ // «Оборудование»: a refrigerator with a thermometer (the icon supplied for the app).
+ equipment: "<rect x=\"3.5\" y=\"3\" width=\"11\" height=\"18\" rx=\"1.6\"/><path d=\"M3.5 10h11M6.5 6v1.6M6.5 13v3\"/><path d=\"M18.5 15V5.5a1.6 1.6 0 0 1 3.2 0V15a2.8 2.8 0 1 1-3.2 0z\"/>",
  home: "<path d=\"M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6\"/>",
  pulse: "<path d=\"M3 12.5h3.5l2.5-6 4 12 2.8-8 1.7 2H21\"/>",
  gear: "<path d=\"m9.5 3-.6 2.4-2 .9-2.2-.3-1.5 2.6 1.6 1.8v3.2l-1.6 1.8 1.5 2.6 2.2-.3 2 .9.6 2.4h5l.6-2.4 2-.9 2.2.3 1.5-2.6-1.6-1.8v-3.2l1.6-1.8-1.5-2.6-2.2.3-2-.9L14.5 3Z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
@@ -66,7 +67,7 @@ const services: Service[] = [
  // «АРМ ТУ» (from the «АРМ территориального управляющего» prototype): for now only the monitoring of the stores.
  { key: "territory", name: "АРМ ТУ", note: "Территориальный управляющий", color: "#0B6B70", icon: glyphs.pulse, href: "/territory", adminOnly: true, items: [
   { key: "monitor", label: "Мониторинг магазинов", href: "/territory" }] },
- { key: "equipment", name: "Оборудование", note: "Точки и справочники", color: "#1D5FA8", icon: glyphs.equipment, href: "/equipment?section=stores", adminOnly: true, items: [
+ { key: "equipment", name: "Оборудование", note: "Точки и справочники", color: "#5D6D74", icon: glyphs.equipment, href: "/equipment?section=stores", adminOnly: true, items: [
   { key: "stores", label: "Оборудование", href: "/equipment?section=stores" }, { key: "types", label: "Типы оборудования", href: "/equipment?section=types" },
   { key: "models", label: "Модели оборудования", href: "/equipment?section=models" }, { key: "groups", label: "Группы хранения", href: "/equipment?section=groups" }] },
  { key: "plans", name: "Планы продаж", note: "Планы магазинов по месяцам", color: "#2E7A4E", icon: glyphs.target, href: "/sales-plans", adminOnly: true, items: [

@@ -4,7 +4,7 @@ export const CURRENT_SELLER_STORAGE_KEY = "ecom-orders-current-seller";
 export const CURRENT_SELLER_TTL_HOURS = 16;
 export const CURRENT_SELLER_CHANGE_EVENT = "ecom-orders-current-seller-change";
 
-type StoredSeller = {
+export type StoredSeller = {
   seller: Seller;
   selectedAt: string;
 };
@@ -55,6 +55,29 @@ export function setStoredCurrentSeller(seller: Seller) {
   };
   window.localStorage.setItem(CURRENT_SELLER_STORAGE_KEY, JSON.stringify(value));
   window.dispatchEvent(new Event(CURRENT_SELLER_CHANGE_EVENT));
+}
+
+// The seller chosen on the device with the time of the scan (null: none or expired) — for sending to RMS the coming
+// in of a seller chosen before the site sent the events.
+export function getStoredSellerSelection(): StoredSeller | null {
+  const seller = getStoredCurrentSeller();
+  if (!seller || typeof window === "undefined") return null;
+  try {
+    const value = JSON.parse(window.localStorage.getItem(CURRENT_SELLER_STORAGE_KEY) ?? "null") as Partial<StoredSeller>;
+    return typeof value.selectedAt === "string" ? { seller, selectedAt: value.selectedAt } : null;
+  } catch {
+    return null;
+  }
+}
+
+// Which choice of a seller RMS already has («seller id|time of the scan»): the coming in is sent once per choice.
+export const SELLER_REPORTED_STORAGE_KEY = "ecom-orders-current-seller-reported";
+const reportKey = (v: StoredSeller) => `${v.seller.id}|${v.selectedAt}`;
+export function isSellerSelectionReported(v: StoredSeller) {
+  return typeof window !== "undefined" && window.localStorage.getItem(SELLER_REPORTED_STORAGE_KEY) === reportKey(v);
+}
+export function markSellerSelectionReported(v: StoredSeller) {
+  if (typeof window !== "undefined") window.localStorage.setItem(SELLER_REPORTED_STORAGE_KEY, reportKey(v));
 }
 
 export function clearStoredCurrentSeller() {
