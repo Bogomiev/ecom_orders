@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { belowPlan, done, filterStores, forDay, inScope, isFavorite, networkSummary, openTasks, pace, paceTone, sellersOf, sellerTimes, sortStores, taskLine, toggleFavorite, type MonitorStore, type MonitorTask } from "./model";
+import { taskList, taskState, searchStores, belowPlan, done, filterStores, forDay, inScope, isFavorite, networkSummary, openTasks, pace, paceTone, sellersOf, sellerTimes, sortStores, taskLine, toggleFavorite, type MonitorStore, type MonitorTask } from "./model";
 
 const channel = (sum: number, count = 0) => ({ sum, count, lines: count * 3 });
 const store = (patch: Partial<MonitorStore>): MonitorStore => ({ store_id: "s", code: "10001", name: "01_Рогожский", address: "", plan: 100_000, retail: channel(0), ecom: channel(0), last_receipt: "", pace: 0.5, tasks: [], ...patch });
@@ -23,6 +23,13 @@ describe("store monitor", () => {
   expect(taskLine(s)).toEqual({ tone: "w", text: "Стопперы · выполняется", more: 2 });
   expect(taskLine(store({ tasks: [task({ service: "price_print", short_name: "Ценники", status: "in_progress", pending: 12 })] })).text).toBe("Ценники · к печати 12");
  });
+ it("lists all the tasks of a store: not done first, then done", () => {
+  const s = store({ tasks: [task({ short_name: "Инкассация", status: "completed", start: "07:00" }), task({ short_name: "Стопперы", start: "10:00" }),
+   task({ service: "price_print", short_name: "Ценники", status: "in_progress", pending: 9, start: "09:00" }), task({ short_name: "Уценка", status: "in_progress", start: "11:00" })] });
+  expect(taskList(s).map(t => t.short_name)).toEqual(["Ценники", "Уценка", "Стопперы", "Инкассация"]);
+  expect(taskList(s).map(taskState)).toEqual([{ tone: "w", text: "к печати 9" }, { tone: "w", text: "выполняется" }, { tone: "", text: "не начато" }, { tone: "g", text: "выполнено" }]);
+  expect(taskState(task({ service: "price_print", status: "in_progress", pending: 0 }))).toEqual({ tone: "g", text: "всё напечатано" });
+ });
  it("filters and sorts the stores", () => {
   const low = store({ store_id: "low", name: "Б", retail: channel(10_000) });
   const busy = store({ store_id: "busy", name: "А", retail: channel(60_000), tasks: [task({})] });
@@ -41,7 +48,20 @@ describe("store monitor", () => {
   const a = store({ plan: 100_000, pace: 0.5, retail: channel(40_000, 20), ecom: channel(10_000, 2) });
   const b = store({ plan: 300_000, pace: 0.3, retail: channel(60_000, 30), tasks: [task({})] });
   const c = store({ plan: null, pace: 0.4, retail: channel(5_000, 5) });
-  expect(networkSummary([a, b, c])).toEqual({ fact: 115_000, plan: 400_000, done: 0.275, expected: 0.35, checks: 55, average: 105_000 / 55, orders: 2, planned: 2, below: 1, withTasks: 1 });
+  expect(networkSummary([a, b, c])).toEqual({ fact: 115_000, plan: 400_000, done: 0.275, expected: 0.35, monthPlan: 0, monthDone: null, checks: 55, average: 105_000 / 55, orders: 2, planned: 2, below: 1, withTasks: 1 });
+ });
+ it("sums the month against the plan of the month", () => {
+  const a = store({ plan: 100_000, month_plan: 1_000_000, retail: channel(150_000) });
+  const b = store({ plan: 50_000, month_plan: 500_000, retail: channel(0) });
+  const sum = networkSummary([a, b, store({ plan: null, retail: channel(10_000) })]);
+  expect([sum.monthPlan, sum.monthDone, sum.done]).toEqual([1_500_000, 0.1, 1]);
+ });
+ it("finds a store by the name, the code or the address", () => {
+  const all = [store({ store_id: "a", name: "01_Рогожский", code: "10001", address: "Москва, Рогожский вал" }), store({ store_id: "b", name: "56_Тихий", code: "10056", address: "Троицк" })];
+  expect(searchStores(all, " рогож").map(s => s.store_id)).toEqual(["a"]);
+  expect(searchStores(all, "10056").map(s => s.store_id)).toEqual(["b"]);
+  expect(searchStores(all, "троицк").map(s => s.store_id)).toEqual(["b"]);
+  expect(searchStores(all, "")).toHaveLength(2);
  });
  it("judges yesterday against the whole plan", () => {
   const y = forDay({ day: "yesterday", now: "10:00", date: "2026-12-06", stores: [store({ plan: 100_000, pace: null, retail: channel(90_000) }), store({ plan: null, pace: null })] });
