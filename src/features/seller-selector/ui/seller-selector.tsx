@@ -8,7 +8,8 @@ import {
   setStoredCurrentSeller,
   useCurrentSeller
 } from "@/entities/seller";
-import { useIsStoreAuthorized } from "@/entities/store";
+import { useIsStoreAuthorized, useSelectedStore } from "@/entities/store";
+import { sendSellerEvent } from "@/entities/seller/api/seller-events";
 import { SellerBarcodeModal } from "./seller-barcode-modal";
 import { SellerMenu } from "./seller-menu";
 import { PersonalAccountDialog } from "./personal-account-dialog";
@@ -32,6 +33,7 @@ export function SellerSelector() {
 function AvailableSellerSelector() {
   const currentSeller = useCurrentSeller();
   const isStoreAuthorized = useIsStoreAuthorized();
+  const store = useSelectedStore();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isPersonalAccountOpen, setIsPersonalAccountOpen] = useState(false);
@@ -58,7 +60,10 @@ function AvailableSellerSelector() {
     };
   }, [isMenuOpen]);
 
+  // The coming in and out of the sellers goes to RMS («АРМ ТУ» shows who is in the store). A store may have several
+  // sellers at once: another seller scanned in comes in, the one before stays in until «Выйти».
   function handleSelect(seller: Seller) {
+    if (currentSeller?.id !== seller.id) sendSellerEvent(store?.id, seller, "in");
     setStoredCurrentSeller(seller);
   }
 
@@ -66,6 +71,7 @@ function AvailableSellerSelector() {
 
   function handleLogout() {
     setIsMenuOpen(false);
+    if (currentSeller) sendSellerEvent(store?.id, currentSeller, "out");
     clearStoredCurrentSeller();
   }
 
