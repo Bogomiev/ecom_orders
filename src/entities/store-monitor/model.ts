@@ -7,14 +7,16 @@ export type MonitorTask = { name: string; short_name: string; service: string; s
 // A seller of the store on the day: in — the time of the badge scanned in first, out — of «Выйти» after the last scan
 // in ("" — still in the store).
 export type MonitorSeller = { seller_id: string; name: string; in: string; out: string };
-// pace: the share of a day's retail sales the store usually makes by now (null: too little history).
+// pace: the share of a day's retail sales the store usually makes by now (null: too little history). Since the 1st of
+// the month: plan — of the days since the 1st with today, pace — the share of it usually done by now, month_plan — the
+// plan of the whole month.
 export type MonitorStore = {
- store_id: string; code: string; name: string; address: string; plan: number | null; retail: SalesChannel; ecom: SalesChannel;
+ store_id: string; code: string; name: string; address: string; plan: number | null; month_plan?: number | null; retail: SalesChannel; ecom: SalesChannel;
  last_receipt: string; pace: number | null; tasks: MonitorTask[]; sellers?: MonitorSeller[];
 };
-export type MonitorDay = "today" | "yesterday";
-// day: the day shown (an RMS before the choice of the day sends none: today).
-export type StoreMonitor = { day?: MonitorDay; now: string; date: string; stores: MonitorStore[] };
+export type MonitorDay = "today" | "yesterday" | "month";
+// day: the day shown (an RMS before the choice of the day sends none: today); the month — from the 1st (from) to today.
+export type StoreMonitor = { day?: MonitorDay; now: string; date: string; from?: string; stores: MonitorStore[] };
 export type MonitorScope = "all" | "mine";
 
 // Yesterday is a whole day: the share of the plan is judged against the whole plan (the pace of a store is 1).
@@ -24,6 +26,11 @@ export function forDay(data: StoreMonitor): StoreMonitor {
 // «Мои магазины»: the favourite stores of the user only.
 export const inScope = (stores: MonitorStore[], scope: MonitorScope, favorites: string[]) =>
  scope === "mine" ? stores.filter(s => favorites.some(id => id.toLowerCase() === s.store_id.toLowerCase())) : stores;
+// The search of a store: by the name, the code or the address.
+export function searchStores(stores: MonitorStore[], query: string) {
+ const q = query.trim().toLocaleLowerCase("ru");
+ return q ? stores.filter(s => `${s.name} ${s.code} ${s.address}`.toLocaleLowerCase("ru").includes(q)) : stores;
+}
 export const isFavorite = (favorites: string[], id: string) => favorites.some(v => v.toLowerCase() === id.toLowerCase());
 export const toggleFavorite = (favorites: string[], id: string) => isFavorite(favorites, id) ? favorites.filter(v => v.toLowerCase() !== id.toLowerCase()) : [...favorites, id];
 
@@ -66,6 +73,18 @@ export function taskLine(s: MonitorStore, yesterday = false): { tone: "g" | "w" 
  return { tone: "w", text: `${t.short_name || t.name} · ${state}`, more: left.length - 1 };
 }
 
+// All the tasks of a store for the list: those not done first (started ones first), then the done ones, by the start.
+export function taskList(s: MonitorStore) {
+ const rank = (t: MonitorTask) => taskDone(t) ? 2 : t.status === "in_progress" ? 0 : 1;
+ return [...s.tasks].sort((a, b) => rank(a) - rank(b) || a.start.localeCompare(b.start));
+}
+// The state of a task in the list: «Печать ценников» tells the tags left to print.
+export function taskState(t: MonitorTask): { tone: "g" | "w" | ""; text: string } {
+ if (t.service === "price_print" && t.pending !== null) return t.pending ? { tone: "w", text: `к печати ${t.pending}` } : { tone: "g", text: "всё напечатано" };
+ if (t.status === "completed") return { tone: "g", text: "выполнено" };
+ return t.status === "in_progress" ? { tone: "w", text: "выполняется" } : { tone: "", text: "не начато" };
+}
+
 export function filterStores(stores: MonitorStore[], filter: MonitorFilter) {
  if (filter === "low") return stores.filter(belowPlan);
  if (filter === "tasks") return stores.filter(s => openTasks(s).length > 0);
@@ -87,6 +106,7 @@ export function sortStores(stores: MonitorStore[], sort: MonitorSort) {
 export function networkSummary(stores: MonitorStore[]) {
  const planned = stores.filter(s => s.plan);
  const plan = planned.reduce((n, s) => n + (s.plan ?? 0), 0);
+ const monthPlan = planned.reduce((n, s) => n + (s.month_plan ?? 0), 0);
  const factPlanned = planned.reduce((n, s) => n + fact(s), 0);
  const paced = planned.filter(s => usual(s) !== null);
  const pacedPlan = paced.reduce((n, s) => n + (s.plan ?? 0), 0);
@@ -94,6 +114,7 @@ export function networkSummary(stores: MonitorStore[]) {
  const checks = stores.reduce((n, s) => n + s.retail.count, 0), retail = stores.reduce((n, s) => n + s.retail.sum, 0);
  return {
   fact: stores.reduce((n, s) => n + fact(s), 0), plan, done: plan ? factPlanned / plan : null, expected,
+  monthPlan, monthDone: monthPlan ? factPlanned / monthPlan : null,
   checks, average: checks ? retail / checks : null, orders: stores.reduce((n, s) => n + s.ecom.count, 0),
   planned: planned.length, below: stores.filter(belowPlan).length, withTasks: stores.filter(s => openTasks(s).length > 0).length,
  };
