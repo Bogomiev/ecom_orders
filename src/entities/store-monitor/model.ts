@@ -5,15 +5,23 @@ import type { SalesChannel } from "../sales-plan/sales";
 // incidents or link with the cash desks yet, so those parts of the prototype are not shown.
 export type MonitorTask = { name: string; short_name: string; service: string; status: "new" | "in_progress" | "completed"; start: string; pending: number | null };
 // A seller of the store on the day: in — the time of the badge scanned in first, out — of «Выйти» after the last scan
-// in ("" — still in the store).
-export type MonitorSeller = { seller_id: string; name: string; in: string; out: string };
+// in ("" — still in the store; at 23:30 RMS goes out everyone still in at their last activity), active — of the last
+// action on a device of the store with the seller chosen ("" — none; an RMS before the activity sends none).
+export type MonitorSeller = { seller_id: string; name: string; in: string; out: string; active?: string };
 // pace: the share of a day's retail sales the store usually makes by now (null: too little history). Since the 1st of
 // the month: plan — of the days since the 1st with today, pace — the share of it usually done by now, month_plan — the
 // plan of the whole month.
 export type MonitorStore = {
  store_id: string; code: string; name: string; address: string; plan: number | null; month_plan?: number | null; retail: SalesChannel; ecom: SalesChannel;
  last_receipt: string; pace: number | null; tasks: MonitorTask[]; sellers?: MonitorSeller[];
+ // From the stores directory (an RMS before it sends none): status — on or opening, region and tu — the names of the
+ // region and the territorial manager, opens/closes — the hours of the day ("" — not set; a special day overrides them),
+ // day_off — a day off, special — the reason of a special day; first_receipt — the time of the first receipt of the day.
+ status?: "on" | "opening"; region?: string; tu?: string; opens?: string; closes?: string; day_off?: boolean; special?: string; first_receipt?: string;
 };
+// The sales of a store by hour: fact — the receipts of the hour, usual — the share of a day's sales the store usually
+// makes in it (the last four weeks).
+export type StoreHours = { store_id: string; date: string; hours: { hour: number; fact: number; usual: number }[] };
 export type MonitorDay = "today" | "yesterday" | "month";
 // day: the day shown (an RMS before the choice of the day sends none: today); the month — from the 1st (from) to today.
 export type StoreMonitor = { day?: MonitorDay; now: string; date: string; from?: string; stores: MonitorStore[] };
@@ -34,15 +42,28 @@ export function searchStores(stores: MonitorStore[], query: string) {
 export const isFavorite = (favorites: string[], id: string) => favorites.some(v => v.toLowerCase() === id.toLowerCase());
 export const toggleFavorite = (favorites: string[], id: string) => isFavorite(favorites, id) ? favorites.filter(v => v.toLowerCase() !== id.toLowerCase()) : [...favorites, id];
 
-// The sellers of a store: those in the store first (by the time they came), then those gone (by the time they left).
+// The sellers of a store: those in the store with the badge scanned first (by the time they came), then those working
+// with no badge scanned that day (by their last action), then those gone (by the time they left).
 export function sellersOf(s: MonitorStore) {
- const list = [...(s.sellers ?? [])];
- return list.sort((a, b) => Number(Boolean(a.out)) - Number(Boolean(b.out)) || (a.out ? a.out.localeCompare(b.out) : a.in.localeCompare(b.in)));
+ const rank = (v: MonitorSeller) => v.out ? 2 : v.in ? 0 : 1;
+ const key = (v: MonitorSeller) => v.out || v.in || v.active || "";
+ return [...(s.sellers ?? [])].sort((a, b) => rank(a) - rank(b) || key(a).localeCompare(key(b)));
 }
-// The line under the name of a seller: «вход 09:48», «вход 09:48 · вышел 14:10», «вышел 14:10» (no scan in that day).
-export const sellerTimes = (v: MonitorSeller) => [v.in ? `вход ${v.in}` : "", v.out ? `вышел ${v.out}` : ""].filter(Boolean).join(" · ");
-export type MonitorFilter = "all" | "low" | "tasks" | "ok";
-export type MonitorSort = "pct" | "pctd" | "rev" | "name";
+// The line under the name of a seller: «вход 09:48 · активен 14:20», «вход 09:48 · вышел 14:10», «вышел 14:10» (no scan
+// in that day), «без отметки · активен 10:15» (working with no badge scanned that day).
+export const sellerTimes = (v: MonitorSeller) => [
+ v.in ? `вход ${v.in}` : !v.out && v.active ? "без отметки" : "",
+ v.active && !v.out ? `активен ${v.active}` : "",
+ v.out ? `вышел ${v.out}` : "",
+].filter(Boolean).join(" · ");
+// The state of a seller in the list of the sellers of a store: gone out, in the store with the badge scanned, working
+// with no badge scanned that day.
+export function sellerState(v: MonitorSeller): { tone: "g" | "w" | ""; text: string } {
+ if (v.out) return { tone: "", text: "вышел" };
+ return v.in ? { tone: "g", text: "в магазине" } : { tone: "w", text: "без отметки" };
+}
+export type MonitorFilter = "all" | "problems" | "low" | "tasks" | "ok";
+export type MonitorSort = "pct" | "pctd" | "risk" | "rev" | "name";
 export type MonitorLayout = "cards" | "table";
 
 // The sales of a store today: the receipts and the e-com orders delivered today.
@@ -85,15 +106,20 @@ export function taskState(t: MonitorTask): { tone: "g" | "w" | ""; text: string 
  return t.status === "in_progress" ? { tone: "w", text: "выполняется" } : { tone: "", text: "не начато" };
 }
 
-export function filterStores(stores: MonitorStore[], filter: MonitorFilter) {
+// now: the time of the data («HH:MM») for the problems of the stores (today only).
+export function filterStores(stores: MonitorStore[], filter: MonitorFilter, now = "") {
+ if (filter === "problems") return stores.filter(s => storeIssues(s, now).length > 0);
  if (filter === "low") return stores.filter(belowPlan);
  if (filter === "tasks") return stores.filter(s => openTasks(s).length > 0);
  if (filter === "ok") return stores.filter(s => !belowPlan(s) && !openTasks(s).length);
  return stores;
 }
 // % плана ↑ by default (the stores without a plan last), % плана ↓, by the sales, by the name.
-export function sortStores(stores: MonitorStore[], sort: MonitorSort) {
+export function sortStores(stores: MonitorStore[], sort: MonitorSort, now = "") {
  const list = [...stores];
+ // The problems first: the critical ones weigh more; then the lower pace.
+ const risk = (s: MonitorStore) => storeIssues(s, now).reduce((n, i) => n + (i.tone === "c" ? 100 : 10), 0) + openTasks(s).length;
+ if (sort === "risk") list.sort((a, b) => risk(b) - risk(a) || (pace(a) ?? 9) - (pace(b) ?? 9));
  if (sort === "pct") list.sort((a, b) => (done(a) ?? 9) - (done(b) ?? 9));
  if (sort === "pctd") list.sort((a, b) => (done(b) ?? -1) - (done(a) ?? -1));
  if (sort === "rev") list.sort((a, b) => fact(b) - fact(a));
@@ -118,4 +144,74 @@ export function networkSummary(stores: MonitorStore[]) {
   checks, average: checks ? retail / checks : null, orders: stores.reduce((n, s) => n + s.ecom.count, 0),
   planned: planned.length, below: stores.filter(belowPlan).length, withTasks: stores.filter(s => openTasks(s).length > 0).length,
  };
+}
+
+// The time «HH:MM» in minutes (null — none).
+export const minutesOf = (v: string | undefined) => { const m = /^(\d{1,2}):(\d{2})/.exec(v ?? ""); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+const span = (min: number) => min >= 60 ? `${Math.floor(min / 60)} ч ${min % 60} мин` : `${min} мин`;
+// The store opened today at: the first receipt or the first badge scanned, whichever is earlier ("" — no sign of work).
+export function openedAt(s: MonitorStore) {
+ return [s.first_receipt ?? "", ...(s.sellers ?? []).map(v => v.in)].filter(Boolean).sort()[0] ?? "";
+}
+export type StoreState = { k: "open" | "before" | "late" | "closed" | "off" | "opening" | "unknown"; label: string; sub: string; tone: "g" | "w" | "c" | "" };
+// The state of a store today by its hours (the stores directory) and the signs of work: open, closed before the opening,
+// not open after the time of opening, closed after the hours, a day off, opening (not working yet), the hours not set.
+export function storeState(s: MonitorStore, now: string): StoreState {
+ const opened = openedAt(s), n = minutesOf(now) ?? 0, o = minutesOf(s.opens), c = minutesOf(s.closes);
+ if (s.status === "opening") return { k: "opening", label: "Открывается", sub: "ещё не работает", tone: "" };
+ if (s.day_off) return opened ? { k: "open", label: "Открыт", sub: `в выходной · с ${opened}`, tone: "w" } : { k: "off", label: "Выходной", sub: s.special || "по режиму работы", tone: "" };
+ if (o === null) return opened ? { k: "open", label: "Открыт", sub: `с ${opened}`, tone: "g" } : { k: "unknown", label: "Нет отметок", sub: "режим не задан", tone: "" };
+ if (!opened) {
+  if (n < o) return { k: "before", label: "Закрыт", sub: `открытие в ${s.opens}`, tone: "" };
+  if (c !== null && n >= c) return { k: "late", label: "Не работал", sub: `режим ${s.opens}–${s.closes}`, tone: "c" };
+  return { k: "late", label: "Не открыт", sub: `открытие в ${s.opens} · опоздание ${span(n - o)}`, tone: "c" };
+ }
+ if (c !== null && n >= c) return { k: "closed", label: "Закрыт", sub: `работал до ${s.closes}`, tone: "" };
+ return { k: "open", label: "Открыт", sub: c !== null ? `до ${s.closes}` : `с ${opened}`, tone: "g" };
+}
+// The problems of a store today: not open after the time of opening, opened late (more than 5 minutes), open with
+// nobody in by the badge. The tasks not done are apart (the tasks of the day).
+export function storeIssues(s: MonitorStore, now: string): { tone: "c" | "w"; text: string }[] {
+ if (!now) return [];
+ const st = storeState(s, now), out: { tone: "c" | "w"; text: string }[] = [];
+ const o = minutesOf(s.opens), op = minutesOf(openedAt(s));
+ if (st.k === "late") out.push({ tone: "c", text: st.label === "Не работал" ? "Магазин не работал" : "Магазин не открыт" });
+ else if (!s.day_off && o !== null && op !== null && op - o > 5) out.push({ tone: "w", text: `Позднее открытие на ${span(op - o)}` });
+ if (st.k === "open" && !(s.sellers ?? []).some(v => v.in && !v.out)) out.push({ tone: "w", text: "Продавец не отметился" });
+ return out;
+}
+// The opening of the network today: opened (a sign of work), expected to open (working day, not opening), late and
+// before the opening.
+export function openingSummary(stores: MonitorStore[], now: string) {
+ const states = stores.map(s => storeState(s, now));
+ return {
+  opened: stores.filter(s => openedAt(s)).length,
+  expected: states.filter(st => st.k !== "off" && st.k !== "opening").length,
+  late: states.filter(st => st.k === "late").length,
+  before: states.filter(st => st.k === "before").length,
+ };
+}
+// The hours of the store on the day for the chart: the plan of the hour (the plan of the day by the usual share), the
+// fact; from the opening (or the first sales) to the closing (or the last ones).
+export function hourBars(h: StoreHours | null, s: MonitorStore) {
+ if (!h) return [];
+ const busy = h.hours.filter(x => x.fact > 0 || x.usual >= 0.005).map(x => x.hour);
+ const o = minutesOf(s.opens), c = minutesOf(s.closes);
+ const from = Math.min(o !== null ? Math.floor(o / 60) : 24, ...busy), to = Math.max(c !== null ? Math.ceil(c / 60) - 1 : -1, ...busy);
+ if (from > to) return [];
+ return h.hours.filter(x => x.hour >= from && x.hour <= to).map(x => ({ hour: x.hour, fact: x.fact, plan: s.plan ? s.plan * x.usual : null }));
+}
+// The tasks of the day across the stores: by name — in how many stores, done in how many, the stores not done.
+export function taskBoard(stores: MonitorStore[]) {
+ const byName = new Map<string, { name: string; short: string; stores: { store: MonitorStore; task: MonitorTask }[] }>();
+ for (const s of stores) for (const t of s.tasks) {
+  const key = t.name || t.short_name;
+  const v = byName.get(key) ?? { name: t.name || t.short_name, short: t.short_name || t.name, stores: [] };
+  v.stores.push({ store: s, task: t });
+  byName.set(key, v);
+ }
+ return [...byName.values()].map(v => {
+  const left = v.stores.filter(x => !taskDone(x.task)).sort((a, b) => Number(b.task.status === "in_progress") - Number(a.task.status === "in_progress") || a.store.name.localeCompare(b.store.name, "ru", { numeric: true }));
+  return { ...v, total: v.stores.length, done: v.stores.length - left.length, left };
+ }).sort((a, b) => (b.total - b.done) - (a.total - a.done) || a.name.localeCompare(b.name, "ru"));
 }

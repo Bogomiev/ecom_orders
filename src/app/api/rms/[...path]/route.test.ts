@@ -17,6 +17,10 @@ it.each<[Method, string, string]>([
   ["POST", "admin/store_owners", "/admin/store_owners/"],
   ["PUT", "admin/store_owners/2", "/admin/store_owners/2"],
   ["DELETE", "admin/store_owners/2", "/admin/store_owners/2"],
+  ["GET", "admin/regions", "/admin/regions/"],
+  ["POST", "admin/regions", "/admin/regions/"],
+  ["PUT", "admin/regions/3", "/admin/regions/3"],
+  ["DELETE", "admin/regions/3", "/admin/regions/3"],
 ])("checks admin access for %s %s", async (method, path, target) => {
   vi.mocked(requireSession).mockResolvedValueOnce(new NextResponse(null, { status: 403 }));
   expect((await call(method, path)).status).toBe(403);

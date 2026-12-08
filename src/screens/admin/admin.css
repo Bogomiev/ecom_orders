@@ -356,3 +356,15 @@ html:has(.admin-page){scrollbar-gutter:stable}
 .admin-dialog textarea{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:10px 12px;color:var(--text);font:inherit;resize:vertical}
 .admin-dialog .role-apps>p:first-child{color:var(--text)}
 .personnel-table.personnel-roles td:nth-child(2){white-space:nowrap;overflow-wrap:normal}
+
+/* The title of a section of the administration (the sections are in the menu on the left, as in the prototype) */
+.admin-panel h2.admin-section-title{margin:0;font-size:20px}
+.admin-panel .admin-section-note{margin:-4px 0 14px;font-size:13px}
+
+/* The icons of the applications of the roles (as in the panel of the applications) */
+.app-badge{width:22px;height:22px;border-radius:6px;color:#fff;display:inline-grid;place-items:center;flex:none}
+.app-badge svg{width:14px;height:14px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.role-app-list{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.role-app{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.role-app-note{color:var(--muted);font-size:13px}
+.admin-dialog label .role-app-list{margin-left:6px;gap:4px}

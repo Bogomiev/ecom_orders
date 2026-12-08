@@ -29,7 +29,11 @@ const icons = {
  files: "<path d=\"M3 7V5h7l3 3h8v12H3z\"/>",
  tasks: "<path d=\"M10 6h10M10 12h10M10 18h10M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5 2.5-2.5M3.5 18l1.5 1.5 2.5-2.5\"/>",
  monitor: "<path d=\"M3 12.5h3.5l2.5-6 4 12 2.8-8 1.7 2H21\"/>",
+ storeTasks: "<path d=\"M10 6h10M10 12h10M10 18h10M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5 2.5-2.5M3.5 18l1.5 1.5 2.5-2.5\"/>",
  shops: "<path d=\"M3 9l1.5-5h15L21 9M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM5 13v8h14v-8M10 21v-5h4v5\"/>",
+ positions: "<rect x=\"3\" y=\"7\" width=\"18\" height=\"13\" rx=\"2\"/><path d=\"M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18\"/>",
+ roles: "<circle cx=\"8\" cy=\"15\" r=\"4\"/><path d=\"M10.8 12.2 20 3M16 7l3 3M14 9l2 2\"/>",
+ regions: "<path d=\"M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z\"/><circle cx=\"12\" cy=\"9\" r=\"2.5\"/>",
 } as const;
 const glyphs = {
  shield: "<path d=\"M12 3 4 6v6c0 4 4 7 8 9 4-2 8-5 8-9V6Z\"/><circle cx=\"12\" cy=\"10\" r=\"2.5\"/><path d=\"M8 16c.6-2.7 7.4-2.7 8 0\"/>",
@@ -54,27 +58,32 @@ export type EquipmentSection = typeof equipmentSections[number];
 // The sales plans live on /sales-plans: the table of a year, the journal by ?section=log.
 export const planSections = ["plans", "planLog"] as const;
 export type PlanSection = typeof planSections[number];
-// The administration lives on /admin: users and roles by default, the other sections by ?section=.
-export const adminSections = ["users", "files", "tasks", "shops"] as const;
+// The administration lives on /admin: the users by default, the other sections by ?section= (as in the prototype: the
+// access, the directories, the system).
+export const adminSections = ["users", "positions", "roles", "tasks", "shops", "regions", "files"] as const;
 export type AdminSection = typeof adminSections[number];
 // app: the application the roles open it by (admins open all; given to the roles in the administration); adminOnly: for
 // admins only (the administration). RMS checks it too.
-type Service = { key: string; name: string; note: string; color: string; icon: string; href: string; adminOnly?: boolean; app?: OfficeApp; items: { key: MenuKey; label: string; href: string }[] };
+// group: the heading of the menu items from this one on (the administration: «Доступ», «Справочники», «Система»).
+type Service = { key: string; name: string; note: string; color: string; icon: string; href: string; adminOnly?: boolean; app?: OfficeApp; items: { key: MenuKey; label: string; href: string; group?: string }[] };
 // «В магазин»: the way back to the panel of the store, first in the dock of the services for the users of a store.
 const storeService: Service = { key: "store", name: "В магазин", note: "Панель магазина", color: "#0F7A3D", icon: glyphs.home, href: "/", items: [] };
 const services: Service[] = [
  { key: "stoppers", name: "Стопперы", note: "Акционные товары", color: "#C8641A", icon: icons.stoppers, href: "/stoppers", app: "stoppers", items: [{ key: "stoppers", label: "Управление стопперами", href: "/stoppers" }] },
  // «АРМ ТУ» (from the «АРМ территориального управляющего» prototype): for now only the monitoring of the stores.
  { key: "territory", name: "АРМ ТУ", note: "Территориальный управляющий", color: "#0B6B70", icon: glyphs.pulse, href: "/territory", app: "territory", items: [
-  { key: "monitor", label: "Мониторинг магазинов", href: "/territory" }] },
+  { key: "monitor", label: "Мониторинг магазинов", href: "/territory" }, { key: "storeTasks", label: "Задания магазинов", href: "/territory?section=tasks" }] },
  { key: "equipment", name: "Оборудование", note: "Точки и справочники", color: "#5D6D74", icon: glyphs.equipment, href: "/equipment?section=stores", app: "equipment", items: [
   { key: "stores", label: "Оборудование", href: "/equipment?section=stores" }, { key: "types", label: "Типы оборудования", href: "/equipment?section=types" },
   { key: "models", label: "Модели оборудования", href: "/equipment?section=models" }, { key: "groups", label: "Группы хранения", href: "/equipment?section=groups" }] },
  { key: "plans", name: "Планы продаж", note: "Планы магазинов по месяцам", color: "#2E7A4E", icon: glyphs.target, href: "/sales-plans", app: "sales-plans", items: [
   { key: "plans", label: "Планы по месяцам", href: "/sales-plans" }, { key: "planLog", label: "Журнал загрузок", href: "/sales-plans?section=log" }] },
- { key: "admin", name: "Администрирование", note: "Пользователи, файлы, задания", color: "#5B4BB7", icon: glyphs.shield, href: "/admin", adminOnly: true, items: [
-  { key: "users", label: "Пользователи и роли", href: "/admin" }, { key: "files", label: "Файлы", href: "/admin?section=files" },
-  { key: "tasks", label: "Задания", href: "/admin?section=tasks" }, { key: "shops", label: "Магазины", href: "/admin?section=shops" }] },
+ { key: "admin", name: "Администрирование", note: "Пользователи, роли, справочники", color: "#5B4BB7", icon: glyphs.shield, href: "/admin", adminOnly: true, items: [
+  { key: "users", label: "Пользователи", href: "/admin", group: "Доступ" }, { key: "positions", label: "Должности", href: "/admin?section=positions" },
+  { key: "roles", label: "Роли", href: "/admin?section=roles" },
+  { key: "tasks", label: "Задания", href: "/admin?section=tasks", group: "Справочники" }, { key: "shops", label: "Магазины", href: "/admin?section=shops" },
+  { key: "regions", label: "Регионы", href: "/admin?section=regions" },
+  { key: "files", label: "Файлы", href: "/admin?section=files", group: "Система" }] },
 ];
 // The services the user opens: all for admins, the applications of the roles for the staff.
 function officeServices(access: ReturnType<typeof useManagerAccess>) {
@@ -101,6 +110,12 @@ export function NavIcon({ markup }: { markup: string }) {
  return <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: markup }} />;
 }
 const ServiceIcon = ({ service }: { service: Service }) => <span className="eq-sico" style={{ background: service.color }}><NavIcon markup={service.icon} /></span>;
+// The icon of an office application as in the panel (the roles of the administration show them); "admin" — the
+// administration.
+export function OfficeAppIcon({ app }: { app: OfficeApp | "admin" }) {
+ const service = services.find(s => app === "admin" ? s.key === "admin" : s.app === app);
+ return service ? <span className="app-badge" style={{ background: service.color }} aria-hidden="true"><NavIcon markup={service.icon} /></span> : null;
+}
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(v => v[0]?.toUpperCase() ?? "").join("") || "?";
 
 // The collapsed panel is remembered in the browser.
@@ -182,9 +197,9 @@ export function ManagerShell({ active, title, counts = {}, children }: { active:
     <button type="button" className="eq-ibtn eq-mclose" aria-label="Закрыть меню" onClick={close}><NavIcon markup={glyphs.close} /></button>
    </div>
    <nav className="eq-nav" aria-label="Разделы">
-    {!refused && current.items.map(item => <Link key={item.key} href={item.href} className={active === item.key ? "on" : ""} aria-current={active === item.key ? "page" : undefined} data-tip={item.label} onClick={close}>
+    {!refused && current.items.map(item => [item.group && <div key={`g-${item.group}`} className="eq-nav-g eq-lbl">{item.group}</div>, <Link key={item.key} href={item.href} className={active === item.key ? "on" : ""} aria-current={active === item.key ? "page" : undefined} data-tip={item.label} onClick={close}>
      <NavIcon markup={icons[item.key]} /><span className="eq-lbl">{item.label}</span>{counts[item.key] !== undefined && <span className="eq-cnt">{counts[item.key]}</span>}
-    </Link>)}
+    </Link>])}
    </nav>
    <div className="eq-foot">
     <div className="eq-dock"><div className="eq-dock-h eq-lbl">Приложения</div>

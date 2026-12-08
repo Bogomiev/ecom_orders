@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { deleteOwner, loadStoreDirectory, saveOwner, saveStore, saveStores } from "@/entities/store-directory/api";
 import {
   bulkChanges, bulkFromSample, bulkPatch, cardPatch, counters, defaultFilters, emptyBulk, emptyHours, fieldErrors, fieldsOf, filterManagers,
-  filterStores, formatName, formats, groupByRegion, hoursSummary, hoursTitle, managerGroups, missing, ownerOf, plural, regions, shortName,
+  filterStores, formatName, formats, groupByRegion, hoursSummary, hoursTitle, managerGroups, missing, ownerOf, plural, shortName,
   statuses, statusLabel, tagMaxLength, weekdays,
   type Bulk, type DayHours, type DirectoryStore, type DirectoryUser, type Filters, type SpecialDay, type StoreDirectory, type StoreFields, type StoreOwner,
 } from "@/entities/store-directory/model";
@@ -53,7 +53,7 @@ export function StoreManager() {
   </>;
 
   const visible = dir ? filterStores(dir.stores, owners, filters) : [];
-  const groups = groupByRegion(visible);
+  const groups = groupByRegion(visible, dir?.regions ?? []);
   const allOn = visible.length > 0 && visible.every(s => selected.has(s.id));
   const count = dir ? counters(dir.stores, owners) : null;
   const set = (patch: Partial<Filters>) => setFilters(f => ({ ...f, ...patch }));
@@ -74,7 +74,7 @@ export function StoreManager() {
     <div className="sd-bar">
       <input className="sd-search" aria-label="Поиск магазинов" placeholder="Название, код или адрес" value={filters.q} onChange={e => set({ q: e.target.value })} />
       <select aria-label="Регион" value={filters.region} onChange={e => set({ region: e.target.value })}>
-        <option value="">Все регионы</option>{regions.map(r => <option key={r}>{r}</option>)}<option value="0">— регион не указан</option>
+        <option value="">Все регионы</option>{dir?.regions.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}<option value="0">— регион не указан</option>
       </select>
       <select aria-label="Территориальный управляющий" value={filters.tu} onChange={e => set({ tu: e.target.value })}>
         <option value="">Все ТУ</option>{dir && filterManagers(dir.users, dir.stores).map(u => <option key={u.id} value={u.id}>{shortName(u.name)}</option>)}<option value="0">— ТУ не назначен</option>
@@ -248,8 +248,8 @@ function StoreCard({ store, dir, notice, onBack, onSaved, onOwners }: {
           <label className="sd-fld"><span>Формат</span><select value={v.format} onChange={e => set({ format: e.target.value })}>
             <option value="">— не указан —</option>{formats.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select></label>
-          <label className="sd-fld"><span>Регион</span><select value={v.region} onChange={e => set({ region: e.target.value })}>
-            <option value="">— не указан —</option>{[...regions, ...(v.region && !regions.includes(v.region) ? [v.region] : [])].map(r => <option key={r}>{r}</option>)}
+          <label className="sd-fld"><span>Регион</span><select value={v.region_id ?? ""} onChange={e => set({ region_id: e.target.value ? Number(e.target.value) : null })}>
+            <option value="">— не указан —</option>{dir.regions.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
           </select></label>
           <label className="sd-fld"><span>Территориальный управляющий</span><select value={v.tu_user_id ?? ""} onChange={e => set({ tu_user_id: e.target.value ? Number(e.target.value) : null })}>
             <option value="">— не назначен —</option><ManagerOptions users={dir.users} />
@@ -316,7 +316,7 @@ function BulkDialog({ dir, ids, onClose, onApplied }: { dir: StoreDirectory; ids
       <div className="sd-form">
         <label className="sd-fld"><span>Статус</span><select value={b.status} onChange={e => set({ status: e.target.value as Bulk["status"] })}>{keep}{statuses.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
         <label className="sd-fld"><span>Формат</span><select value={b.format} onChange={e => set({ format: e.target.value })}>{keep}{formats.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-        <label className="sd-fld"><span>Регион</span><select value={b.region} onChange={e => set({ region: e.target.value })}>{keep}{regions.map(r => <option key={r}>{r}</option>)}</select></label>
+        <label className="sd-fld"><span>Регион</span><select value={b.region} onChange={e => set({ region: e.target.value })}>{keep}{dir.regions.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
         <label className="sd-fld"><span>Территориальный управляющий</span><select value={b.tu} onChange={e => set({ tu: e.target.value })}>{keep}<ManagerOptions users={dir.users} /></select></label>
         <label className="sd-fld"><span>Владелец</span><select value={b.owner} onChange={e => set({ owner: e.target.value })}>{keep}<OwnerOptions owners={dir.owners} /></select></label>
       </div>

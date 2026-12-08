@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { taskList, taskState, searchStores, belowPlan, done, filterStores, forDay, inScope, isFavorite, networkSummary, openTasks, pace, paceTone, sellersOf, sellerTimes, sortStores, taskLine, toggleFavorite, type MonitorStore, type MonitorTask } from "./model";
+import { hourBars, openedAt, openingSummary, sellerState, storeIssues, storeState, taskBoard, taskList, taskState, searchStores, belowPlan, done, filterStores, forDay, inScope, isFavorite, networkSummary, openTasks, pace, paceTone, sellersOf, sellerTimes, sortStores, taskLine, toggleFavorite, type MonitorSeller, type MonitorStore, type MonitorTask } from "./model";
 
 const channel = (sum: number, count = 0) => ({ sum, count, lines: count * 3 });
 const store = (patch: Partial<MonitorStore>): MonitorStore => ({ store_id: "s", code: "10001", name: "01_Рогожский", address: "", plan: 100_000, retail: channel(0), ecom: channel(0), last_receipt: "", pace: 0.5, tasks: [], ...patch });
@@ -77,6 +77,50 @@ describe("store monitor", () => {
  it("lists the sellers in the store first", () => {
   const s = store({ sellers: [{ seller_id: "1", name: "Ольга", in: "09:48", out: "14:10" }, { seller_id: "2", name: "Кирилл", in: "12:07", out: "" }, { seller_id: "3", name: "Ирина", in: "09:50", out: "" }] });
   expect(sellersOf(s).map(v => v.name)).toEqual(["Ирина", "Кирилл", "Ольга"]);
+  expect([sellerState({ seller_id: "1", name: "", in: "09:48", out: "" }), sellerState({ seller_id: "2", name: "", in: "", out: "", active: "10:15" }), sellerState({ seller_id: "3", name: "", in: "09:00", out: "21:40" })])
+   .toEqual([{ tone: "g", text: "в магазине" }, { tone: "w", text: "без отметки" }, { tone: "", text: "вышел" }]);
+  // Working with no badge scanned that day: after the ones in with the badge, before the ones gone.
+  expect(sellersOf(store({ sellers: [...s.sellers!, { seller_id: "8", name: "Без бейджа", in: "", out: "", active: "10:15" }] })).map(v => v.name)).toEqual(["Ирина", "Кирилл", "Без бейджа", "Ольга"]);
   expect([sellerTimes(s.sellers![0]), sellerTimes(s.sellers![1]), sellerTimes({ seller_id: "4", name: "", in: "", out: "18:00" })]).toEqual(["вход 09:48 · вышел 14:10", "вход 12:07", "вышел 18:00"]);
+  // The activity: shown while in the store; a seller working with no badge scanned that day is marked.
+  expect([sellerTimes({ seller_id: "5", name: "", in: "09:48", out: "", active: "14:20" }), sellerTimes({ seller_id: "6", name: "", in: "", out: "", active: "10:15" }),
+   sellerTimes({ seller_id: "7", name: "", in: "09:00", out: "21:40", active: "21:40" })]).toEqual(["вход 09:48 · активен 14:20", "без отметки · активен 10:15", "вход 09:00 · вышел 21:40"]);
+ });
+});
+
+describe("the state of the stores", () => {
+ const at = (patch: Partial<MonitorStore>): MonitorStore => ({ store_id: "s", code: "1", name: "01_Тест", address: "", plan: 100_000, retail: { sum: 0, count: 0, lines: 0 }, ecom: { sum: 0, count: 0, lines: 0 }, last_receipt: "", pace: null, tasks: [], opens: "10:00", closes: "22:00", ...patch });
+ const seller = (patch: Partial<MonitorSeller>): MonitorSeller => ({ seller_id: "1", name: "Ольга", in: "", out: "", ...patch });
+ it("tells the state by the hours and the first signs of work", () => {
+  expect(storeState(at({}), "09:30")).toMatchObject({ k: "before", label: "Закрыт", sub: "открытие в 10:00" });
+  expect(storeState(at({}), "10:45")).toMatchObject({ k: "late", label: "Не открыт", sub: "открытие в 10:00 · опоздание 45 мин", tone: "c" });
+  expect(storeState(at({}), "22:30")).toMatchObject({ k: "late", label: "Не работал" });
+  expect(storeState(at({ first_receipt: "10:02" }), "12:00")).toMatchObject({ k: "open", sub: "до 22:00", tone: "g" });
+  expect(storeState(at({ first_receipt: "10:02" }), "22:10")).toMatchObject({ k: "closed", sub: "работал до 22:00" });
+  expect(storeState(at({ day_off: true, opens: "", closes: "", special: "Новый год" }), "12:00")).toMatchObject({ k: "off", sub: "Новый год" });
+  expect(storeState(at({ opens: "", closes: "" }), "12:00").k).toBe("unknown");
+  expect(storeState(at({ status: "opening" }), "12:00").k).toBe("opening");
+  expect(openedAt(at({ first_receipt: "10:05", sellers: [seller({ in: "09:48" })] }))).toBe("09:48");
+ });
+ it("finds the problems and sums the opening", () => {
+  expect(storeIssues(at({}), "10:45")).toEqual([{ tone: "c", text: "Магазин не открыт" }]);
+  expect(storeIssues(at({ first_receipt: "11:10" }), "12:00")).toEqual([{ tone: "w", text: "Позднее открытие на 1 ч 10 мин" }, { tone: "w", text: "Продавец не отметился" }]);
+  expect(storeIssues(at({ first_receipt: "10:03", sellers: [seller({ in: "09:50" })] }), "12:00")).toEqual([]);
+  expect(storeIssues(at({}), "")).toEqual([]);
+  const stores = [at({ store_id: "a", first_receipt: "10:00" }), at({ store_id: "b" }), at({ store_id: "c", opens: "15:00" }), at({ store_id: "d", day_off: true })];
+  expect(openingSummary(stores, "12:00")).toEqual({ opened: 1, expected: 3, late: 1, before: 1 });
+  expect(filterStores(stores, "problems", "12:00").map(s => s.store_id)).toEqual(["a", "b"]);
+  expect(sortStores(stores, "risk", "12:00")[0].store_id).toBe("b");
+ });
+ it("draws the hours from the opening to the closing with the plan of the hour", () => {
+  const hours = Array.from({ length: 24 }, (_, hour) => ({ hour, fact: hour === 10 ? 5000 : 0, usual: hour >= 10 && hour < 22 ? 1 / 12 : 0 }));
+  const bars = hourBars({ store_id: "s", date: "2026-12-08", hours }, at({ plan: 120_000 }));
+  expect([bars[0].hour, bars.at(-1)!.hour, bars.length, bars[0].fact, Math.round(bars[0].plan!)]).toEqual([10, 21, 12, 5000, 10_000]);
+  expect(hourBars(null, at({}))).toEqual([]);
+ });
+ it("sums the tasks of the day across the stores", () => {
+  const t = (patch: Partial<MonitorTask>): MonitorTask => ({ name: "Инкассация", short_name: "Инкассация", service: "cash_collection", status: "new", start: "09:00", pending: null, ...patch });
+  const board = taskBoard([at({ store_id: "a", name: "02_Б", tasks: [t({ status: "completed" })] }), at({ store_id: "b", name: "01_А", tasks: [t({}), t({ name: "Печать ценников", short_name: "Ценники", service: "price_print", pending: 0 })] })]);
+  expect(board.map(b => [b.name, b.done, b.total, b.left.map(x => x.store.store_id)])).toEqual([["Инкассация", 1, 2, ["b"]], ["Печать ценников", 1, 1, []]]);
  });
 });

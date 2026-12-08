@@ -8,3 +8,10 @@ export function sendSellerEvent(storeId: string | undefined, seller: Seller, kin
  if (!storeId) return Promise.resolve(false);
  return rmsRequest("sellers/events", "POST", { store_id: storeId, seller_id: seller.id, seller_name: seller.name, kind, ...(at ? { at } : {}) }).then(() => true, () => false);
 }
+
+// An action of the chosen seller on the device (a tap, typing, a scan): RMS keeps the last one of the day — «АРМ ТУ»
+// shows it, at 23:30 the sellers still in go out at it. The answer tells whether RMS has it.
+export function sendSellerActivity(storeId: string | undefined, seller: Seller): Promise<boolean> {
+ if (!storeId) return Promise.resolve(false);
+ return rmsRequest("sellers/activity", "POST", { store_id: storeId, seller_id: seller.id, seller_name: seller.name }).then(() => true, () => false);
+}
