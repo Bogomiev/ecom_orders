@@ -171,13 +171,14 @@ export function storeState(s: MonitorStore, now: string): StoreState {
 }
 // The problems of a store today: not open after the time of opening, opened late (more than 5 minutes), open with
 // nobody in by the badge. The tasks not done are apart (the tasks of the day).
-export function storeIssues(s: MonitorStore, now: string): { tone: "c" | "w"; text: string }[] {
+export type StoreIssue = { kind: "late" | "late_open" | "seller"; tone: "c" | "w"; text: string };
+export function storeIssues(s: MonitorStore, now: string): StoreIssue[] {
  if (!now) return [];
- const st = storeState(s, now), out: { tone: "c" | "w"; text: string }[] = [];
+ const st = storeState(s, now), out: StoreIssue[] = [];
  const o = minutesOf(s.opens), op = minutesOf(openedAt(s));
- if (st.k === "late") out.push({ tone: "c", text: st.label === "Не работал" ? "Магазин не работал" : "Магазин не открыт" });
- else if (!s.day_off && o !== null && op !== null && op - o > 5) out.push({ tone: "w", text: `Позднее открытие на ${span(op - o)}` });
- if (st.k === "open" && !(s.sellers ?? []).some(v => v.in && !v.out)) out.push({ tone: "w", text: "Продавец не отметился" });
+ if (st.k === "late") out.push({ kind: "late", tone: "c", text: st.label === "Не работал" ? "Магазин не работал" : "Магазин не открыт" });
+ else if (!s.day_off && o !== null && op !== null && op - o > 5) out.push({ kind: "late_open", tone: "w", text: `Позднее открытие на ${span(op - o)}` });
+ if (st.k === "open" && !(s.sellers ?? []).some(v => v.in && !v.out)) out.push({ kind: "seller", tone: "w", text: "Продавец не отметился" });
  return out;
 }
 // The opening of the network today: opened (a sign of work), expected to open (working day, not opening), late and

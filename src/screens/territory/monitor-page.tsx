@@ -249,7 +249,9 @@ function TasksDialog({ s, today, onClose }: { s: MonitorStore; today: boolean; o
 }
 
 function StoreCard({ s, now, today, month, favorite, onPin, onTasks, onSellers, onOpen }: { s: MonitorStore; now: string; today: boolean; month: boolean; favorite: boolean; onPin: () => void; onTasks: () => void; onSellers: () => void; onOpen: () => void }) {
- const d = done(s), tone = paceTone(pace(s)), lv = level(s, today ? now : ""), issue = today ? storeIssues(s, now)[0] : undefined;
+ const d = done(s), tone = paceTone(pace(s)), lv = level(s, today ? now : "");
+ // The problems of the card: «Продавец не отметился» is said by the sellers block when nobody is there.
+ const issues = today ? storeIssues(s, now).filter(i => i.kind !== "seller" || sellersOf(s).length > 0) : [], issue = issues[0];
  return <article className={`mon-card${lv ? ` lv-${lv}` : ""}`}>
   <div className="mon-h"><Pin on={favorite} name={s.name} onPin={onPin} /><button type="button" className="mon-nm mon-open" title="Открыть карточку магазина" onClick={onOpen}><b>{s.name}</b><small>{s.address || s.code}</small></button>
    {today ? <StateChip st={storeState(s, now)} /> : <span className={`mon-st${s.last_receipt ? "" : " none"}`}>{s.last_receipt ? <><b>посл. чек</b><small className="num">{s.last_receipt}</small></> : <b>чеков нет</b>}</span>}</div>
@@ -258,7 +260,7 @@ function StoreCard({ s, now, today, month, favorite, onPin, onTasks, onSellers, 
    <span className={`mon-bar ${tone}`}><i style={{ width: `${Math.min(100, (d ?? 0) * 100)}%` }} />{(today || month) && s.pace !== null && s.pace >= 0.01 && <b style={{ left: `${Math.min(100, s.pace * 100)}%` }} title={`Обычно к ${now}: ${pct(s.pace)} плана`} />}</span>
    <div className="mon-meta"><span>Чеки <b className="num">{s.retail.count}</b></span><span>Ср. чек <b className="num">{average(s)}</b></span><span>E-com <b className="num">{s.ecom.count}</b></span>{today && <span>Посл. чек <b className="num">{s.last_receipt || "—"}</b></span>}</div>
   </div>
-  {issue && <div className={`mon-task ${issue.tone === "c" ? "c" : "w"}`}><span>{issue.text}</span>{storeIssues(s, now).length > 1 && <em>ещё {storeIssues(s, now).length - 1}</em>}</div>}
+  {issue && <div className={`mon-task ${issue.tone === "c" ? "c" : "w"}`}><span>{issue.text}</span>{issues.length > 1 && <em>ещё {issues.length - 1}</em>}</div>}
   {month ? <div className="mon-task"><span>{s.month_plan ? <>План месяца <b className="num">{rubles(s.month_plan)} ₽</b> · выполнено <b className="num">{pct(monthDone(s))}</b></> : "Плана на месяц нет"}</span></div> : <>
    <Sellers s={s} today={today} onOpen={onSellers} />
    <TaskLine s={s} today={today} onTasks={onTasks} />
