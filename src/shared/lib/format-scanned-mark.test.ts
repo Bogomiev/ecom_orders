@@ -14,15 +14,4 @@ describe("formatScannedMark", () => {
     expect(formatScannedMark(input)).toBe(expected);
     expect(formatScannedMark(expected)).toBe(expected);
   });
-
-  it.each([
-    ["0104640112480084215b7Hpg93JDyA", "0104640112480084215b7Hpg"],
-    ["]d20104640112480084215b7Hpg\u001d93JDyA", "]d20104640112480084215b7Hpg"],
-    ["(01)04640112480084(21)5b7Hpg(93)JDyA", "(01)04640112480084(21)5b7Hpg"]
-  ])("удаляет поле 93 независимо от форматирования: %j", (input, rawMark) => {
-    expect(formatScannedMark(input, { removeCryptoTail: true }))
-      .toBe("(01)04640112480084(21)5b7Hpg");
-    expect(formatScannedMark(input, { skipFormatting: true, removeCryptoTail: true }))
-      .toBe(rawMark);
-  });
 });

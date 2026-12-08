@@ -41,8 +41,7 @@ type ScreenSettingsDialogProps = {
   onSignalTest: () => void;
 };
 
-// The settings of the screen: the store, the notifications, the QR login, the theme and the history of the orders
-// (the mark options «Не преобразовывать марки» and «Удалять криптохвост» are hidden; their stored values still apply).
+// The settings of the screen: the store, the notifications, the QR login, the theme and the history of the orders.
 // The home page opens them by the gear; the office services — from the profile menu.
 export function ScreenSettingsDialog({ store, onClose, onSignalTest }: ScreenSettingsDialogProps) {
   const { isDark, toggleTheme } = useTheme();

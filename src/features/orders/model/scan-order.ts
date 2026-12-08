@@ -139,9 +139,7 @@ export function findScannedProduct(
 export function applyBarcodeToOrder(
   order: Order,
   barcodeIndex: Map<string, BarcodeIndexEntry>,
-  scannedBarcode: string,
-  skipMarkFormatting = false,
-  removeMarkCryptoTail = false
+  scannedBarcode: string
 ): ScanOrderResult {
   const barcode = scannedBarcode.trim();
   const parsedCode = parseScannedCode(barcode);
@@ -170,10 +168,7 @@ export function applyBarcodeToOrder(
   }
 
   const mark = orderItem.marking_product
-    ? formatScannedMark(scannedBarcode, {
-        skipFormatting: skipMarkFormatting,
-        removeCryptoTail: removeMarkCryptoTail
-      })
+    ? formatScannedMark(scannedBarcode)
     : null;
   if (mark !== null && order.controlledItems.some((item) => item.mark === mark)) {
     return {
