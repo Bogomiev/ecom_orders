@@ -347,3 +347,12 @@ html:has(.admin-page){scrollbar-gutter:stable}
 .stopper-scope{display:grid;gap:8px;padding:6px 8px;font-size:13px;line-height:1.4;color:var(--text)}.stopper-scope p{margin:0}
 .stopper-scope ul{margin:0;padding-left:18px;color:var(--muted);font-size:12.5px}
 .stopper-selbar .stopper-scope{flex-basis:100%;color:inherit;padding:6px 0 0}.stopper-selbar .stopper-scope ul{color:inherit;opacity:.8}
+
+/* The applications of a role */
+.role-apps{display:grid;gap:4px;margin:18px 0}.role-apps>p:first-child{font-size:14px;font-weight:500;margin:0 0 4px}
+.admin-dialog .role-apps label{flex-direction:row;align-items:center;gap:8px;margin:4px 0;font-weight:400}
+.admin-dialog .role-apps label input{width:auto}
+.admin-dialog .role-apps-note{font-size:12.5px;margin:6px 0 0}
+.admin-dialog textarea{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:10px 12px;color:var(--text);font:inherit;resize:vertical}
+.admin-dialog .role-apps>p:first-child{color:var(--text)}
+.personnel-table.personnel-roles td:nth-child(2){white-space:nowrap;overflow-wrap:normal}

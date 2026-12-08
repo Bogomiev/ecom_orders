@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { getCurrentUser } from "@/shared/api/auth";
-import { hasStoreAccess } from "@/shared/lib/permissions";
+import { hasStoreAccess, type OfficeApp } from "@/shared/lib/permissions";
 import { usePageNotifications } from "@/shared/lib/use-page-notifications";
 import { useTheme } from "@/shared/lib/use-theme";
 import { PageNotificationStack } from "@/shared/ui/page-notification";
@@ -57,28 +57,28 @@ export type PlanSection = typeof planSections[number];
 // The administration lives on /admin: users and roles by default, the other sections by ?section=.
 export const adminSections = ["users", "files", "tasks", "shops"] as const;
 export type AdminSection = typeof adminSections[number];
-// roles: the office roles that open the service (admins open all); adminOnly: for admins only (the equipment, the plans,
-// the administration). RMS checks it too.
-type Service = { key: string; name: string; note: string; color: string; icon: string; href: string; adminOnly?: boolean; roles?: readonly string[]; items: { key: MenuKey; label: string; href: string }[] };
+// app: the application the roles open it by (admins open all; given to the roles in the administration); adminOnly: for
+// admins only (the administration). RMS checks it too.
+type Service = { key: string; name: string; note: string; color: string; icon: string; href: string; adminOnly?: boolean; app?: OfficeApp; items: { key: MenuKey; label: string; href: string }[] };
 // «В магазин»: the way back to the panel of the store, first in the dock of the services for the users of a store.
 const storeService: Service = { key: "store", name: "В магазин", note: "Панель магазина", color: "#0F7A3D", icon: glyphs.home, href: "/", items: [] };
 const services: Service[] = [
- { key: "stoppers", name: "Стопперы", note: "Акционные товары", color: "#C8641A", icon: icons.stoppers, href: "/stoppers", roles: ["manager"], items: [{ key: "stoppers", label: "Управление стопперами", href: "/stoppers" }] },
+ { key: "stoppers", name: "Стопперы", note: "Акционные товары", color: "#C8641A", icon: icons.stoppers, href: "/stoppers", app: "stoppers", items: [{ key: "stoppers", label: "Управление стопперами", href: "/stoppers" }] },
  // «АРМ ТУ» (from the «АРМ территориального управляющего» prototype): for now only the monitoring of the stores.
- { key: "territory", name: "АРМ ТУ", note: "Территориальный управляющий", color: "#0B6B70", icon: glyphs.pulse, href: "/territory", adminOnly: true, items: [
+ { key: "territory", name: "АРМ ТУ", note: "Территориальный управляющий", color: "#0B6B70", icon: glyphs.pulse, href: "/territory", app: "territory", items: [
   { key: "monitor", label: "Мониторинг магазинов", href: "/territory" }] },
- { key: "equipment", name: "Оборудование", note: "Точки и справочники", color: "#5D6D74", icon: glyphs.equipment, href: "/equipment?section=stores", adminOnly: true, items: [
+ { key: "equipment", name: "Оборудование", note: "Точки и справочники", color: "#5D6D74", icon: glyphs.equipment, href: "/equipment?section=stores", app: "equipment", items: [
   { key: "stores", label: "Оборудование", href: "/equipment?section=stores" }, { key: "types", label: "Типы оборудования", href: "/equipment?section=types" },
   { key: "models", label: "Модели оборудования", href: "/equipment?section=models" }, { key: "groups", label: "Группы хранения", href: "/equipment?section=groups" }] },
- { key: "plans", name: "Планы продаж", note: "Планы магазинов по месяцам", color: "#2E7A4E", icon: glyphs.target, href: "/sales-plans", adminOnly: true, items: [
+ { key: "plans", name: "Планы продаж", note: "Планы магазинов по месяцам", color: "#2E7A4E", icon: glyphs.target, href: "/sales-plans", app: "sales-plans", items: [
   { key: "plans", label: "Планы по месяцам", href: "/sales-plans" }, { key: "planLog", label: "Журнал загрузок", href: "/sales-plans?section=log" }] },
  { key: "admin", name: "Администрирование", note: "Пользователи, файлы, задания", color: "#5B4BB7", icon: glyphs.shield, href: "/admin", adminOnly: true, items: [
   { key: "users", label: "Пользователи и роли", href: "/admin" }, { key: "files", label: "Файлы", href: "/admin?section=files" },
   { key: "tasks", label: "Задания", href: "/admin?section=tasks" }, { key: "shops", label: "Магазины", href: "/admin?section=shops" }] },
 ];
-// The services the user opens: all for admins, by the roles for the staff.
+// The services the user opens: all for admins, the applications of the roles for the staff.
 function officeServices(access: ReturnType<typeof useManagerAccess>) {
- return services.filter(s => serviceOpen(s, access.state, access.roles));
+ return services.filter(s => serviceOpen(s, access.state, access.apps));
 }
 
 // The last service the user opened: the button of the services on the home page opens it again.
@@ -93,7 +93,7 @@ export function ServicesRedirect() {
  const target = access.allowed ? serviceTarget(officeServices(access), localStorage.getItem(lastServiceKey)) : null;
  useEffect(() => { if (target) router.replace(target); }, [target, router]);
  return <div className="eq-app eq-redirect"><div className="eq-access">{access.state === "loading" || target ? <p className="eq-empty">Открываем приложение…</p>
-  : access.allowed ? <section className="admin-panel"><h2>Нет доступных приложений</h2><p>Вашей роли не открыто ни одно приложение офиса.</p><p><Link href="/">В магазин</Link></p></section>
+  : access.allowed ? <section className="admin-panel"><h2>Нет доступных приложений</h2><p>Ролям вашей должности не открыто ни одно приложение.</p><p><Link href="/">В магазин</Link></p></section>
   : <AccessMessage access={access} />}</div></div>;
 }
 export function NavIcon({ markup }: { markup: string }) {
@@ -131,10 +131,10 @@ export function ManagerShell({ active, title, counts = {}, children }: { active:
  const current = services.find(s => s.items.some(i => i.key === active)) ?? services[0];
  // A manager sees only the services open to the role; an admin-only page opened by a manager is refused.
  const available = officeServices(access);
- const refused = serviceRefused(current, access.state, access.roles);
+ const refused = serviceRefused(current, access.state, access.apps);
  // The service opened last: the button of the services on the home page returns to it.
  useEffect(() => { if (access.allowed && !refused) rememberService(current.key); }, [access.allowed, refused, current.key, active]);
- const roleName = roleTitle(access.state, access.roles);
+ const roleName = roleTitle(access.state, access.roleList);
  // The users of a store go back to the home page from the panel and open the settings of the home page from the profile.
  const storeUser = access.allowed && hasStoreAccess(getCurrentUser());
  const [settingsOpen, setSettingsOpen] = useState(false);

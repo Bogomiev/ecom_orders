@@ -11,6 +11,12 @@ beforeEach(() => { vi.resetAllMocks(); vi.mocked(requireSession).mockResolvedVal
 it.each<[Method, string, string]>([
   ["GET", "admin/stores", "/admin/stores/"],
   ["PUT", "admin/stores/00000000-0000-0000-0000-000000000001", "/admin/stores/00000000-0000-0000-0000-000000000001"],
+  ["PUT", "admin/stores", "/admin/stores/"],
+  ["GET", "admin/store_directory", "/admin/store_directory"],
+  ["GET", "admin/store_owners", "/admin/store_owners/"],
+  ["POST", "admin/store_owners", "/admin/store_owners/"],
+  ["PUT", "admin/store_owners/2", "/admin/store_owners/2"],
+  ["DELETE", "admin/store_owners/2", "/admin/store_owners/2"],
 ])("checks admin access for %s %s", async (method, path, target) => {
   vi.mocked(requireSession).mockResolvedValueOnce(new NextResponse(null, { status: 403 }));
   expect((await call(method, path)).status).toBe(403);

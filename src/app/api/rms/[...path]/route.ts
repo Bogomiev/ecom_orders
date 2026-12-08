@@ -19,12 +19,16 @@ const returnRoutes: [RegExp, string[]][] = [
 async function handle(request: Request, context: Context) {
   const { path } = await context.params;
   const resource = path.join("/");
-  const adminStores = (resource === "admin/stores" && request.method === "GET") ||
-    (/^admin\/stores\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(resource) && request.method === "PUT");
+  // The stores directory of the administration (admins only): the stores, one changed or several at once, the owners.
+  const adminStores = (resource === "admin/stores" && ["GET", "PUT"].includes(request.method)) ||
+    (/^admin\/stores\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(resource) && request.method === "PUT") ||
+    (resource === "admin/store_directory" && request.method === "GET") ||
+    (resource === "admin/store_owners" && ["GET", "POST"].includes(request.method)) ||
+    (/^admin\/store_owners\/[1-9]\d*$/.test(resource) && ["PUT", "DELETE"].includes(request.method));
   if (adminStores) {
     const error = await requireSession(request, true);
     if (error) return error;
-    return proxyRMS(request, resource === "admin/stores" ? "/admin/stores/" : `/${resource}`);
+    return proxyRMS(request, ["admin/stores", "admin/store_owners"].includes(resource) ? `/${resource}/` : `/${resource}`);
   }
   if (returnRoutes.some(([pattern, methods]) => pattern.test(resource) && methods.includes(request.method))) {
     const error = await requireSession(request);
