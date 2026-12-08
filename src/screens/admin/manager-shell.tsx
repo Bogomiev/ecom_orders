@@ -41,7 +41,8 @@ const glyphs = {
  // «Оборудование»: a refrigerator with a thermometer (the icon supplied for the app).
  equipment: "<rect x=\"3.5\" y=\"3\" width=\"11\" height=\"18\" rx=\"1.6\"/><path d=\"M3.5 10h11M6.5 6v1.6M6.5 13v3\"/><path d=\"M18.5 15V5.5a1.6 1.6 0 0 1 3.2 0V15a2.8 2.8 0 1 1-3.2 0z\"/>",
  home: "<path d=\"M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6\"/>",
- pulse: "<path d=\"M3 12.5h3.5l2.5-6 4 12 2.8-8 1.7 2H21\"/>",
+ // «АРМ ТУ»: the map with the person (the map is cut out under the person).
+ armTu: "<defs><mask id=\"arm-tu-cut\"><rect width=\"24\" height=\"24\" fill=\"#fff\" stroke=\"none\"/><circle cx=\"17\" cy=\"17\" r=\"5.6\" fill=\"#000\" stroke=\"none\"/></mask></defs><g mask=\"url(#arm-tu-cut)\"><path d=\"M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z\"/><path d=\"M9 4v14M15 6v5\"/></g><circle cx=\"17\" cy=\"15.2\" r=\"1.9\"/><path d=\"M13.6 21a3.4 3.4 0 0 1 6.8 0\"/>",
  gear: "<path d=\"m9.5 3-.6 2.4-2 .9-2.2-.3-1.5 2.6 1.6 1.8v3.2l-1.6 1.8 1.5 2.6 2.2-.3 2 .9.6 2.4h5l.6-2.4 2-.9 2.2.3 1.5-2.6-1.6-1.8v-3.2l1.6-1.8-1.5-2.6-2.2.3-2-.9L14.5 3Z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
  out: "<path d=\"M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4\"/><path d=\"M10 17l5-5-5-5M15 12H3\"/>",
  sun: "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>",
@@ -71,7 +72,7 @@ const storeService: Service = { key: "store", name: "В магазин", note: "
 const services: Service[] = [
  { key: "stoppers", name: "Стопперы", note: "Акционные товары", color: "#C8641A", icon: icons.stoppers, href: "/stoppers", app: "stoppers", items: [{ key: "stoppers", label: "Управление стопперами", href: "/stoppers" }] },
  // «АРМ ТУ» (from the «АРМ территориального управляющего» prototype): for now only the monitoring of the stores.
- { key: "territory", name: "АРМ ТУ", note: "Территориальный управляющий", color: "#0B6B70", icon: glyphs.pulse, href: "/territory", app: "territory", items: [
+ { key: "territory", name: "АРМ ТУ", note: "Территориальный управляющий", color: "#1D5FA8", icon: glyphs.armTu, href: "/territory", app: "territory", items: [
   { key: "monitor", label: "Мониторинг магазинов", href: "/territory" }, { key: "storeTasks", label: "Задания магазинов", href: "/territory?section=tasks" }] },
  { key: "equipment", name: "Оборудование", note: "Точки и справочники", color: "#5D6D74", icon: glyphs.equipment, href: "/equipment?section=stores", app: "equipment", items: [
   { key: "stores", label: "Оборудование", href: "/equipment?section=stores" }, { key: "types", label: "Типы оборудования", href: "/equipment?section=types" },
