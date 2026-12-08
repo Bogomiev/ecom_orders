@@ -1,10 +1,12 @@
 import { requireSession } from "@/server/rms/client";
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { ProductsResponseSchema } from "@/entities/product";
 import { fetchOneCJson } from "@/server/one-c/client";
 
 export const dynamic = "force-dynamic";
 const PRODUCTS_CACHE_TTL_MS = 15 * 60 * 1_000;
+const GetGoodsResponseSchema = z.object({ items: ProductsResponseSchema });
 
 type Products = Awaited<ReturnType<typeof loadProducts>>;
 
@@ -13,11 +15,11 @@ let pendingProducts: Promise<Products> | undefined;
 
 async function loadProducts() {
   // The full catalog can exceed the Next.js Data Cache entry limit.
-  const data = await fetchOneCJson("/GetGoods", ProductsResponseSchema, {
+  const { items } = await fetchOneCJson("/GetGoods", GetGoodsResponseSchema, {
     cache: "no-store"
   });
-  cachedProducts = { data, expiresAt: Date.now() + PRODUCTS_CACHE_TTL_MS };
-  return data;
+  cachedProducts = { data: items, expiresAt: Date.now() + PRODUCTS_CACHE_TTL_MS };
+  return items;
 }
 
 function getProducts(refresh: boolean) {
