@@ -8,19 +8,20 @@ export type SpecialDay = { day: string; open: boolean; opens: string; closes: st
 export type DirectoryStore = {
  id: string; code: string; name: string; address: string; price_type: string; price_type_promo: string; sale_point_tag: string;
  created_at: string; updated_at: string;
- status: StoreStatus; status_date: string; format: string; region: string; tu_user_id: number | null; owner_id: number | null;
+ status: StoreStatus; status_date: string; format: string; region_id: number | null; tu_user_id: number | null; owner_id: number | null;
  hours: DayHours[] | null; special_days: SpecialDay[];
 };
 export type StoreOwner = { id: number; name: string; legal_entity: string; franchise: boolean };
+// A region of the stores (a directory of the administration); stores — how many stores it has.
+export type Region = { id: number; name: string; stores: number };
 export type DirectoryUser = { id: number; name: string; position: string };
-export type StoreDirectory = { stores: DirectoryStore[]; owners: StoreOwner[]; users: DirectoryUser[] };
+export type StoreDirectory = { stores: DirectoryStore[]; owners: StoreOwner[]; regions: Region[]; users: DirectoryUser[] };
 // What the administration fills in a store: the card edits it, a group change sends only some of it.
-export type StoreFields = Pick<DirectoryStore, "sale_point_tag" | "status" | "status_date" | "format" | "region" | "tu_user_id" | "owner_id" | "hours" | "special_days">;
-export type StorePatch = Partial<Omit<StoreFields, "tu_user_id" | "owner_id" | "hours">> & { tu_user_id?: number; owner_id?: number; hours?: DayHours[] };
+export type StoreFields = Pick<DirectoryStore, "sale_point_tag" | "status" | "status_date" | "format" | "region_id" | "tu_user_id" | "owner_id" | "hours" | "special_days">;
+export type StorePatch = Partial<Omit<StoreFields, "tu_user_id" | "owner_id" | "region_id" | "hours">> & { tu_user_id?: number; owner_id?: number; region_id?: number; hours?: DayHours[] };
 
 export const statuses: [StoreStatus, string][] = [["opening", "Открывается"], ["on", "Работает"], ["arch", "Архивный"]];
 export const formats: [string, string][] = [["dobro", "Доброфлот"], ["ikor", "Икорный"]];
-export const regions = ["Москва", "Московская область", "Санкт-Петербург", "Краснодарский край"];
 export const weekdays = ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"];
 export const tagMaxLength = 100;
 
@@ -55,7 +56,7 @@ export const hoursTitle = (h: DayHours[] | null) => (h ?? []).map((x, i) => `${w
 // What a store still lacks (archived — nothing).
 export function missing(s: DirectoryStore) {
  if (s.status === "arch") return [];
- return [!s.format && "формат", !s.region && "регион", !s.tu_user_id && "ТУ", !s.owner_id && "владелец", !hoursSummary(s.hours) && "режим работы"].filter(Boolean) as string[];
+ return [!s.format && "формат", !s.region_id && "регион", !s.tu_user_id && "ТУ", !s.owner_id && "владелец", !hoursSummary(s.hours) && "режим работы"].filter(Boolean) as string[];
 }
 
 export type Filters = { q: string; region: string; tu: string; format: string; status: "act" | StoreStatus | "all"; owner: "all" | "own" | "fr" };
@@ -68,7 +69,7 @@ export function filterStores(stores: DirectoryStore[], owners: StoreOwner[], f: 
  return stores.filter(s =>
   (f.status === "all" || (f.status === "act" ? isActive(s) : s.status === f.status)) &&
   (!q || `${s.name} ${s.code} ${s.address}`.toLocaleLowerCase("ru").includes(q)) &&
-  pick(f.region, s.region) && pick(f.tu, s.tu_user_id ? String(s.tu_user_id) : "") && pick(f.format, s.format) &&
+  pick(f.region, s.region_id ? String(s.region_id) : "") && pick(f.tu, s.tu_user_id ? String(s.tu_user_id) : "") && pick(f.format, s.format) &&
   (f.owner === "all" || (f.owner === "fr" ? isFranchise(s, owners) : Boolean(s.owner_id) && !isFranchise(s, owners))));
 }
 
@@ -84,14 +85,13 @@ export function counters(stores: DirectoryStore[], owners: StoreOwner[]) {
 }
 
 const byCode = (a: DirectoryStore, b: DirectoryStore) => a.code.localeCompare(b.code, "ru", { numeric: true }) || a.name.localeCompare(b.name, "ru");
-// The groups by region in the order of the regions, other regions by name, the stores without a region last; by code.
-export function groupByRegion(stores: DirectoryStore[]): [string, DirectoryStore[]][] {
- const names = [...new Set(stores.map(s => s.region))].sort((a, b) => {
-  const rank = (v: string) => v === "" ? 1e9 : regions.includes(v) ? regions.indexOf(v) : regions.length;
-  return rank(a) - rank(b) || a.localeCompare(b, "ru");
- });
- return names.map(r => [r, stores.filter(s => s.region === r).sort(byCode)]);
+// The groups by region in the order of the directory (by name), the stores without a region last; by code.
+export function groupByRegion(stores: DirectoryStore[], regions: Region[]): [string, DirectoryStore[]][] {
+ const groups: [string, DirectoryStore[]][] = regions.map(r => [r.name, stores.filter(s => s.region_id === r.id).sort(byCode)]);
+ groups.push(["", stores.filter(s => !regions.some(r => r.id === s.region_id)).sort(byCode)]);
+ return groups.filter(([, list]) => list.length);
 }
+export const regionName = (s: Pick<DirectoryStore, "region_id">, regions: Region[]) => regions.find(r => r.id === s.region_id)?.name ?? "";
 
 const isTU = (position: string) => /территориальн|^\s*ту\s*$/i.test(position);
 // The users to choose the territorial manager from, by position: the territorial managers first, then the other
@@ -126,13 +126,13 @@ export function fieldErrors(v: Pick<StoreFields, "hours" | "special_days" | "sal
 }
 
 export const fieldsOf = (s: DirectoryStore): StoreFields => ({
- sale_point_tag: s.sale_point_tag, status: s.status, status_date: s.status_date, format: s.format, region: s.region,
+ sale_point_tag: s.sale_point_tag, status: s.status, status_date: s.status_date, format: s.format, region_id: s.region_id,
  tu_user_id: s.tu_user_id, owner_id: s.owner_id, hours: s.hours, special_days: s.special_days,
 });
 // The card sends all its fields: null clears the manager and the owner (0), no hours — all the days off; a working store
 // keeps no date.
 export const cardPatch = (v: StoreFields): StorePatch => ({
- ...v, status_date: v.status === "on" ? "" : v.status_date, tu_user_id: v.tu_user_id ?? 0, owner_id: v.owner_id ?? 0, hours: v.hours ?? emptyHours(),
+ ...v, status_date: v.status === "on" ? "" : v.status_date, tu_user_id: v.tu_user_id ?? 0, owner_id: v.owner_id ?? 0, region_id: v.region_id ?? 0, hours: v.hours ?? emptyHours(),
  special_days: [...v.special_days].sort((a, b) => a.day.localeCompare(b.day)).map(d => d.open ? d : { ...d, opens: "", closes: "" }),
 });
 
@@ -143,7 +143,7 @@ export const emptyBulk = (): Bulk => ({ sample: "", status: "", format: "", regi
 export function bulkFromSample(b: Bulk, s: DirectoryStore | undefined): Bulk {
  if (!s) return { ...b, sample: "", copyDays: false };
  return {
-  ...b, sample: s.id, status: s.status, format: s.format, region: s.region, tu: s.tu_user_id ? String(s.tu_user_id) : "", owner: s.owner_id ? String(s.owner_id) : "",
+  ...b, sample: s.id, status: s.status, format: s.format, region: s.region_id ? String(s.region_id) : "", tu: s.tu_user_id ? String(s.tu_user_id) : "", owner: s.owner_id ? String(s.owner_id) : "",
   setHours: Boolean(hoursSummary(s.hours)), hours: hoursSummary(s.hours) ? s.hours!.map(d => d && [d[0], d[1]]) : b.hours, copyDays: s.special_days.length > 0,
  };
 }
@@ -151,7 +151,7 @@ export function bulkPatch(b: Bulk, sample: DirectoryStore | undefined): StorePat
  const p: StorePatch = {};
  if (b.status) p.status = b.status;
  if (b.format) p.format = b.format;
- if (b.region) p.region = b.region;
+ if (b.region) p.region_id = Number(b.region);
  if (b.tu) p.tu_user_id = Number(b.tu);
  if (b.owner) p.owner_id = Number(b.owner);
  if (b.setHours) p.hours = b.hours;

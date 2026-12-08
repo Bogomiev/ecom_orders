@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { loadFavoriteStores, loadStoreMonitor, saveFavoriteStores } from "@/entities/store-monitor/api";
+import { useSearchParams } from "next/navigation";
+import { loadFavoriteStores, loadStoreHours, loadStoreMonitor, saveFavoriteStores } from "@/entities/store-monitor/api";
 import {
- belowPlan, done, fact, filterStores, forDay, taskList, taskState, inScope, isFavorite, networkSummary, openTasks, pace, paceTone, searchStores, sellersOf, sellerTimes, sortStores, taskLine,
+ hourBars, minutesOf, openedAt, openingSummary, storeIssues, storeState, taskBoard, type StoreHours, type StoreState,
+ belowPlan, done, fact, filterStores, forDay, sellerState, taskList, taskState, inScope, isFavorite, networkSummary, openTasks, pace, paceTone, searchStores, sellersOf, sellerTimes, sortStores, taskLine,
  toggleFavorite, type MonitorDay, type MonitorFilter, type MonitorLayout, type MonitorScope, type MonitorSort, type MonitorStore, type MonitorTask, type StoreMonitor,
 } from "@/entities/store-monitor/model";
 import { millions, rubles, thousands } from "@/entities/sales-plan/model";
@@ -15,10 +17,12 @@ import "./monitor.css";
 // «Мониторинг магазинов» of «АРМ ТУ» (from the «АРМ территориального управляющего» prototype): the network today or
 // yesterday — the sales against the plan of the day, the receipts, the tasks of the day and the sellers of every open
 // store — or since the 1st of the month added up, as cards or as a table; all the stores or the favourite ones («Мои»),
-// a store found by the search. Only what RMS has: no opening hours,
-// incidents or link with the cash desks yet. For admins only.
+// a store found by the search; the state of a store by its hours (the stores directory), its problems, its card with the
+// sales by hour; the tasks of the day across the stores (?section=tasks). Only what RMS has: no incidents with their
+// states, schedules or link with the cash desks yet. For the admins and the roles given «АРМ ТУ».
 export function MonitorPage() {
- return <ManagerShell active="monitor" title="Мониторинг магазинов">{() => <Monitor />}</ManagerShell>;
+ const tasks = useSearchParams().get("section") === "tasks";
+ return <ManagerShell active={tasks ? "storeTasks" : "monitor"} title={tasks ? "Задания магазинов" : "Мониторинг магазинов"}>{() => <Monitor section={tasks ? "tasks" : "monitor"} />}</ManagerShell>;
 }
 
 // RMS takes the sales from 1C every 30 minutes; the page asks again every minute and on coming back to the window.
@@ -35,7 +39,7 @@ const pct = (v: number | null) => v === null ? "—" : `${Math.round(v * 100)}%`
 const dayMonth = (date: string) => { const m = date.match(/^\d{4}-(\d{2})-(\d{2})$/); return m ? `${m[2]}.${m[1]}` : date; };
 const star = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" /></svg>;
 
-function Monitor() {
+function Monitor({ section }: { section: "monitor" | "tasks" }) {
  const [day, setDay] = useState<MonitorDay>("today");
  const [data, setData] = useState<StoreMonitor | null>(null);
  const [error, setError] = useState("");
@@ -50,6 +54,8 @@ function Monitor() {
  const [version, setVersion] = useState(0);
  const [query, setQuery] = useState("");
  const [tasksOf, setTasksOf] = useState<MonitorStore | null>(null);
+ const [sellersAt, setSellersAt] = useState<MonitorStore | null>(null);
+ const [sheetId, setSheetId] = useState<string | null>(null);
 
  useEffect(() => {
   let active = true, asked = 0;
@@ -85,25 +91,31 @@ function Monitor() {
  // The search looks through all the stores, «Мои» or not.
  const found = query.trim() ? searchStores(all, query) : stores;
  const sum = networkSummary(stores);
- const counts: Record<MonitorFilter, number> = { all: stores.length, low: sum.below, tasks: sum.withTasks, ok: filterStores(stores, "ok").length };
- const list = sortStores(filterStores(found, filter), sort);
+ // The state and the problems of the stores are of today (the time of the data).
+ const now = today ? data?.now ?? "" : "";
+ const opening = openingSummary(stores, now);
+ const counts: Record<MonitorFilter, number> = { all: stores.length, problems: filterStores(stores, "problems", now).length, low: sum.below, tasks: sum.withTasks, ok: filterStores(stores, "ok").length };
+ const list = sortStores(filterStores(found, today ? filter : filter === "problems" ? "all" : filter, now), today || sort !== "risk" ? sort : "pct", now);
+ const sheet = sheetId ? all.find(s => s.store_id === sheetId) ?? null : null;
  const toggle = (f: MonitorFilter) => setFilter(v => v === f ? "all" : f);
  const tone = sum.done !== null && sum.expected ? paceTone(sum.done / sum.expected) : "";
  const pin = (id: string) => saveFavorites(toggleFavorite(mine, id));
 
  return <>
-  <div className="eq-head"><div><h1>Мониторинг магазинов <Help>
+  <div className="eq-head"><div><h1>{section === "tasks" ? "Задания магазинов" : "Мониторинг магазинов"} <Help>
    <p><b>Что здесь.</b> Открытые магазины сегодня или вчера: продажи к плану дня, чеки, задания дня и продавцы. Закрытые магазины («ЯЯЯ…» в 1С) не показываются. Данные о продажах приходят из 1С каждые 30 минут, «Сегодня» обновляется само раз в минуту.</p>
    <p><b>С начала месяца</b> — накопительно с 1-го числа по сейчас: выручка против плана этих дней (сегодняшний день — целиком), риска и темп — сколько обычно набрано к этому часу; ниже — план всего месяца и его выполнение. Заданий и продавцов здесь нет: они за день.</p>
    <p><b>Поиск</b> — по названию, коду или адресу, по всем магазинам, даже в режиме «Мои».</p>
    <p><b>Выручка</b> — чеки магазина и заказы e-com с доставкой на этот день. <b>План дня</b> — из плана магазина на месяц. Полоса — выполнение плана, риска — сколько плана магазин обычно набирает к этому часу (по чекам последних четырёх недель). <b>Вчера</b> — итог дня: процент считается от всего плана дня.</p>
    <p><b>Темп</b> — % плана против обычного к этому часу: не хуже обычного — зелёный, до 85% от обычного — жёлтый, ниже — красный. «Ниже плана» — темп ниже 85%.</p>
-   <p><b>Продавцы</b> — кто отметился в магазине (скан бейджа) и во сколько, и кто вышел («Выйти») и во сколько.</p>
+   <p><b>Продавцы</b> — кто отметился в магазине (скан бейджа) и во сколько, когда был активен (последнее действие на устройстве магазина) и когда вышел («Выйти»). «Без отметки» — работает без скана бейджа в этот день. В 23:30 все, кто не вышел, выходят автоматически — временем последней активности; на устройстве продавец сбрасывается, утром нужно отсканировать бейдж.</p>
    <p><b>Мои магазины</b> — звёздочка у магазина или «Настроить». Список хранится у вашего пользователя и одинаков на любом устройстве; в режиме «Мои» плитки и список считаются только по ним.</p>
-   <p>Режима работы, инцидентов и связи с кассой пока нет: эти данные ещё не приходят в систему.</p>
+   <p><b>Статус магазина</b> (сегодня) — по режиму работы из справочника магазинов (особый день его перекрывает) и первым признакам работы: первому чеку или первому скану бейджа. «Не открыт» — время открытия прошло, а признаков работы нет. <b>Проблемы</b>: магазин не открыт, позднее открытие (больше 5 минут), магазин открыт, а продавец не отметился.</p>
+   <p><b>Карточка магазина</b> — по нажатию на название: режим, регион и ТУ, проблемы, продажи по часам против плана часа (план дня × обычная доля часа за четыре недели), продавцы и задания. <b>Задания магазинов</b> — в меню слева: каждое задание дня по всем магазинам.</p>
+   <p>Инцидентов со статусами «в работе / закрыт», графиков смен и связи с кассой пока нет: эти данные ещё не приходят в систему.</p>
   </Help></h1><p>{data ? `${month ? `С ${dayMonth(data.from ?? data.date)} по ${dayMonth(data.date)}` : `${today ? "Сегодня" : "Вчера"}, ${dayMonth(data.date)}`} · ${stores.length} ${plural(stores.length, "магазин", "магазина", "магазинов")}${today || month ? ` · данные на ${data.now}` : " · итог дня"}` : "Загрузка…"}</p></div>
    <span className="sp" />
-   <div className="eq-seg" role="radiogroup" aria-label="День">{([["today", "Сегодня"], ["yesterday", "Вчера"], ["month", "С начала месяца"]] as [MonitorDay, string][]).map(([k, l]) =>
+   <div className="eq-seg" role="radiogroup" aria-label="День">{([["today", "Сегодня"], ["yesterday", "Вчера"], ...(section === "tasks" ? [] : [["month", "С начала месяца"]])] as [MonitorDay, string][]).map(([k, l]) =>
     <button key={k} type="button" role="radio" aria-checked={day === k} className={day === k ? "on" : ""} onClick={() => { setDay(k); setData(null); if (k === "month" && filter === "tasks") setFilter("all"); }}>{l}</button>)}</div>
    <button type="button" className="eq-btn" onClick={() => setVersion(v => v + 1)}>Обновить</button></div>
   {error && <p role="alert" className="eq-error">{error}</p>}
@@ -114,12 +126,16 @@ function Monitor() {
    </div>
    <button type="button" className="eq-btn" disabled={!data || favorites === null} title="Выбрать магазины, которые закреплены за вами" onClick={() => setPicking(true)}>Настроить</button>
   </div>
-  {data && <>
+  {data && section === "tasks" && <TaskBoardView stores={found} today={today} month={month} onStore={setSheetId} />}
+  {data && section === "monitor" && <>
    <div className="eq-tiles mon-tiles">
     <div className="eq-tile"><span className="l">Выручка {month ? "с начала месяца" : today ? "сегодня" : "вчера"}</span><span className="v num">{money(sum.fact)}<small> ₽</small></span>
      <span className={`mon-bar ${tone}`} role="img" aria-label={`Выполнение плана ${pct(sum.done)}`}><i style={{ width: `${Math.min(100, (sum.done ?? 0) * 100)}%` }} />{(today || month) && sum.expected !== null && <b style={{ left: `${Math.min(100, sum.expected * 100)}%` }} />}</span>
      <span className="s">{sum.plan ? <><span className="num">{pct(sum.done)}</span> плана{month ? " на сегодня" : ""} {money(sum.plan)} ₽{(today || month) && sum.expected !== null && ` · обычно к ${data.now} ${pct(sum.expected)}`}</> : "планов на месяц нет"}</span></div>
     <div className="eq-tile"><span className="l">Чеки</span><span className="v num">{rubles(sum.checks)}</span><span className="s">средний чек <span className="num">{sum.average === null ? "—" : `${rubles(sum.average)} ₽`}</span> · e-com заказов {sum.orders}</span></div>
+    {today && <button type="button" className={`eq-tile click${opening.late ? " c" : ""}${filter === "problems" ? " sel" : ""}`} aria-pressed={filter === "problems"} onClick={() => toggle("problems")}>
+     <span className="l">Открыты</span><span className="v num">{opening.opened}<small> из {opening.expected}</small></span>
+     <span className="s">{filter === "problems" ? "показаны проблемные · нажмите для сброса" : [opening.late ? `${opening.late} не открыт с опозданием` : "", opening.before ? `${opening.before} откроется позже` : ""].filter(Boolean).join(" · ") || "все открыты вовремя"}</span></button>}
     <button type="button" className={`eq-tile click${sum.below ? " c" : ""}${filter === "low" ? " sel" : ""}`} aria-pressed={filter === "low"} onClick={() => toggle("low")}>
      <span className="l">Ниже плана</span><span className="v num">{sum.below}<small> из {sum.planned}</small></span><span className="s">{filter === "low" ? "фильтр включён · нажмите для сброса" : today || month ? "темп ниже 85% от обычного" : "меньше 85% плана дня"}</span></button>
     {month ? <div className="eq-tile"><span className="l">План месяца</span><span className="v num">{pct(sum.monthDone)}</span>
@@ -130,21 +146,23 @@ function Monitor() {
    </div>
    <div className="mon-filters">
     <input className="eq-inp mon-search" type="search" placeholder="Найти магазин" aria-label="Найти магазин по названию, коду или адресу" value={query} onChange={e => setQuery(e.target.value)} />
-    <div className="eq-seg" role="radiogroup" aria-label="Фильтр">{([["all", "Все"], ["low", "Ниже плана"], ...(month ? [] : [["tasks", "Задания не выполнены"]]), ["ok", "В норме"]] as [MonitorFilter, string][]).map(([k, l]) =>
+    <div className="eq-seg" role="radiogroup" aria-label="Фильтр">{([["all", "Все"], ...(today ? [["problems", "Проблемы"]] : []), ["low", "Ниже плана"], ...(month ? [] : [["tasks", "Задания не выполнены"]]), ["ok", "В норме"]] as [MonitorFilter, string][]).map(([k, l]) =>
      <button key={k} type="button" role="radio" aria-checked={filter === k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>{l}<span className="mon-c">{counts[k]}</span></button>)}</div>
     <span className="sp" />
     <div className="eq-seg" role="radiogroup" aria-label="Вид">{([["cards", "Карточки"], ["table", "Таблица"]] as [MonitorLayout, string][]).map(([k, l]) =>
      <button key={k} type="button" role="radio" aria-checked={layout === k} className={layout === k ? "on" : ""} onClick={() => setLayout(k)}>{l}</button>)}</div>
     <select className="eq-inp" aria-label="Сортировка" value={sort} onChange={e => setSort(e.target.value as MonitorSort)}>
-     <option value="pct">% плана ↑</option><option value="pctd">% плана ↓</option><option value="rev">По выручке</option><option value="name">По названию</option>
+     <option value="pct">% плана ↑</option><option value="pctd">% плана ↓</option>{today && <option value="risk">Сначала проблемные</option>}<option value="rev">По выручке</option><option value="name">По названию</option>
     </select>
    </div>
    {query.trim() && <p className="mon-found">Поиск по всем магазинам: {list.length ? `найдено ${list.length}` : "ничего не найдено"}{filter !== "all" && " (с фильтром)"} · <button type="button" className="mon-link" onClick={() => setQuery("")}>сбросить</button></p>}
    {!list.length ? <p className="eq-empty">{query.trim() ? `Магазин «${query.trim()}» не найден` : scope === "mine" && !mine.length ? "Мои магазины не выбраны — нажмите «Настроить»" : "Нет магазинов по этому фильтру"}</p> : layout === "cards"
-    ? <div className="mon-cards">{list.map(s => <StoreCard key={s.store_id} s={s} now={data.now} today={today} month={month} favorite={isFavorite(mine, s.store_id)} onPin={() => pin(s.store_id)} onTasks={() => setTasksOf(s)} />)}</div>
-    : <StoreTable list={list} today={today} month={month} favorites={mine} onPin={pin} onTasks={setTasksOf} />}
+    ? <div className="mon-cards">{list.map(s => <StoreCard key={s.store_id} s={s} now={data.now} today={today} month={month} onOpen={() => setSheetId(s.store_id)} favorite={isFavorite(mine, s.store_id)} onPin={() => pin(s.store_id)} onTasks={() => setTasksOf(s)} onSellers={() => setSellersAt(s)} />)}</div>
+    : <StoreTable list={list} now={now} today={today} month={month} favorites={mine} onOpen={setSheetId} onPin={pin} onTasks={setTasksOf} onSellers={setSellersAt} />}
   </>}
+  {sheet && data && <StoreSheet s={sheet} now={now} today={today} month={month} day={period} favorite={isFavorite(mine, sheet.store_id)} onPin={() => pin(sheet.store_id)} onClose={() => setSheetId(null)} />}
   {tasksOf && <TasksDialog s={tasksOf} today={today} onClose={() => setTasksOf(null)} />}
+  {sellersAt && <SellersDialog s={sellersAt} today={today} onClose={() => setSellersAt(null)} />}
   {picking && data && <MineDialog stores={all} favorites={mine} onClose={() => setPicking(false)} onSave={next => { saveFavorites(next); setPicking(false); if (next.length) setScope("mine"); }} />}
  </>;
 }
@@ -154,8 +172,15 @@ function plural(n: number, one: string, few: string, many: string) {
  return m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20) ? few : many;
 }
 
-// The level of a store: below the plan — critical, tasks not done — warning (the stripe on the left of the card).
-const level = (s: MonitorStore) => belowPlan(s) ? "c" : openTasks(s).length ? "w" : "";
+// The level of a store: a critical problem or below the plan — critical, a problem or tasks not done — warning (the
+// stripe on the left of the card); now — the time of the data today ("" — not today).
+const level = (s: MonitorStore, now = "") => {
+ const issues = storeIssues(s, now);
+ return issues.some(i => i.tone === "c") || belowPlan(s) ? "c" : issues.length || openTasks(s).length ? "w" : "";
+};
+// The state of a store today: the chip (Открыт до 22:00, Не открыт · опоздание…, Закрыт · открытие в…).
+const StateChip = ({ st }: { st: StoreState }) => <span className={`mon-stc ${st.tone}`}><b>{st.label}</b><small>{st.sub}</small></span>;
+const hoursText = (s: MonitorStore) => s.day_off ? "выходной" : s.opens ? `${s.opens}–${s.closes}` : "не задан";
 const average = (s: MonitorStore) => s.retail.count ? `${rubles(s.retail.sum / s.retail.count)} ₽` : "—";
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase();
 
@@ -164,15 +189,43 @@ function Pin({ on, name, onPin }: { on: boolean; name: string; onPin: () => void
   title={on ? "Открепить: убрать из «Моих магазинов»" : "Закрепить за собой: добавить в «Мои магазины»"} onClick={onPin}>{star}</button>;
 }
 
-// The sellers of a store: those in the store first; none — a mark (today: nobody scanned the badge in yet).
-function Sellers({ s, today, short }: { s: MonitorStore; today: boolean; short?: boolean }) {
+// The sellers of a store: those in the store first; none — a mark (today: nobody scanned the badge in yet). With sellers
+// — a button that opens all of them.
+function Sellers({ s, today, short, onOpen }: { s: MonitorStore; today: boolean; short?: boolean; onOpen: () => void }) {
  const list = sellersOf(s);
  if (!list.length) return <div className={`mon-crew none${today ? " w" : ""}`}><span>{today ? "Продавец не отметился" : "Отметок продавцов нет"}</span></div>;
  const shown = short ? list.slice(0, 1) : list.slice(0, 2);
- return <div className="mon-crew">{shown.map(v => <div key={v.seller_id} className={`mon-seller${v.out ? " out" : ""}`}>
+ return <button type="button" className="mon-crew click" title="Показать всех продавцов" aria-label={`Продавцы «${s.name}»: ${list.length}`} onClick={onOpen}>{shown.map(v => <span key={v.seller_id} className={`mon-seller${v.out ? " out" : ""}`}>
   <span className="mon-av">{initials(v.name) || "?"}</span>
   <span className="mon-sn"><b>{v.name || "Продавец"}</b><small>{sellerTimes(v)}</small></span>
- </div>)}{list.length > shown.length && <em className="mon-more">ещё {list.length - shown.length}</em>}</div>;
+ </span>)}{list.length > shown.length && <em className="mon-more">ещё {list.length - shown.length}</em>}</button>;
+}
+
+// All the sellers of a store on the day: who scanned the badge (or works with no badge scanned), when came in, was last
+// active and went out.
+function SellerRows({ s }: { s: MonitorStore }) {
+ return <div className="mon-mine-l">{sellersOf(s).map(v => { const st = sellerState(v); return <div key={v.seller_id} className="mon-tk mon-sl">
+  <span className="mon-av">{initials(v.name) || "?"}</span>
+  <span className="mon-tk-n"><b>{v.name || "Продавец"}</b>
+   <span className="mon-sl-t"><span>Вход <b>{v.in || "—"}</b></span><span>Активен <b>{v.active || "—"}</b></span><span>Выход <b>{v.out || "—"}</b></span></span></span>
+  <span className={`mon-tk-s ${st.tone}`}>{st.text}</span>
+ </div>; })}</div>;
+}
+function TaskRows({ s }: { s: MonitorStore }) {
+ return <div className="mon-mine-l">{taskList(s).map((t: MonitorTask, i) => { const st = taskState(t); return <div key={i} className="mon-tk">
+  <span className="mon-tk-n"><b>{t.name || t.short_name}</b><small>{t.start ? `начало ${t.start}` : ""}</small></span>
+  <span className={`mon-tk-s ${st.tone}`}>{st.text}</span>
+ </div>; })}</div>;
+}
+
+function SellersDialog({ s, today, onClose }: { s: MonitorStore; today: boolean; onClose: () => void }) {
+ const list = sellersOf(s), inside = list.filter(v => !v.out).length;
+ return <Dialog ariaLabelledBy="mon-sellers-title" onClose={onClose} className="mon-mine mon-tasks">
+  <div className="mon-mine-h"><h3 id="mon-sellers-title">Продавцы {today ? "сегодня" : "за вчера"}</h3><button type="button" className="eq-btn" aria-label="Закрыть" onClick={onClose}>×</button></div>
+  <p className="mon-mine-p"><b>{s.name}</b> · всего {list.length}{today ? ` · в магазине ${inside}` : ""}</p>
+  <SellerRows s={s} />
+  <p className="mon-mine-p">Вход — первый скан бейджа за день, выход — «Выйти» или автоматически в 23:30 по последней активности.</p>
+ </Dialog>;
 }
 
 const monthDone = (s: MonitorStore) => s.month_plan ? fact(s) / s.month_plan : null;
@@ -191,43 +244,43 @@ function TasksDialog({ s, today, onClose }: { s: MonitorStore; today: boolean; o
  return <Dialog ariaLabelledBy="mon-tasks-title" onClose={onClose} className="mon-mine mon-tasks">
   <div className="mon-mine-h"><h3 id="mon-tasks-title">Задания {today ? "дня" : "за вчера"}</h3><button type="button" className="eq-btn" aria-label="Закрыть" onClick={onClose}>×</button></div>
   <p className="mon-mine-p"><b>{s.name}</b> · {left ? `не выполнено ${left} из ${list.length}` : `все выполнены (${list.length})`}</p>
-  <div className="mon-mine-l">{list.map((t: MonitorTask, i) => { const st = taskState(t); return <div key={i} className="mon-tk">
-   <span className="mon-tk-n"><b>{t.name || t.short_name}</b><small>{t.start ? `начало ${t.start}` : ""}</small></span>
-   <span className={`mon-tk-s ${st.tone}`}>{st.text}</span>
-  </div>; })}</div>
+  <TaskRows s={s} />
  </Dialog>;
 }
 
-function StoreCard({ s, now, today, month, favorite, onPin, onTasks }: { s: MonitorStore; now: string; today: boolean; month: boolean; favorite: boolean; onPin: () => void; onTasks: () => void }) {
- const d = done(s), tone = paceTone(pace(s));
- return <article className={`mon-card${level(s) ? ` lv-${level(s)}` : ""}`}>
-  <div className="mon-h"><Pin on={favorite} name={s.name} onPin={onPin} /><div className="mon-nm"><b>{s.name}</b><small>{s.address || s.code}</small></div>
-   <span className={`mon-st${s.last_receipt ? "" : " none"}`}>{s.last_receipt ? <><b>посл. чек</b><small className="num">{s.last_receipt}</small></> : <b>чеков нет</b>}</span></div>
+function StoreCard({ s, now, today, month, favorite, onPin, onTasks, onSellers, onOpen }: { s: MonitorStore; now: string; today: boolean; month: boolean; favorite: boolean; onPin: () => void; onTasks: () => void; onSellers: () => void; onOpen: () => void }) {
+ const d = done(s), tone = paceTone(pace(s)), lv = level(s, today ? now : ""), issue = today ? storeIssues(s, now)[0] : undefined;
+ return <article className={`mon-card${lv ? ` lv-${lv}` : ""}`}>
+  <div className="mon-h"><Pin on={favorite} name={s.name} onPin={onPin} /><button type="button" className="mon-nm mon-open" title="Открыть карточку магазина" onClick={onOpen}><b>{s.name}</b><small>{s.address || s.code}</small></button>
+   {today ? <StateChip st={storeState(s, now)} /> : <span className={`mon-st${s.last_receipt ? "" : " none"}`}>{s.last_receipt ? <><b>посл. чек</b><small className="num">{s.last_receipt}</small></> : <b>чеков нет</b>}</span>}</div>
   <div className="mon-sales">
    <div className="mon-sr"><span className="mon-f num">{rubles(fact(s))} ₽</span><span className={`mon-pct ${tone}`}>{pct(d)}</span><span className="mon-p">{s.plan ? <>из <span className="num">{rubles(s.plan)} ₽</span></> : "плана нет"}</span></div>
    <span className={`mon-bar ${tone}`}><i style={{ width: `${Math.min(100, (d ?? 0) * 100)}%` }} />{(today || month) && s.pace !== null && s.pace >= 0.01 && <b style={{ left: `${Math.min(100, s.pace * 100)}%` }} title={`Обычно к ${now}: ${pct(s.pace)} плана`} />}</span>
-   <div className="mon-meta"><span>Чеки <b className="num">{s.retail.count}</b></span><span>Ср. чек <b className="num">{average(s)}</b></span><span>E-com <b className="num">{s.ecom.count}</b></span></div>
+   <div className="mon-meta"><span>Чеки <b className="num">{s.retail.count}</b></span><span>Ср. чек <b className="num">{average(s)}</b></span><span>E-com <b className="num">{s.ecom.count}</b></span>{today && <span>Посл. чек <b className="num">{s.last_receipt || "—"}</b></span>}</div>
   </div>
+  {issue && <div className={`mon-task ${issue.tone === "c" ? "c" : "w"}`}><span>{issue.text}</span>{storeIssues(s, now).length > 1 && <em>ещё {storeIssues(s, now).length - 1}</em>}</div>}
   {month ? <div className="mon-task"><span>{s.month_plan ? <>План месяца <b className="num">{rubles(s.month_plan)} ₽</b> · выполнено <b className="num">{pct(monthDone(s))}</b></> : "Плана на месяц нет"}</span></div> : <>
-   <Sellers s={s} today={today} />
+   <Sellers s={s} today={today} onOpen={onSellers} />
    <TaskLine s={s} today={today} onTasks={onTasks} />
   </>}
  </article>;
 }
 
 // The table (for a computer): no horizontal scroll — relative columns, long text cut.
-function StoreTable({ list, today, month, favorites, onPin, onTasks }: { list: MonitorStore[]; today: boolean; month: boolean; favorites: string[]; onPin: (id: string) => void; onTasks: (s: MonitorStore) => void }) {
- return <div className="eq-card"><table className="eq-t mon-t"><colgroup><col style={{ width: "24%" }} /><col style={{ width: "12%" }} /><col style={{ width: "7%" }} /><col style={{ width: "10%" }} /><col className="mon-x" style={{ width: "6%" }} /><col className="mon-x" style={{ width: "8%" }} /><col style={{ width: "15%" }} /><col style={{ width: "18%" }} /></colgroup>
-  <thead><tr><th>Магазин</th><th className="r">Выручка / план</th><th className="r">% плана</th><th className="r">Чеки / ср.</th><th className="r mon-x">E-com</th><th className="r mon-x">Посл. чек</th>{month ? <><th className="r">План месяца</th><th className="r">% плана месяца</th></> : <><th>Продавцы</th><th>Задания дня</th></>}</tr></thead>
-  <tbody>{list.map(s => { return <tr key={s.store_id} className={level(s) ? `lv-${level(s)}` : ""}>
-   <td><div className="mon-tn"><Pin on={isFavorite(favorites, s.store_id)} name={s.name} onPin={() => onPin(s.store_id)} /><span className="mon-tnm"><b className="mon-cut">{s.name}</b><small className="mon-cut dim">{s.address || s.code}</small></span></div></td>
+function StoreTable({ list, now, today, month, favorites, onPin, onTasks, onSellers, onOpen }: { list: MonitorStore[]; now: string; today: boolean; month: boolean; favorites: string[]; onPin: (id: string) => void; onTasks: (s: MonitorStore) => void; onSellers: (s: MonitorStore) => void; onOpen: (id: string) => void }) {
+ const w = today ? ["19%", "12%", "11%", "6%", "9%", "5%", "6%", "14%", "18%"] : ["24%", "", "12%", "7%", "10%", "6%", "8%", "15%", "18%"];
+ return <div className="eq-card"><table className="eq-t mon-t"><colgroup><col style={{ width: w[0] }} />{today && <col style={{ width: w[1] }} />}<col style={{ width: w[2] }} /><col style={{ width: w[3] }} /><col style={{ width: w[4] }} /><col className="mon-x" style={{ width: w[5] }} /><col className="mon-x" style={{ width: w[6] }} /><col style={{ width: w[7] }} /><col style={{ width: w[8] }} /></colgroup>
+  <thead><tr><th>Магазин</th>{today && <th>Статус</th>}<th className="r">Выручка / план</th><th className="r">% плана</th><th className="r">Чеки / ср.</th><th className="r mon-x">E-com</th><th className="r mon-x">Посл. чек</th>{month ? <><th className="r">План месяца</th><th className="r">% плана месяца</th></> : <><th>Продавцы</th><th>Задания дня</th></>}</tr></thead>
+  <tbody>{list.map(s => { const lv = level(s, now); return <tr key={s.store_id} className={lv ? `lv-${lv}` : ""}>
+   <td><div className="mon-tn"><Pin on={isFavorite(favorites, s.store_id)} name={s.name} onPin={() => onPin(s.store_id)} /><button type="button" className="mon-tnm mon-open" title="Открыть карточку магазина" onClick={() => onOpen(s.store_id)}><b className="mon-cut">{s.name}</b><small className="mon-cut dim">{s.address || s.code}</small></button></div></td>
+   {today && <td><StateChip st={storeState(s, now)} /></td>}
    <td className="r"><b className="num">{rubles(fact(s))} ₽</b><small className="dim num">{s.plan ? `из ${rubles(s.plan)} ₽` : "плана нет"}</small></td>
    <td className="r"><span className={`mon-pct ${paceTone(pace(s))}`}>{pct(done(s))}</span></td>
    <td className="r"><b className="num">{s.retail.count}</b><small className="dim num">ср. {average(s)}</small></td>
    <td className="r num mon-x">{s.ecom.count}</td>
    <td className="r num mon-x">{s.last_receipt || <span className="dim">—</span>}</td>
    {month ? <><td className="r num">{s.month_plan ? `${rubles(s.month_plan)} ₽` : <span className="dim">—</span>}</td><td className="r num">{pct(monthDone(s))}</td></> : <>
-    <td><Sellers s={s} today={today} short /></td>
+    <td><Sellers s={s} today={today} short onOpen={() => onSellers(s)} /></td>
     <td><TaskLine s={s} today={today} onTasks={() => onTasks(s)} /></td>
    </>}
   </tr>; })}</tbody>
@@ -249,4 +302,62 @@ function MineDialog({ stores, favorites, onClose, onSave }: { stores: MonitorSto
   <div className="mon-mine-f"><button type="button" className="eq-btn" onClick={() => setTicked(allTicked ? [] : stores.map(s => s.store_id))}>{allTicked ? "Снять все" : "Отметить все"}</button><span className="sp" />
    <span className="dim">Отмечено: {ticked.length}</span><button type="button" className="eq-btn" onClick={onClose}>Отмена</button><button type="button" className="eq-btn pri" onClick={() => onSave(ticked)}>Сохранить</button></div>
  </Dialog>;
+}
+
+// The card of a store (from the prototype's sheet): its hours, region and manager, the problems of today, the sales with
+// the hours against the plan of the hour, the sellers and the tasks of the day.
+function StoreSheet({ s, now, today, month, day, favorite, onPin, onClose }: { s: MonitorStore; now: string; today: boolean; month: boolean; day: MonitorDay; favorite: boolean; onPin: () => void; onClose: () => void }) {
+ const [hours, setHours] = useState<StoreHours | null>(null);
+ const [error, setError] = useState("");
+ const hoursDay = day === "yesterday" ? "yesterday" : "today";
+ useEffect(() => {
+  let active = true;
+  loadStoreHours(s.store_id, hoursDay).then(v => { if (active) { setHours(v); setError(""); } }, (e: Error) => { if (active) setError(e.message); });
+  return () => { active = false; };
+ }, [s.store_id, hoursDay, s.retail.sum]);
+ const st = today ? storeState(s, now) : null, issues = storeIssues(s, now), d = done(s), tone = paceTone(pace(s));
+ // The hours are of the day (in the month — of today): the plan of the hour from the plan of the day.
+ const daily = month ? { ...s, plan: null } : s;
+ const bars = hourBars(hours, daily);
+ const max = Math.max(1, ...bars.map(b => Math.max(b.fact, b.plan ?? 0)));
+ const opened = openedAt(s), clock = minutesOf(now) ?? -1;
+ return <Dialog ariaLabelledBy="mon-sheet-title" onClose={onClose} className="mon-mine mon-sheet">
+  <div className="mon-mine-h"><Pin on={favorite} name={s.name} onPin={onPin} /><h3 id="mon-sheet-title">{s.name}</h3>{st && <StateChip st={st} />}<button type="button" className="eq-btn" aria-label="Закрыть" onClick={onClose}>×</button></div>
+  <p className="mon-mine-p">{[s.address, `режим ${hoursText(s)}${s.special ? ` (${s.special})` : ""}`, today && opened ? `открыт в ${opened}` : "", s.region ? `регион ${s.region}` : "", s.tu ? `ТУ ${s.tu}` : ""].filter(Boolean).join(" · ")}</p>
+  <div className="mon-sheet-b">
+   {today && <section><h4>Проблемы {issues.length > 0 && <span className="mon-c">{issues.length}</span>}</h4>
+    {issues.length ? <div className="mon-issues">{issues.map(i => <div key={i.text} className={`mon-task ${i.tone}`}><span>{i.text}</span></div>)}</div> : <p className="mon-ok">Проблем нет</p>}</section>}
+   <section><h4>Продажи {month ? "с начала месяца" : today ? "сегодня" : "вчера"}</h4>
+    <div className="mon-kpi">
+     <div><span>Выручка</span><b className="num">{rubles(fact(s))} ₽</b><small>{s.plan ? `план ${rubles(s.plan)} ₽` : "плана нет"}</small></div>
+     <div><span>Выполнение</span><b className={`mon-pct ${tone}`}>{pct(d)}</b><small>{(today || month) && s.pace !== null && s.pace >= 0.01 ? `обычно к ${now || "сейчас"} ${pct(s.pace)}` : month ? "" : "от плана дня"}</small></div>
+     <div><span>Чеки</span><b className="num">{s.retail.count}</b><small>ср. {average(s)} · e-com {s.ecom.count}</small></div>
+    </div>
+    {error ? <p className="eq-error">{error}</p> : !hours ? <p className="mon-ok">Загрузка продаж по часам…</p> : !bars.some(b => b.fact > 0 || (b.plan ?? 0) > 0) ? <p className="mon-ok">Продаж по часам нет{!month && s.plan ? " — и нет истории продаж за четыре недели для плана часа" : ""}</p> : <>
+     <div className="mon-hours" role="img" aria-label="Продажи по часам против плана часа">{bars.map(b => <div key={b.hour} className={`mon-hr${today && Math.floor(clock / 60) === b.hour ? " now" : ""}`}
+      title={`${b.hour}:00 — ${b.plan !== null ? `план ${rubles(b.plan)} ₽, ` : ""}факт ${rubles(b.fact)} ₽`}>
+      {b.plan !== null && <i className="pl" style={{ height: `${(b.plan / max) * 100}%` }} />}<i className="fa" style={{ height: `${(b.fact / max) * 100}%` }} /></div>)}</div>
+     <div className="mon-hlab">{bars.map(b => <span key={b.hour}>{b.hour}</span>)}</div>
+     <div className="mon-legend"><span><i className="fa" />чеки по часам{month ? " сегодня" : ""}</span>{!month && s.plan ? <span><i className="pl" />план часа</span> : null}<span>последний чек {s.last_receipt || "—"}</span></div>
+    </>}
+   </section>
+   {!month && <section><h4>Продавцы <span className="mon-c">{sellersOf(s).length}</span></h4>{sellersOf(s).length ? <SellerRows s={s} /> : <p className="mon-ok">{today ? "Продавец не отметился" : "Отметок продавцов нет"}</p>}</section>}
+   {!month && <section><h4>Задания {today ? "дня" : "за вчера"} <span className="mon-c">{s.tasks.length}</span></h4>{s.tasks.length ? <TaskRows s={s} /> : <p className="mon-ok">Заданий нет</p>}</section>}
+  </div>
+ </Dialog>;
+}
+
+// The tasks of the day across the stores (the prototype's «Задания»): every task — in how many stores it is done, the
+// stores where it is not (a store opens its card).
+function TaskBoardView({ stores, today, month, onStore }: { stores: MonitorStore[]; today: boolean; month: boolean; onStore: (id: string) => void }) {
+ if (month) return <p className="eq-empty">Задания — за день: выберите «Сегодня» или «Вчера»</p>;
+ const board = taskBoard(stores);
+ if (!board.length) return <p className="eq-empty">{today ? "Заданий на сегодня нет" : "Заданий за вчера не было"}</p>;
+ return <div className="mon-board">{board.map(b => { const share = b.total ? b.done / b.total : 0; return <article key={b.name} className="eq-card mon-tb">
+  <div className="mon-tb-h"><b>{b.name}</b><span className={`mon-tk-s ${b.left.length ? "w" : "g"}`}>{b.done}/{b.total}</span></div>
+  <span className={`mon-bar ${b.left.length ? share < 0.7 ? "c" : "w" : "g"}`}><i style={{ width: `${share * 100}%` }} /></span>
+  {b.left.length ? <div className="mon-tb-l">{b.left.map(x => { const st = taskState(x.task); return <button key={x.store.store_id} type="button" className="mon-tb-r" onClick={() => onStore(x.store.store_id)}>
+   <span>{x.store.name}</span><span className={`mon-tk-s ${st.tone}`}>{st.text}</span></button>; })}</div>
+   : <p className="mon-ok">Выполнено во всех магазинах</p>}
+ </article>; })}</div>;
 }

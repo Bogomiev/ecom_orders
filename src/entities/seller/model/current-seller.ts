@@ -2,6 +2,15 @@ import type { Seller } from "./types";
 
 export const CURRENT_SELLER_STORAGE_KEY = "ecom-orders-current-seller";
 export const CURRENT_SELLER_TTL_HOURS = 16;
+// The chosen seller is dropped at 23:30 of the day of the scan (the time of the device; a scan after 23:30 — of the next
+// day), at most 16 hours after the scan: out of a shift nobody works, the next day starts with a scan of the badge. RMS
+// goes out the sellers still in at 23:30 too, at the time of their last activity.
+export function sellerExpiresAt(selectedAt: number) {
+  const end = new Date(selectedAt);
+  end.setHours(23, 30, 0, 0);
+  if (end.getTime() <= selectedAt) end.setDate(end.getDate() + 1);
+  return Math.min(end.getTime(), selectedAt + CURRENT_SELLER_TTL_HOURS * 60 * 60 * 1000);
+}
 export const CURRENT_SELLER_CHANGE_EVENT = "ecom-orders-current-seller-change";
 
 export type StoredSeller = {
@@ -32,7 +41,7 @@ export function getStoredCurrentSeller(): Seller | null {
     const value = JSON.parse(rawValue) as Partial<StoredSeller>;
     const selectedAt =
       typeof value.selectedAt === "string" ? Date.parse(value.selectedAt) : NaN;
-    const expiresAt = selectedAt + CURRENT_SELLER_TTL_HOURS * 60 * 60 * 1000;
+    const expiresAt = sellerExpiresAt(selectedAt);
 
     if (!isSeller(value.seller) || !Number.isFinite(selectedAt) || Date.now() > expiresAt) {
       clearStoredCurrentSeller();
@@ -78,6 +87,23 @@ export function isSellerSelectionReported(v: StoredSeller) {
 }
 export function markSellerSelectionReported(v: StoredSeller) {
   if (typeof window !== "undefined") window.localStorage.setItem(SELLER_REPORTED_STORAGE_KEY, reportKey(v));
+}
+
+// The activity of the chosen seller goes to RMS at most every 5 minutes (an action — a tap, typing, a scan): the time
+// it was last sent, by seller.
+export const SELLER_ACTIVITY_STORAGE_KEY = "ecom-orders-seller-activity";
+export const SELLER_ACTIVITY_EVERY_MS = 5 * 60 * 1000;
+export function isSellerActivityDue(sellerId: string, now = Date.now()) {
+  if (typeof window === "undefined") return false;
+  try {
+    const last = JSON.parse(window.localStorage.getItem(SELLER_ACTIVITY_STORAGE_KEY) ?? "null") as { seller?: string; at?: number } | null;
+    return !last || last.seller !== sellerId || typeof last.at !== "number" || now - last.at >= SELLER_ACTIVITY_EVERY_MS || now < last.at;
+  } catch {
+    return true;
+  }
+}
+export function markSellerActivitySent(sellerId: string, now = Date.now()) {
+  if (typeof window !== "undefined") window.localStorage.setItem(SELLER_ACTIVITY_STORAGE_KEY, JSON.stringify({ seller: sellerId, at: now }));
 }
 
 export function clearStoredCurrentSeller() {

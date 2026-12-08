@@ -6,9 +6,9 @@ const storageGroupRoutes: [RegExp, string[]][] = [[/^storage_groups$/, ["GET", "
 const markdownRoutes: [RegExp, string[]][] = [[/^markdowns$/, ["GET", "POST"]], [/^markdowns\/product$/, ["GET"]], [/^markdowns\/[1-9]\d*\/finish$/, ["PUT"]], [/^markdowns\/[1-9]\d*\/photos$/, ["POST"]], [/^markdowns\/photos\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i, ["GET"]]];
 // Sales plans are for admins (RMS checks the role); the sales of a store are for its dashboard; the sales of all the
 // stores are for «Мониторинг магазинов» (admins, RMS checks it).
-const salesRoutes: [RegExp, string[]][] = [[/^sales_plans$/, ["GET"]], [/^sales_plans\/log$/, ["GET"]], [/^sales_plans\/days$/, ["GET", "PUT"]], [/^sales_plans\/generate$/, ["POST"]], [/^sales_plans\/weekdays$/, ["GET"]],[/^sales_plans\/import$/, ["POST"]], [/^sales_plans\/plan$/, ["PUT"]], [/^sales\/store$/, ["GET"]], [/^sales\/stores$/, ["GET"]], [/^sales\/rating$/, ["GET"]]];
+const salesRoutes: [RegExp, string[]][] = [[/^sales_plans$/, ["GET"]], [/^sales_plans\/log$/, ["GET"]], [/^sales_plans\/days$/, ["GET", "PUT"]], [/^sales_plans\/generate$/, ["POST"]], [/^sales_plans\/weekdays$/, ["GET"]],[/^sales_plans\/import$/, ["POST"]], [/^sales_plans\/plan$/, ["PUT"]], [/^sales\/store$/, ["GET"]], [/^sales\/stores$/, ["GET"]], [/^sales\/stores\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\/hours$/i, ["GET"]], [/^sales\/rating$/, ["GET"]]];
 // A seller of a store comes in or out (the site of the store); the favourite stores of the user («АРМ ТУ»).
-const territoryRoutes: [RegExp, string[]][] = [[/^sellers\/events$/, ["POST"]], [/^favorite_stores$/, ["GET", "PUT"]]];
+const territoryRoutes: [RegExp, string[]][] = [[/^sellers\/(events|activity)$/, ["POST"]], [/^favorite_stores$/, ["GET", "PUT"]]];
 const stopperRoutes: [RegExp, string[]][] = [[/^stoppers$/, ["GET", "POST"]], [/^stoppers\/[1-9]\d*$/, ["PUT", "DELETE"]], [/^stoppers\/positions$/, ["GET", "POST"]], [/^stoppers\/positions\/(stopper|period)$/, ["PUT"]], [/^stoppers\/products$/, ["GET"]]];
 const returnID = "[\\da-f]{8}(?:-[\\da-f]{4}){3}-[\\da-f]{12}";
 const returnRoutes: [RegExp, string[]][] = [
@@ -19,16 +19,17 @@ const returnRoutes: [RegExp, string[]][] = [
 async function handle(request: Request, context: Context) {
   const { path } = await context.params;
   const resource = path.join("/");
-  // The stores directory of the administration (admins only): the stores, one changed or several at once, the owners.
+  // The stores directory of the administration (admins only): the stores, one changed or several at once, the owners
+  // and the regions.
   const adminStores = (resource === "admin/stores" && ["GET", "PUT"].includes(request.method)) ||
     (/^admin\/stores\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(resource) && request.method === "PUT") ||
     (resource === "admin/store_directory" && request.method === "GET") ||
-    (resource === "admin/store_owners" && ["GET", "POST"].includes(request.method)) ||
-    (/^admin\/store_owners\/[1-9]\d*$/.test(resource) && ["PUT", "DELETE"].includes(request.method));
+    (/^admin\/(store_owners|regions)$/.test(resource) && ["GET", "POST"].includes(request.method)) ||
+    (/^admin\/(store_owners|regions)\/[1-9]\d*$/.test(resource) && ["PUT", "DELETE"].includes(request.method));
   if (adminStores) {
     const error = await requireSession(request, true);
     if (error) return error;
-    return proxyRMS(request, ["admin/stores", "admin/store_owners"].includes(resource) ? `/${resource}/` : `/${resource}`);
+    return proxyRMS(request, ["admin/stores", "admin/store_owners", "admin/regions"].includes(resource) ? `/${resource}/` : `/${resource}`);
   }
   if (returnRoutes.some(([pattern, methods]) => pattern.test(resource) && methods.includes(request.method))) {
     const error = await requireSession(request);

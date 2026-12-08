@@ -7,8 +7,11 @@ export {
   CURRENT_SELLER_TTL_HOURS,
   getStoredCurrentSeller,
   getStoredSellerSelection,
+  isSellerActivityDue,
   isSellerSelectionReported,
+  markSellerActivitySent,
   markSellerSelectionReported,
+  sellerExpiresAt,
   setStoredCurrentSeller
 } from "./model/current-seller";
 export { useCurrentSeller } from "./model/use-current-seller";

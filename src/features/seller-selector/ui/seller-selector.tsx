@@ -6,13 +6,15 @@ import type { Seller } from "@/entities/seller";
 import {
   clearStoredCurrentSeller,
   getStoredSellerSelection,
+  isSellerActivityDue,
   isSellerSelectionReported,
+  markSellerActivitySent,
   markSellerSelectionReported,
   setStoredCurrentSeller,
   useCurrentSeller
 } from "@/entities/seller";
 import { useIsStoreAuthorized, useSelectedStore } from "@/entities/store";
-import { sendSellerEvent } from "@/entities/seller/api/seller-events";
+import { sendSellerActivity, sendSellerEvent } from "@/entities/seller/api/seller-events";
 import { SellerBarcodeModal } from "./seller-barcode-modal";
 import { SellerMenu } from "./seller-menu";
 import { PersonalAccountDialog } from "./personal-account-dialog";
@@ -80,6 +82,24 @@ function AvailableSellerSelector() {
     if (!selection || !store?.id || isSellerSelectionReported(selection)) return;
     void sendSellerEvent(store.id, selection.seller, "in", selection.selectedAt).then(ok => { if (ok) markSellerSelectionReported(selection); });
   }
+  // The actions on the device while a seller is chosen go to RMS as the activity of the seller, at most every 5 minutes.
+  useEffect(() => {
+    if (!isStoreAuthorized || !store?.id || !currentSeller) return;
+    const seller = currentSeller, storeId = store.id;
+    let sending = false;
+    const acted = () => {
+      if (sending || !isSellerActivityDue(seller.id)) return;
+      sending = true;
+      const at = Date.now();
+      void sendSellerActivity(storeId, seller).then(ok => { if (ok) markSellerActivitySent(seller.id, at); }).finally(() => { sending = false; });
+    };
+    window.addEventListener("pointerdown", acted, { capture: true, passive: true });
+    window.addEventListener("keydown", acted, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener("pointerdown", acted, { capture: true });
+      window.removeEventListener("keydown", acted, { capture: true });
+    };
+  }, [isStoreAuthorized, store?.id, currentSeller]);
   useEffect(() => {
     if (isStoreAuthorized) reportSelection();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once the store is known for the chosen seller
