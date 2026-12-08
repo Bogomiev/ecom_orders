@@ -1,7 +1,7 @@
 "use client";
 import { useSelectedStore } from "../../entities/store/model/use-selected-store";
 import { useEffect, useState } from "react";
-import { AUTH_CHANGED_EVENT, getCurrentUser, type User } from "../api/auth";
+import { AUTH_CHANGED_EVENT, getCurrentUser, type Role, type User } from "../api/auth";
 // Services without a matching role are visible to everyone.
 export const SERVICE_ROLES: Readonly<Partial<Record<string, readonly string[]>>> = {
  orders: ["orders"], product: ["products"], receipts: ["goods-receipts"],
@@ -33,16 +33,25 @@ export function usePermissions() {
  }, []);
  return (service: Service) => canViewWithStore(user, service, store !== null);
 }
-// Stopper management is a separate service for the manager role; admins may open it too.
-export function canManageStoppers(user: User | null): boolean {
- const names = user?.roles?.map(r => r.name) ?? [];
- return user?.role === "admin" || names.includes("admin") || names.includes("manager");
+const isAdminUser = (user: User | null) => user?.role === "admin" || (user?.roles ?? []).some(r => r.name === "admin");
+// The office applications a role may open (given to the roles in the administration; the administration itself is for
+// the admins): «Стопперы», «АРМ ТУ», «Оборудование», «Планы продаж».
+export const OFFICE_APPS = ["stoppers", "territory", "equipment", "sales-plans"] as const;
+export type OfficeApp = typeof OFFICE_APPS[number];
+export const OFFICE_APP_NAMES: Record<OfficeApp, string> = { stoppers: "Стопперы", territory: "АРМ ТУ", equipment: "Оборудование", "sales-plans": "Планы продаж" };
+// The office applications of the user: of the roles of the position. A user signed in before RMS sent the applications
+// of the roles (no apps in them) keeps the old rule: the manager role opens «Стопперы».
+export function userApps(user: { roles?: Pick<Role, "name" | "apps">[] } | null): string[] {
+ const roles = user?.roles ?? [];
+ if (roles.some(r => Array.isArray(r.apps))) return [...new Set(roles.flatMap(r => r.apps ?? []))];
+ return roles.some(r => r.name === "manager") ? ["stoppers"] : [];
 }
-// The office roles: a role that opens an office service (the services with the side panel); admins open them all.
-export const OFFICE_ROLES: readonly string[] = ["manager"];
+// Stopper management: for admins and the roles given «Стопперы» (the manager role).
+export function canManageStoppers(user: User | null): boolean {
+ return isAdminUser(user) || userApps(user).includes("stoppers");
+}
 // The roles of the store side: the services of the home page.
 const STORE_ROLES = new Set(Object.entries(SERVICE_ROLES).flatMap(([service, roles]) => service === "admin" ? [] : roles ?? []));
-const isAdminUser = (user: User | null) => user?.role === "admin" || (user?.roles ?? []).some(r => r.name === "admin");
 // hasStoreAccess tells whether the user works with a store on the home page: an admin, a user with a role of the
 // store side, or a user without roles (who sees every service, as in canView).
 export function hasStoreAccess(user: User | null): boolean {
@@ -50,15 +59,15 @@ export function hasStoreAccess(user: User | null): boolean {
  const names = user.roles?.map(r => r.name) ?? [];
  return isAdminUser(user) || names.length === 0 || names.some(n => STORE_ROLES.has(n));
 }
-// hasOfficeAccess tells whether the user opens an office service: an admin (all of them, the administration among
-// them) or a user with an office role.
+// hasOfficeAccess tells whether the user opens an office application: an admin (all of them, the administration among
+// them) or a user whose roles open some.
 export function hasOfficeAccess(user: User | null): boolean {
- return isAdminUser(user) || (user?.roles ?? []).some(r => OFFICE_ROLES.includes(r.name));
+ return isAdminUser(user) || userApps(user).length > 0;
 }
 // The shield of the home page opens the office services: for a user of a store who has some of them too.
 export const showsOfficeServices = (user: User | null) => hasStoreAccess(user) && hasOfficeAccess(user);
-// A manager without admin rights and without a role of the store side sees only the stopper management page.
-export function isStopperManagerOnly(user: User | null): boolean {
- const names = user?.roles?.map(r => r.name) ?? [];
- return names.includes("manager") && !isAdminUser(user) && !hasStoreAccess(user);
+// A user of the office only (applications of the roles, no admin rights, no role of the store side) goes from the home
+// page to the applications (a manager — to the stoppers, as before).
+export function isOfficeOnly(user: User | null): boolean {
+ return userApps(user).length > 0 && !isAdminUser(user) && !hasStoreAccess(user);
 }

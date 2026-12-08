@@ -1,7 +1,9 @@
 export const CSRF_STORAGE_KEY = "ecom-orders-csrf-token";
 export const SESSION_EXPIRED_EVENT = "ecom-orders-session-expired";
 export const AUTH_CHANGED_EVENT = "ecom-orders-auth-changed";
-export type Role = { id: number; name: string };
+// A role of the position: name — its code; title — for people; apps — the office applications it opens (an RMS before
+// the applications of the roles sends none).
+export type Role = { id: number; name: string; title?: string; apps?: string[] };
 export type User = { userToken?: string; name?: string; role: string; seller_selection_available?: boolean; store_selection_available?: boolean; store_selection_required?: boolean; position?: number | null; position_name?: string | null; roles?: Role[] };
 export const USER_STORAGE_KEY = "ecom-orders-user";
 export function getCurrentUser(): User | null {

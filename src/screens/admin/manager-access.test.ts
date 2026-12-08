@@ -1,36 +1,41 @@
 import { describe, expect, it } from "vitest";
 import { officeState, roleTitle, serviceOpen, serviceRefused, serviceTarget } from "./manager-access";
 
-const equipment = { adminOnly: true }, stoppers = { roles: ["manager"] }, other = { roles: ["other"] };
+const admin = { adminOnly: true }, stoppers = { app: "stoppers" }, territory = { app: "territory" };
 const role = (...names: string[]) => names.map(name => ({ name }));
 
 describe("office services", () => {
  it("tells admins, office staff and the others apart", () => {
   expect(officeState({ role: "admin" })).toBe("admin");
   expect(officeState({ role: "user", roles: role("orders", "admin") })).toBe("admin");
+  // A user signed in before the applications of the roles: the manager role, as before.
   expect(officeState({ role: "user", roles: role("manager") })).toBe("staff");
   expect(officeState({ role: "user", roles: role("products") })).toBe("denied");
-  expect(officeState({ role: "user", roles: role("pricing") })).toBe("denied");
+  // The applications of the roles.
+  expect(officeState({ role: "user", roles: [{ name: "territory", apps: ["territory"] }] })).toBe("staff");
+  expect(officeState({ role: "user", roles: [{ name: "manager", apps: [] }] })).toBe("denied");
   expect(officeState(null)).toBe("denied");
  });
- it("opens the equipment to admins only", () => {
-  expect(serviceOpen(equipment, "admin", [])).toBe(true);
-  expect(serviceOpen(equipment, "staff", ["manager"])).toBe(false);
-  expect(serviceRefused(equipment, "staff", ["manager"])).toBe(true);
-  expect(serviceRefused(equipment, "admin", [])).toBe(false);
+ it("opens the administration to admins only", () => {
+  expect(serviceOpen(admin, "admin", [])).toBe(true);
+  expect(serviceOpen(admin, "staff", ["stoppers", "territory", "equipment", "sales-plans"])).toBe(false);
+  expect(serviceRefused(admin, "staff", ["stoppers"])).toBe(true);
+  expect(serviceRefused(admin, "admin", [])).toBe(false);
  });
- it("opens a service to the staff with its role", () => {
-  expect(serviceOpen(stoppers, "staff", ["manager"])).toBe(true);
-  expect(serviceOpen(other, "staff", ["manager"])).toBe(false);
-  expect(serviceRefused(other, "staff", ["manager"])).toBe(true);
-  expect(serviceOpen(other, "admin", [])).toBe(true);
+ it("opens an application to the staff whose roles have it", () => {
+  expect(serviceOpen(stoppers, "staff", ["stoppers"])).toBe(true);
+  expect(serviceOpen(territory, "staff", ["stoppers"])).toBe(false);
+  expect(serviceRefused(territory, "staff", ["stoppers"])).toBe(true);
+  expect(serviceOpen(territory, "staff", ["territory"])).toBe(true);
+  expect(serviceOpen(territory, "admin", [])).toBe(true);
  });
  it("leaves other states to the access message", () => {
-  for (const state of ["loading", "error", "denied", "out"] as const) expect(serviceRefused(equipment, state, [])).toBe(false);
+  for (const state of ["loading", "error", "denied", "out"] as const) expect(serviceRefused(admin, state, [])).toBe(false);
  });
  it("names the roles of the profile", () => {
-  expect(roleTitle("admin", ["manager"])).toBe("Администратор");
-  expect(roleTitle("staff", ["products", "manager"])).toBe("Менеджер");
+  expect(roleTitle("admin", role("manager"))).toBe("Администратор");
+  expect(roleTitle("staff", role("products", "manager"))).toBe("Менеджер");
+  expect(roleTitle("staff", [{ name: "territory", title: "Территориальный управляющий", apps: ["territory"] }, { name: "orders", title: "Интернет-заказы", apps: [] }])).toBe("Территориальный управляющий");
  });
 });
 

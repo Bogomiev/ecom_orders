@@ -1,0 +1,104 @@
+/* The stores directory of the administration. */
+.sd,.sd-dialog{--sd-warn:#a86f12;--sd-warn-soft:#fff4dc;--sd-good:#1d7a46;--sd-good-soft:#e2f5ea}
+:root[data-theme="dark"] .sd,:root[data-theme="dark"] .sd-dialog{--sd-warn:#e2b54a;--sd-warn-soft:#3a2f17;--sd-good:#5fd08f;--sd-good-soft:#173527}
+.sd select,.sd-dialog select,.sd input[type=date],.sd input[type=time],.sd-dialog input[type=time]{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:9px 10px;color:var(--text);font:inherit;font-size:14px;min-width:0}
+.sd input[type=checkbox],.sd-dialog input[type=checkbox]{width:16px;height:16px;accent-color:var(--blue);cursor:pointer}
+.sd-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.sd-tiles{display:flex;gap:10px;flex-wrap:wrap}
+.sd-tile{border:1px solid var(--border);border-radius:12px;padding:10px 16px;min-width:120px;display:flex;flex-direction:column;gap:2px}
+.sd-tile b{font-size:22px;font-weight:650}.sd-tile span{font-size:12.5px;color:var(--muted)}
+.sd-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px;background:var(--panel-soft);border-radius:12px;margin-bottom:12px}
+.sd-bar .sd-search{flex:1 1 220px;min-width:160px}
+.sd-count{margin-left:auto;font-size:13px;color:var(--muted);white-space:nowrap}
+.sd-seg{display:inline-flex;border:1px solid var(--border);border-radius:9px;overflow:hidden;background:var(--panel)}
+.admin-panel .sd-seg button,.admin-dialog .sd-seg button{border:0;border-radius:0;padding:8px 12px;font-size:13.5px;color:var(--muted)}
+.admin-panel .sd-seg button+button{border-left:1px solid var(--border)}
+.admin-panel .sd-seg button.is-on,.admin-panel .sd-seg button.is-on:hover{background:color-mix(in srgb,var(--blue) 14%,var(--panel));color:var(--blue);font-weight:600}
+.sd-selbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;margin-bottom:12px;background:color-mix(in srgb,var(--blue) 10%,var(--panel))}
+.sd-selbar b{font-weight:600;font-size:14px}.sd-sp{flex:1}
+.admin-panel button.sd-link,.admin-dialog button.sd-link{border:0;padding:2px 4px;color:var(--blue);background:none;font-size:13.5px}
+.admin-panel button.sd-link:hover,.admin-dialog button.sd-link:hover{text-decoration:underline;background:none}
+.sd-notice{background:var(--sd-good-soft);color:var(--sd-good)!important;border-radius:8px;padding:8px 12px;margin-bottom:12px}
+.files-table.sd-table{min-width:980px}
+.sd-table th,.sd-table td{vertical-align:top}
+.sd-table td{padding:11px 10px}
+.sd-table th{padding:10px}
+.sd-c-check{width:40px}.sd-c-code{width:72px}.sd-c-name{width:34%}.sd-c-fmt{width:11%}.sd-c-tu{width:14%}.sd-c-own{width:16%}.sd-c-hrs{width:17%}
+.sd-table tbody tr{cursor:pointer}
+.sd-table tbody tr:not(.sd-group):hover{background:var(--panel-soft)}
+.sd-table tbody tr:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.sd-table tr.sd-group{cursor:default}
+.sd-table tr.sd-group td{background:var(--panel-soft);font-size:12px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:8px 10px}
+.sd-table tr.sd-group td span{font-weight:500;margin-left:6px}
+.sd-table tr.sd-arch{opacity:.6}
+.sd-code{font-variant-numeric:tabular-nums;color:var(--muted)}
+.sd-name b{font-weight:600}
+.sd-table small,.sd-name small{display:block;color:var(--muted);font-size:12.5px;margin-top:3px;line-height:1.35}
+.sd-chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:500;line-height:1.2;padding:3px 8px;border-radius:999px;white-space:nowrap;vertical-align:1px}
+.sd-chip.sd-w{background:var(--sd-warn-soft);color:var(--sd-warn)}
+.sd-chip.sd-g{background:var(--sd-good-soft);color:var(--sd-good)}
+.sd-chip.sd-muted{background:var(--panel-soft);color:var(--muted);border:1px solid var(--border)}
+.sd-mute{color:var(--muted)}
+/* The card */
+.sd-card-head{display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap;margin-bottom:12px}
+.sd-card-head h2{flex:1;min-width:220px;margin:0!important}
+.admin-panel button.sd-back{font-size:14px;padding:6px 0}
+.sd-card-head .sd-back{flex-basis:100%;text-align:left;justify-self:start;width:max-content}
+.sd-lacks{background:var(--sd-warn-soft);color:var(--sd-warn)!important;border-radius:8px;padding:8px 12px;margin-bottom:12px}
+.sd-fs{border:0;padding:0;margin:0;min-width:0}
+.sd-sec{border:1px solid var(--border);border-radius:14px;padding:16px 18px;margin-bottom:14px}
+.sd-sec h3,.sd-sub{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:16px;font-weight:650;margin:0 0 10px}
+.sd-sub{font-size:14.5px;margin-top:18px}
+.sd-ro{display:grid;grid-template-columns:minmax(120px,200px) 1fr;gap:12px;padding:8px 0;border-top:1px solid var(--border);font-size:14px}
+.sd-ro>span{color:var(--muted)}
+.sd-ro code{font-size:12.5px;overflow-wrap:anywhere}
+.sd-svc{margin-top:6px}
+.sd-svc summary{cursor:pointer;padding:8px 0;font-size:14px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.sd-svc summary b{font-weight:600}
+.sd-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px}
+.sd-fld{display:flex;flex-direction:column;gap:6px;font-size:14px;min-width:0}
+.sd-fld>span{font-weight:500}
+.sd-fld small{font-size:12.5px}
+.sd-owner{display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--muted)}
+.admin-panel button.sd-small,.admin-dialog button.sd-small{padding:6px 10px;font-size:13px;border-radius:8px}
+.sd-tw{overflow-x:auto}
+.sd-hours{border-collapse:collapse;width:100%;font-size:14px}
+.sd-hours th{font-size:12px;color:var(--muted);font-weight:500;text-align:left;padding:6px 8px}
+/* Every row is as tall as a row with the times: a day off (no time fields) does not make the table jump. */
+.sd-hours td{height:50px;padding:4px 8px;border-top:1px solid var(--border);white-space:nowrap;vertical-align:middle}
+.sd .sd-hours input[type=time],.sd .sd-hours input[type=date],.sd .sd-hours input.sd-reason{height:38px;padding:0 10px;box-sizing:border-box}
+.sd-hours td b{font-weight:500}
+.sd-hours .sd-reason{min-width:200px;width:100%}
+.sd-switch{display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.sd-switch input[role=switch]{appearance:none;width:34px;height:20px;border-radius:999px;background:var(--border);position:relative;transition:background .15s;flex-shrink:0}
+.sd-switch input[role=switch]::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 2px rgb(0 0 0/20%)}
+.sd-switch input[role=switch]:checked{background:var(--blue)}
+.sd-switch input[role=switch]:checked::after{transform:translateX(14px)}
+.admin-panel button.sd-x{border:0;font-size:20px;line-height:1;padding:4px 8px;color:var(--muted)}
+.sd-cnt{font-size:12px;font-weight:600;color:var(--muted);background:var(--panel-soft);border:1px solid var(--border);border-radius:999px;padding:1px 8px}
+.sd-note{font-size:13px!important;color:var(--muted);margin:10px 0 0}
+/* The dialogs */
+.admin-dialog.sd-dialog{max-width:680px}
+.sd-dialog .sd-fs{display:flex;flex-direction:column;gap:14px;margin-top:12px}
+.sd-dialog label.sd-fld{margin:0}
+.sd-chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.admin-dialog label.sd-check,.sd label.sd-check{display:flex;flex-direction:row;align-items:center;gap:8px;margin:0;font-weight:400;font-size:14px;cursor:pointer}
+.sd-right{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.sd-owners{display:flex;flex-direction:column;gap:10px;margin-top:12px;align-items:flex-start}
+.sd-owner-row{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.4fr) auto;gap:8px 10px;align-items:center;border:1px solid var(--border);border-radius:12px;padding:10px;margin:0;width:100%;min-width:0}
+.sd-owner-row .sd-used{font-size:12.5px}
+.sd-owner-row .admin-actions{justify-content:flex-end;margin:0!important;grid-column:span 2}
+.sd-owner-row .admin-error{grid-column:1/-1;margin:0}
+.admin-dialog .sd-owner-row input{width:100%}
+@media(max-width:700px){
+  .sd-form{grid-template-columns:1fr}
+  .sd-tile{min-width:0;flex:1 1 40%;padding:8px 12px}
+  .sd-bar select{flex:1 1 45%}
+  .sd-count{margin-left:0}
+  .sd-ro{grid-template-columns:1fr;gap:2px}
+  .sd-owner-row{grid-template-columns:1fr}
+  .sd-owner-row .admin-actions{grid-column:auto}
+}
+.sd-fld>.sd-seg{align-self:flex-start}
+.sd-switch input[role=switch]{width:34px!important;min-width:34px;padding:0!important;border:0!important;margin:0}
+.admin-service:has(>.sd){min-width:0}.admin-panel.sd{min-width:0;flex:1}

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AUTH_CHANGED_EVENT, getCurrentUser } from "@/shared/api/auth";
-import { isStopperManagerOnly } from "@/shared/lib/permissions";
+import { isOfficeOnly } from "@/shared/lib/permissions";
 import { useOrderHistoryDays } from "@/entities/order";
 import { PageShell } from "@/shared/ui/page-shell";
 import { WidgetPanel } from "@/shared/ui/widget-panel";
@@ -23,7 +23,7 @@ export function HomePage() {
   const router = useRouter();
   // A manager sees only stopper management, also right after logging in by a link with a token.
   useEffect(() => {
-    const redirect = () => { if (isStopperManagerOnly(getCurrentUser())) router.replace("/stoppers"); };
+    const redirect = () => { if (isOfficeOnly(getCurrentUser())) router.replace("/services"); };
     redirect();
     window.addEventListener(AUTH_CHANGED_EVENT, redirect);
     return () => window.removeEventListener(AUTH_CHANGED_EVENT, redirect);
