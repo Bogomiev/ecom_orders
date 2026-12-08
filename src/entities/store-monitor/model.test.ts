@@ -103,8 +103,8 @@ describe("the state of the stores", () => {
   expect(openedAt(at({ first_receipt: "10:05", sellers: [seller({ in: "09:48" })] }))).toBe("09:48");
  });
  it("finds the problems and sums the opening", () => {
-  expect(storeIssues(at({}), "10:45")).toEqual([{ tone: "c", text: "Магазин не открыт" }]);
-  expect(storeIssues(at({ first_receipt: "11:10" }), "12:00")).toEqual([{ tone: "w", text: "Позднее открытие на 1 ч 10 мин" }, { tone: "w", text: "Продавец не отметился" }]);
+  expect(storeIssues(at({}), "10:45")).toEqual([{ kind: "late", tone: "c", text: "Магазин не открыт" }]);
+  expect(storeIssues(at({ first_receipt: "11:10" }), "12:00")).toEqual([{ kind: "late_open", tone: "w", text: "Позднее открытие на 1 ч 10 мин" }, { kind: "seller", tone: "w", text: "Продавец не отметился" }]);
   expect(storeIssues(at({ first_receipt: "10:03", sellers: [seller({ in: "09:50" })] }), "12:00")).toEqual([]);
   expect(storeIssues(at({}), "")).toEqual([]);
   const stores = [at({ store_id: "a", first_receipt: "10:00" }), at({ store_id: "b" }), at({ store_id: "c", opens: "15:00" }), at({ store_id: "d", day_off: true })];
