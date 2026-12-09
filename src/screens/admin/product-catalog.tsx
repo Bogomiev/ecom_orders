@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { loadCatalogGroups, loadCatalogProducts, loadCategories, saveCategories } from "@/entities/product-catalog/api";
 import { categoryTree, inCategories, levelCounts, readCategorySheet, type CategoryCatalog, type CategorySheet } from "@/entities/product-catalog/categories";
-import { barcodeOrder, catalogIndex, catalogProducts, groupCounts, isMarkingCode, markingName, ungroupedNode, type CatalogBarcode, type CatalogGroup, type CatalogProduct } from "@/entities/product-catalog/model";
+import { allFlags, barcodeOrder, catalogIndex, catalogProducts, groupCounts, isMarkingCode, markingName, ungroupedNode, type CatalogBarcode, type CatalogGroup, type CatalogProduct, type FlagFilter, type ProductFlagsFilter } from "@/entities/product-catalog/model";
 import { readXlsxSheets } from "@/entities/sales-plan/xlsx";
 import { branchIDs, hierarchyIndex, nodeName, nodePath, plural, treeRows } from "@/entities/storage-group/model";
 import { RefreshButton } from "./admin-controls";
@@ -16,6 +16,11 @@ type Mode = "1c" | "own";
 const modeKey = "admin.products.hierarchy";
 // The section opens after the access check, in the browser only.
 const savedMode = (): Mode => { try { return typeof window !== "undefined" && window.localStorage.getItem(modeKey) === "own" ? "own" : "1c"; } catch { return "1c"; } };
+// The filters of the flags: their names and the choices.
+const flagFilters: [keyof ProductFlagsFilter, string, [FlagFilter, string][]][] = [
+ ["inactive", "Активность", [["all", "Все"], ["no", "Активные"], ["yes", "Не активные"]]],
+ ["archived", "Архив", [["all", "Все"], ["no", "Без архива"], ["yes", "Архив"]]],
+];
 const loadedAt = (v: string | null) => v ? new Date(v).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
 // A file read for a load: its name, the sheet of the catalog and how many of its products 1C has.
 type Draft = CategorySheet & { file: string; known: number };
@@ -50,6 +55,7 @@ export function ProductCatalog() {
  const [open, setOpen] = useState<Set<string>>(new Set());
  const [group, setGroup] = useState("");
  const [query, setQuery] = useState("");
+ const [flags, setFlags] = useState<ProductFlagsFilter>(allFlags);
  const [shown, setShown] = useState(pageSize);
  // The products whose barcodes are shown all.
  const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -69,7 +75,10 @@ export function ProductCatalog() {
  const index = useMemo(() => own ? hierarchyIndex(tree.nodes) : catalogIndex(groups), [own, tree, groups]);
  const placed = useMemo(() => own ? inCategories(products, tree.leafOf) : products, [own, products, tree]);
  const counts = useMemo(() => groupCounts(placed, index), [placed, index]);
- const list = useMemo(() => catalogProducts(placed, index, group, query), [placed, index, group, query]);
+ const list = useMemo(() => catalogProducts(placed, index, group, query, flags), [placed, index, group, query, flags]);
+ const inactive = useMemo(() => products.filter(p => p.inactive).length, [products]);
+ const archived = useMemo(() => products.filter(p => p.archived).length, [products]);
+ const filterFlags = (next: ProductFlagsFilter) => { setFlags(next); setShown(pageSize); };
  const levels = levelCounts(tree.nodes);
  const codes = useMemo(() => new Set(products.map(p => p.code)), [products]);
  const missing = (categories?.items ?? []).filter(c => !codes.has(c.code)).length;
@@ -107,6 +116,8 @@ export function ProductCatalog() {
   <header className="pc-head">
    <div className="pc-tiles" aria-label="Счётчики товаров">
     <div className="pc-tile"><b>{products.length}</b><span>товаров из 1С</span></div>
+    <button type="button" className={`pc-tile pc-tile-btn${flags.inactive === "yes" ? " on" : ""}`} title="Товары из группы «НЕИСПОЛЬЗУЕМЫЕ» иерархии 1С — показать их" onClick={() => filterFlags({ ...flags, inactive: flags.inactive === "yes" ? "all" : "yes" })}><b>{inactive}</b><span>не активных</span></button>
+    <button type="button" className={`pc-tile pc-tile-btn${flags.archived === "yes" ? " on" : ""}`} title="Наименование в 1С начинается с $$$ или содержит $$$$ — показать их" onClick={() => filterFlags({ ...flags, archived: flags.archived === "yes" ? "all" : "yes" })}><b>{archived}</b><span>в архиве</span></button>
     {own ? <>
      <div className="pc-tile"><b>{levels.categories} · {levels.groups} · {levels.subgroups}</b><span>категорий · групп · подгрупп</span></div>
      <div className={`pc-tile${outside ? " w" : ""}`}><b>{outside}</b><span>без группы иерархии</span></div>
@@ -149,22 +160,26 @@ export function ProductCatalog() {
     {!loading && !index.byID.size && <p className="pc-empty">{own ? "Своя иерархия ещё не загружена." : "Иерархии пока нет: она приходит из 1С вместе с товарами."}</p>}
    </nav>
    <section className="pc-list" aria-label="Товары">
-    <div className="pc-list-bar"><h3 title={title}>{title}</h3><input className="sd-search" type="search" aria-label="Поиск товаров" placeholder="Название, код или штрихкод" value={query} onChange={e => { setQuery(e.target.value); setShown(pageSize); }} /><span className="pc-count">{list.length} {plural(list.length, "товар", "товара", "товаров")}</span></div>
+    <div className="pc-list-bar"><h3 title={title}>{title}</h3><input className="sd-search" type="search" aria-label="Поиск товаров" placeholder="Название, код или штрихкод" value={query} onChange={e => { setQuery(e.target.value); setShown(pageSize); }} />
+     {flagFilters.map(([key, label, choices]) => <select key={key} className="sd-search pc-flag-filter" aria-label={label} title={label} value={flags[key]} onChange={e => filterFlags({ ...flags, [key]: e.target.value as FlagFilter })}>
+      {choices.map(([value, name]) => <option key={value} value={value}>{value === "all" ? `${label}: все` : name}</option>)}</select>)}<span className="pc-count">{list.length} {plural(list.length, "товар", "товара", "товаров")}</span></div>
     <div className="files-table-wrap admin-scroll-table" role="region" aria-label="Список товаров" tabIndex={0}>
      <table className="files-table pc-table">
-      <thead><tr><th>Код</th><th>Наименование</th>{group === "" && <th>Группа иерархии</th>}<th>Признаки</th><th>Штрихкоды</th></tr></thead>
+      <thead><tr><th>Код</th><th>Наименование</th>{group === "" && <th>Группа иерархии</th>}<th>Признаки</th><th title="Товар из группы «НЕИСПОЛЬЗУЕМЫЕ» иерархии 1С">Не активный</th><th title="Наименование в 1С начинается с $$$ или содержит $$$$">Архив</th><th>Штрихкоды</th></tr></thead>
       <tbody>
-       {loading && !products.length ? <tr><td colSpan={5}><span role="status">Загрузка…</span></td></tr> : visible.map(p => { const codes = barcodeOrder(p.barcodes), open = expanded.has(p.id); return <tr key={p.id} className={p.marked ? "off" : ""}>
+       {loading && !products.length ? <tr><td colSpan={7}><span role="status">Загрузка…</span></td></tr> : visible.map(p => { const codes = barcodeOrder(p.barcodes), open = expanded.has(p.id); return <tr key={p.id} className={p.marked ? "off" : ""}>
         <td className="pc-code">{p.code}</td>
         <td><b>{p.name}</b>{p.marked && <small className="pc-del">помечен на удаление в 1С</small>}</td>
         {group === "" && <td className="pc-path">{index.byID.has(p.parent_id) ? nodePath(p.parent_id, index) : <span className="pc-dim">—</span>}</td>}
         <td><span className="pc-flags">{p.isWeight && <span className="sd-chip">весовой</span>}{p.isThermalMode && <span className="sd-chip">❄ терморежим</span>}{markingName(p.markingType) && <span className="sd-chip">{markingName(p.markingType)}</span>}</span></td>
+        <td>{p.inactive ? <span className="sd-chip pc-flag-off">не активный</span> : <span className="pc-dim">—</span>}</td>
+        <td>{p.archived ? <span className="sd-chip pc-flag-arch">архив</span> : <span className="pc-dim">—</span>}</td>
         <td className="pc-codes">{codes.length ? <>
          {(open ? codes : codes.slice(0, 1)).map((b, i) => <Barcode key={`${b.barcode}-${i}`} b={b} full={open} />)}
          {codes.length > 1 && <button type="button" className="sd-link pc-more-codes" aria-expanded={open} onClick={() => expand(p.id)}>{open ? "свернуть" : `ещё ${codes.length - 1} ${plural(codes.length - 1, "штрихкод", "штрихкода", "штрихкодов")}`}</button>}
         </> : <span className="pc-dim">—</span>}</td>
        </tr>; })}
-       {!loading && !list.length && <tr><td colSpan={5} className="files-empty">Ничего не нашли</td></tr>}
+       {!loading && !list.length && <tr><td colSpan={7} className="files-empty">Ничего не нашли</td></tr>}
       </tbody>
      </table>
     </div>
