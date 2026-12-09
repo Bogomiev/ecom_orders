@@ -31,13 +31,19 @@ async function handle(request: Request, context: Context) {
     if (error) return error;
     return proxyRMS(request, ["admin/stores", "admin/store_owners", "admin/regions"].includes(resource) ? `/${resource}/` : `/${resource}`);
   }
+  // The own product hierarchy (from a file of Excel) is loaded by the administration (a load replaces it).
+  if (resource === "product_categories" && request.method === "PUT") {
+    const error = await requireSession(request, true);
+    if (error) return error;
+    return proxyRMS(request, "/product_categories", false, 60_000);
+  }
   if (returnRoutes.some(([pattern, methods]) => pattern.test(resource) && methods.includes(request.method))) {
     const error = await requireSession(request);
     if (error) return error;
     const target = `/${resource}${resource === "return_request" ? "/" : ""}${new URL(request.url).search}`;
     return resource.endsWith("/status") ? proxyRMS(request, target, false, 30_000) : proxyRMS(request, target);
   }
-  if (!((/^task_types\/[1-9]\d*\/generate$/.test(resource) && request.method === "POST") || (resource === "tasks/current" && request.method === "GET") || (/^tasks\/[1-9]\d*\/(start|cancel|complete)$/.test(resource) && request.method === "POST") || (/^(users|roles|positions|task_types|task_scheduling|tasks|task_status_history)(\/[1-9]\d*)?$/.test(resource) && ["GET", "POST", "PUT", "DELETE"].includes(request.method) && (!resource.includes("/") ? ["GET","POST"].includes(request.method) : ["GET","PUT","DELETE"].includes(request.method))) || (["products","stores","product_hierarchy"].includes(resource) && request.method === "GET") || [...taskRoutes, ...stopperRoutes, ...storageGroupRoutes, ...markdownRoutes, ...salesRoutes, ...territoryRoutes].some(([pattern, methods]) => pattern.test(resource) && methods.includes(request.method)))) return authError(404, 1, "Метод RMS не найден");
+  if (!((/^task_types\/[1-9]\d*\/generate$/.test(resource) && request.method === "POST") || (resource === "tasks/current" && request.method === "GET") || (/^tasks\/[1-9]\d*\/(start|cancel|complete)$/.test(resource) && request.method === "POST") || (/^(users|roles|positions|task_types|task_scheduling|tasks|task_status_history)(\/[1-9]\d*)?$/.test(resource) && ["GET", "POST", "PUT", "DELETE"].includes(request.method) && (!resource.includes("/") ? ["GET","POST"].includes(request.method) : ["GET","PUT","DELETE"].includes(request.method))) || (["products","stores","product_hierarchy","product_categories"].includes(resource) && request.method === "GET") || [...taskRoutes, ...stopperRoutes, ...storageGroupRoutes, ...markdownRoutes, ...salesRoutes, ...territoryRoutes].some(([pattern, methods]) => pattern.test(resource) && methods.includes(request.method)))) return authError(404, 1, "Метод RMS не найден");
   const error = await requireSession(request);
   if (error) return error;
   return proxyRMS(request, `/${resource}${["users","roles","positions","task_types","task_scheduling","tasks","task_status_history","stoppers","storage_groups","equipment_types","equipment_models","store_equipment","markdowns","sales_plans"].includes(resource) ? "/" : ""}${new URL(request.url).search}`);

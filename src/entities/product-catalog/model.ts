@@ -37,5 +37,18 @@ export function catalogProducts(products: CatalogProduct[], index: HierarchyInde
   .sort((a, b) => a.name.localeCompare(b.name, "ru") || a.code.localeCompare(b.code, "ru"));
 }
 
-// The marking of a product for people («" / none» — not marked).
-export const markingName = (v: string) => !v || /^none$/i.test(v) ? "" : v;
+// The marking of a product for a chip («» — not marked: no type, none, «БезОсобенностейУчета» of 1C).
+export function markingName(v: string) {
+ if (!v || /^(none|БезОсобенностейУчета)$/i.test(v)) return "";
+ return /^ПодлежитМаркировке$/i.test(v) ? "маркировка" : `маркировка: ${v}`;
+}
+
+// A code of the marking (Честный знак: 01 + GTIN + 21 + the serial…) kept in 1C among the barcodes of a product — much
+// longer than a barcode (EAN-13, ITF-14, a weight code).
+export const isMarkingCode = (b: Pick<CatalogBarcode, "barcode">) => b.barcode.length > 20;
+// The barcodes of a product in the order they are shown: the base one first, the codes of the marking last; the first
+// one is shown in the table, the others on «ещё N».
+export function barcodeOrder(barcodes: CatalogBarcode[] | null): CatalogBarcode[] {
+ const rank = (b: CatalogBarcode) => (isMarkingCode(b) ? 2 : 0) + (b.isBase ? 0 : 1);
+ return [...(barcodes ?? [])].map((b, i) => ({ b, i })).sort((x, y) => rank(x.b) - rank(y.b) || x.i - y.i).map(v => v.b);
+}

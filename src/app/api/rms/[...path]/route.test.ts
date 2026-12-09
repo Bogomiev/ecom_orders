@@ -48,6 +48,7 @@ it.each<[Method, string, string]>([
   ["PUT", "storage_groups/products", "/storage_groups/products"],
   ["GET", "products", "/products"],
   ["GET", "product_hierarchy", "/product_hierarchy"],
+  ["GET", "product_categories", "/product_categories"],
   ["GET", "equipment_types", "/equipment_types/"],
   ["POST", "equipment_types", "/equipment_types/"],
   ["PUT", "equipment_types/4", "/equipment_types/4"],
@@ -123,4 +124,13 @@ it("forwards return history, saves, and status changes", async () => {
 
   await call("GET", `return_request/${id}/status?store_id=${id}`);
   expect(proxyRMS).toHaveBeenLastCalledWith(expect.any(Request), `/return_request/${id}/status?store_id=${id}`, false, 30_000);
+});
+it("lets only admins load the own product hierarchy", async () => {
+  vi.mocked(requireSession).mockResolvedValueOnce(new NextResponse(null, { status: 403 }));
+  expect((await call("PUT", "product_categories")).status).toBe(403);
+  expect(requireSession).toHaveBeenCalledWith(expect.any(Request), true);
+  expect(proxyRMS).not.toHaveBeenCalled();
+  expect((await call("PUT", "product_categories")).status).toBe(200);
+  expect(proxyRMS).toHaveBeenCalledWith(expect.any(Request), "/product_categories", false, 60_000);
+  expect((await call("DELETE", "product_categories")).status).toBe(404);
 });

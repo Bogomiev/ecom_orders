@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { catalogIndex, catalogProducts, groupCounts, markingName, ungroupedNode, type CatalogGroup, type CatalogProduct } from "./model";
+import { barcodeOrder, catalogIndex, catalogProducts, groupCounts, isMarkingCode, markingName, ungroupedNode, type CatalogGroup, type CatalogProduct } from "./model";
 
 const zero = "00000000-0000-0000-0000-000000000000";
 const group = (id: string, parent: string, name: string): CatalogGroup => ({ id, code: id, name, parent_id: parent, level: 0, marked: false });
@@ -25,6 +25,17 @@ describe("the goods directory", () => {
  it("names the marking", () => {
   expect(markingName("none")).toBe("");
   expect(markingName("")).toBe("");
-  expect(markingName("Молочная продукция")).toBe("Молочная продукция");
+  expect(markingName("Молочная продукция")).toBe("маркировка: Молочная продукция");
+  expect(markingName("БезОсобенностейУчета")).toBe("");
+  expect(markingName("ПодлежитМаркировке")).toBe("маркировка");
  });
+});
+
+it("shows the base barcode first and the codes of the marking last", () => {
+ const b = (barcode: string, isBase = false) => ({ barcode, unit: "шт", ratio: 1, isBase });
+ const mark = "0104650257360509215ЖКИ_В91УУ11926ЙТ9Г75НРЩВА9ЯЙЫЩЕСО0ЛИИЧЛОМЕЙПЩДЙСЦЕЙФЙВОЬ=";
+ expect(isMarkingCode(b(mark))).toBe(true);
+ expect(isMarkingCode(b("4650257360509"))).toBe(false);
+ expect(barcodeOrder([b(mark, true), b("2"), b("1", true), b("3")]).map(v => v.barcode)).toEqual(["1", "2", "3", mark]);
+ expect(barcodeOrder(null)).toEqual([]);
 });
