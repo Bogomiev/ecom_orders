@@ -1,4 +1,5 @@
 import type { SalesChannel } from "../sales-plan/sales";
+import { dateRu, formatName, type DayHours, type SpecialDay } from "../store-directory/model";
 
 // «Мониторинг магазинов» (from the «АРМ территориального управляющего» prototype): every open store today — its sales
 // against the plan of the day, the receipts and the tasks of the day. RMS gives what it has: no opening hours, staff,
@@ -18,7 +19,34 @@ export type MonitorStore = {
  // region and the territorial manager, opens/closes — the hours of the day ("" — not set; a special day overrides them),
  // day_off — a day off, special — the reason of a special day; first_receipt — the time of the first receipt of the day.
  status?: "on" | "opening"; region?: string; tu?: string; opens?: string; closes?: string; day_off?: boolean; special?: string; first_receipt?: string;
+ // The card of the store (the stores directory; an RMS before the card sends none): the date of the status, the format,
+ // the owner with its legal entity and whether it is a franchise, the hours of the week (null — not set), the special
+ // days from the day shown on.
+ status_date?: string; format?: string; owner?: string; legal_entity?: string; franchise?: boolean; hours?: DayHours[] | null; special_days?: SpecialDay[];
 };
+
+// The card of a store: its facts ("" — not set in the directory).
+export function cardFacts(s: MonitorStore): { label: string; value: string }[] {
+ const since = s.status_date ? dateRu(s.status_date) : "";
+ const status = !s.status ? "" : s.status === "opening" ? `Открывается${since ? ` ${since}` : ""}` : `Работает${since ? ` с ${since}` : ""}`;
+ const owner = s.owner ? [s.owner, s.legal_entity && s.legal_entity !== s.owner ? s.legal_entity : "", s.franchise ? "франшиза" : "собственный"].filter(Boolean).join(" · ") : "";
+ return [{ label: "Код", value: s.code }, { label: "Статус", value: status }, { label: "Формат", value: formatName(s.format ?? "") }, { label: "Регион", value: s.region ?? "" },
+  { label: "ТУ", value: s.tu ?? "" }, { label: "Владелец", value: owner }, { label: "Адрес", value: s.address }];
+}
+const shortDays = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+const weekdayOf = (date: string) => /^\d{4}-\d\d-\d\d$/.test(date) ? (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7 : -1;
+// The hours of the week from Monday; today — the day of the week of the date shown (YYYY-MM-DD); [] — not set.
+export function weekHours(s: Pick<MonitorStore, "hours">, date: string): { day: string; text: string; off: boolean; today: boolean }[] {
+ if (!s.hours || !s.hours.some(Boolean)) return [];
+ const d = weekdayOf(date);
+ return s.hours.map((h, i) => ({ day: shortDays[i], text: h ? `${h[0]}–${h[1]}` : "выходной", off: !h, today: i === d }));
+}
+// A special day of the card: «12.12.2026, пт — 12:00–18:00 · Инвентаризация», «… — закрыт».
+export function specialText(d: SpecialDay) {
+ const w = weekdayOf(d.day), day = w < 0 ? "" : `, ${shortDays[w].toLowerCase()}`;
+ const hours = d.open ? (d.opens ? `${d.opens}–${d.closes}` : "работает") : "закрыт";
+ return `${dateRu(d.day)}${day} — ${hours}${d.reason ? ` · ${d.reason}` : ""}`;
+}
 // The sales of a store by hour: fact — the receipts of the hour, usual — the share of a day's sales the store usually
 // makes in it (the last four weeks).
 export type StoreHours = { store_id: string; date: string; hours: { hour: number; fact: number; usual: number }[] };
@@ -204,11 +232,13 @@ export function hourBars(h: StoreHours | null, s: MonitorStore) {
 }
 // The tasks of the day across the stores: by name — in how many stores, done in how many, the stores not done.
 export function taskBoard(stores: MonitorStore[]) {
- const byName = new Map<string, { name: string; short: string; stores: { store: MonitorStore; task: MonitorTask }[] }>();
+ const byName = new Map<string, { name: string; short: string; service: string; start: string; stores: { store: MonitorStore; task: MonitorTask }[] }>();
  for (const s of stores) for (const t of s.tasks) {
   const key = t.name || t.short_name;
-  const v = byName.get(key) ?? { name: t.name || t.short_name, short: t.short_name || t.name, stores: [] };
+  const v = byName.get(key) ?? { name: t.name || t.short_name, short: t.short_name || t.name, service: t.service, start: t.start, stores: [] };
   v.stores.push({ store: s, task: t });
+  // start — the earliest start of the task in the stores.
+  if (t.start && (!v.start || t.start < v.start)) v.start = t.start;
   byName.set(key, v);
  }
  return [...byName.values()].map(v => {

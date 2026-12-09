@@ -1,11 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { hourBars, openedAt, openingSummary, sellerState, storeIssues, storeState, taskBoard, taskList, taskState, searchStores, belowPlan, done, filterStores, forDay, inScope, isFavorite, networkSummary, openTasks, pace, paceTone, sellersOf, sellerTimes, sortStores, taskLine, toggleFavorite, type MonitorSeller, type MonitorStore, type MonitorTask } from "./model";
+import { cardFacts, specialText, weekHours, hourBars, openedAt, openingSummary, sellerState, storeIssues, storeState, taskBoard, taskList, taskState, searchStores, belowPlan, done, filterStores, forDay, inScope, isFavorite, networkSummary, openTasks, pace, paceTone, sellersOf, sellerTimes, sortStores, taskLine, toggleFavorite, type MonitorSeller, type MonitorStore, type MonitorTask } from "./model";
 
 const channel = (sum: number, count = 0) => ({ sum, count, lines: count * 3 });
 const store = (patch: Partial<MonitorStore>): MonitorStore => ({ store_id: "s", code: "10001", name: "01_Рогожский", address: "", plan: 100_000, retail: channel(0), ecom: channel(0), last_receipt: "", pace: 0.5, tasks: [], ...patch });
 const task = (patch: Partial<MonitorTask>): MonitorTask => ({ name: "Инкассация", short_name: "Инкассация", service: "cash_collection", status: "new", start: "09:00", pending: null, ...patch });
 
 describe("store monitor", () => {
+ it("gives the card of a store from the directory", () => {
+  const s = store({ status: "opening", status_date: "2026-12-20", format: "dobro", region: "Москва", tu: "Белова Анна", owner: "Партнёр", legal_entity: "ООО «Партнёр»", franchise: true, address: "Троицк",
+   hours: [["10:00", "22:00"], ["10:00", "22:00"], ["10:00", "22:00"], ["10:00", "22:00"], ["10:00", "22:00"], ["10:00", "23:00"], null],
+   special_days: [{ day: "2026-12-11", open: true, opens: "12:00", closes: "18:00", reason: "Инвентаризация" }, { day: "2026-12-31", open: false, opens: "", closes: "", reason: "" }] });
+  expect(cardFacts(s).map(f => `${f.label}: ${f.value}`)).toEqual(["Код: 10001", "Статус: Открывается 20.12.2026", "Формат: Доброфлот", "Регион: Москва", "ТУ: Белова Анна",
+   "Владелец: Партнёр · ООО «Партнёр» · франшиза", "Адрес: Троицк"]);
+  // 2026-12-09 is a Wednesday.
+  const week = weekHours(s, "2026-12-09");
+  expect(week.map(d => `${d.day} ${d.text}`)).toEqual(["Пн 10:00–22:00", "Вт 10:00–22:00", "Ср 10:00–22:00", "Чт 10:00–22:00", "Пт 10:00–22:00", "Сб 10:00–23:00", "Вс выходной"]);
+  expect(week.filter(d => d.today).map(d => d.day)).toEqual(["Ср"]);
+  expect(week[6].off).toBe(true);
+  expect(s.special_days!.map(specialText)).toEqual(["11.12.2026, пт — 12:00–18:00 · Инвентаризация", "31.12.2026, чт — закрыт"]);
+  // Not set: no facts but the code and the address, no hours; a working store with no date.
+  const bare = store({ status: "on" });
+  expect(cardFacts(bare).filter(f => f.value).map(f => f.label)).toEqual(["Код", "Статус"]);
+  expect(cardFacts(bare)[1].value).toBe("Работает");
+  expect(weekHours(bare, "2026-12-09")).toEqual([]);
+ });
  it("compares the sales with the plan and the usual pace", () => {
   const s = store({ retail: channel(40_000, 20), ecom: channel(5_000, 2) });
   expect(done(s)).toBe(0.45);

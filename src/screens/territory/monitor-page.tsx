@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { loadFavoriteStores, loadStoreHours, loadStoreMonitor, saveFavoriteStores } from "@/entities/store-monitor/api";
+import { loadFavoriteStores, loadStoreCard, loadStoreHours, loadStoreMonitor, saveFavoriteStores, saveStoreCard } from "@/entities/store-monitor/api";
+import { cardPatch, fieldErrors, fieldsOf, type StoreCard, type StoreFields } from "@/entities/store-directory/model";
 import {
- hourBars, minutesOf, openedAt, openingSummary, storeIssues, storeState, taskBoard, type StoreHours, type StoreState,
+ cardFacts, specialText, weekHours, hourBars, minutesOf, openedAt, openingSummary, storeIssues, storeState, taskBoard, type StoreHours, type StoreState,
  belowPlan, done, fact, filterStores, forDay, sellerState, taskList, taskState, inScope, isFavorite, networkSummary, openTasks, pace, paceTone, searchStores, sellersOf, sellerTimes, sortStores, taskLine,
  toggleFavorite, type MonitorDay, type MonitorFilter, type MonitorLayout, type MonitorScope, type MonitorSort, type MonitorStore, type MonitorTask, type StoreMonitor,
 } from "@/entities/store-monitor/model";
@@ -12,6 +13,7 @@ import { millions, rubles, thousands } from "@/entities/sales-plan/model";
 import { Dialog } from "@/shared/ui/dialog";
 import { ManagerShell } from "../admin/manager-shell";
 import { Help } from "../equipment/equipment-ui";
+import { StoreCardFields } from "../admin/store-card-fields";
 import "./monitor.css";
 
 // «Мониторинг магазинов» of «АРМ ТУ» (from the «АРМ территориального управляющего» prototype): the network today or
@@ -160,7 +162,7 @@ function Monitor({ section }: { section: "monitor" | "tasks" }) {
     ? <div className="mon-cards">{list.map(s => <StoreCard key={s.store_id} s={s} now={data.now} today={today} month={month} onOpen={() => setSheetId(s.store_id)} favorite={isFavorite(mine, s.store_id)} onPin={() => pin(s.store_id)} onTasks={() => setTasksOf(s)} onSellers={() => setSellersAt(s)} />)}</div>
     : <StoreTable list={list} now={now} today={today} month={month} favorites={mine} onOpen={setSheetId} onPin={pin} onTasks={setTasksOf} onSellers={setSellersAt} />}
   </>}
-  {sheet && data && <StoreSheet s={sheet} now={now} today={today} month={month} day={period} favorite={isFavorite(mine, sheet.store_id)} onPin={() => pin(sheet.store_id)} onClose={() => setSheetId(null)} />}
+  {sheet && data && <StoreSheet s={sheet} now={now} date={data.date} today={today} month={month} day={period} favorite={isFavorite(mine, sheet.store_id)} onPin={() => pin(sheet.store_id)} onClose={() => setSheetId(null)} onChanged={() => setVersion(v => v + 1)} />}
   {tasksOf && <TasksDialog s={tasksOf} today={today} onClose={() => setTasksOf(null)} />}
   {sellersAt && <SellersDialog s={sellersAt} today={today} onClose={() => setSellersAt(null)} />}
   {picking && data && <MineDialog stores={all} favorites={mine} onClose={() => setPicking(false)} onSave={next => { saveFavorites(next); setPicking(false); if (next.length) setScope("mine"); }} />}
@@ -306,9 +308,11 @@ function MineDialog({ stores, favorites, onClose, onSave }: { stores: MonitorSto
  </Dialog>;
 }
 
-// The card of a store (from the prototype's sheet): its hours, region and manager, the problems of today, the sales with
-// the hours against the plan of the hour, the sellers and the tasks of the day.
-function StoreSheet({ s, now, today, month, day, favorite, onPin, onClose }: { s: MonitorStore; now: string; today: boolean; month: boolean; day: MonitorDay; favorite: boolean; onPin: () => void; onClose: () => void }) {
+// The card of a store (from the prototype's sheet): the hours of the day, the card from the stores directory (the code,
+// the status, the format, the region, the manager, the owner, the address, the hours of the week, the special days), the
+// problems of today, the sales with the hours against the plan of the hour, the sellers and the tasks of the day.
+function StoreSheet({ s, now, date, today, month, day, favorite, onPin, onClose, onChanged }: { s: MonitorStore; now: string; date: string; today: boolean; month: boolean; day: MonitorDay; favorite: boolean; onPin: () => void; onClose: () => void; onChanged: () => void }) {
+ const [editing, setEditing] = useState(false);
  const [hours, setHours] = useState<StoreHours | null>(null);
  const [error, setError] = useState("");
  const hoursDay = day === "yesterday" ? "yesterday" : "today";
@@ -323,10 +327,18 @@ function StoreSheet({ s, now, today, month, day, favorite, onPin, onClose }: { s
  const bars = hourBars(hours, daily);
  const max = Math.max(1, ...bars.map(b => Math.max(b.fact, b.plan ?? 0)));
  const opened = openedAt(s), clock = minutesOf(now) ?? -1;
+ const week = weekHours(s, date), specials = s.special_days ?? [];
  return <Dialog ariaLabelledBy="mon-sheet-title" onClose={onClose} className="mon-mine mon-sheet">
   <div className="mon-mine-h"><Pin on={favorite} name={s.name} onPin={onPin} /><h3 id="mon-sheet-title">{s.name}</h3>{st && <StateChip st={st} />}<button type="button" className="eq-btn" aria-label="Закрыть" onClick={onClose}>×</button></div>
-  <p className="mon-mine-p">{[s.address, `режим ${hoursText(s)}${s.special ? ` (${s.special})` : ""}`, today && opened ? `открыт в ${opened}` : "", s.region ? `регион ${s.region}` : "", s.tu ? `ТУ ${s.tu}` : ""].filter(Boolean).join(" · ")}</p>
+  <p className="mon-mine-p">{[`режим ${today ? "сегодня" : day === "yesterday" ? "вчера" : "дня"} ${hoursText(s)}${s.special ? ` (${s.special})` : ""}`, today && opened ? `открыт в ${opened}` : ""].filter(Boolean).join(" · ")}</p>
   <div className="mon-sheet-b">
+   {editing ? <CardEditor store={s.store_id} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); onChanged(); }} /> :
+   <section><h4>Карточка магазина<span className="mon-sp" /><button type="button" className="eq-btn" onClick={() => setEditing(true)}>Изменить</button></h4>
+    <dl className="mon-facts">{cardFacts(s).map(f => <div key={f.label}><dt>{f.label}</dt><dd className={f.value ? "" : "dim"}>{f.value || "не задано"}</dd></div>)}</dl>
+    {week.length ? <div className="mon-week" role="list" aria-label="Режим работы">{week.map(w => <div key={w.day} role="listitem" className={`${w.off ? "off" : ""}${w.today ? " now" : ""}`} aria-current={w.today ? "date" : undefined}><span>{w.day}</span><b>{w.text}</b></div>)}</div>
+     : <p className="mon-ok">Режим работы не задан</p>}
+    {specials.length > 0 && <div className="mon-specials"><span>Особые дни</span>{specials.map(d => <div key={d.day}>{specialText(d)}</div>)}</div>}
+   </section>}
    {today && <section><h4>Проблемы {issues.length > 0 && <span className="mon-c">{issues.length}</span>}</h4>
     {issues.length ? <div className="mon-issues">{issues.map(i => <div key={i.text} className={`mon-task ${i.tone}`}><span>{i.text}</span></div>)}</div> : <p className="mon-ok">Проблем нет</p>}</section>}
    <section><h4>Продажи {month ? "с начала месяца" : today ? "сегодня" : "вчера"}</h4>
@@ -349,17 +361,64 @@ function StoreSheet({ s, now, today, month, day, favorite, onPin, onClose }: { s
  </Dialog>;
 }
 
+// The change of the card of a store (by the button «Изменить»; everyone given «АРМ ТУ»): the card from the stores
+// directory with all its special days, saved as a whole; the monitoring is read again after.
+function CardEditor({ store, onCancel, onSaved }: { store: string; onCancel: () => void; onSaved: () => void }) {
+ const [card, setCard] = useState<StoreCard | null>(null);
+ const [v, setV] = useState<StoreFields | null>(null);
+ const [busy, setBusy] = useState(false);
+ const [error, setError] = useState("");
+ useEffect(() => {
+  let active = true;
+  loadStoreCard(store).then(c => { if (active) { setCard(c); setV(fieldsOf(c.store)); } }, (e: Error) => { if (active) setError(e.message); });
+  return () => { active = false; };
+ }, [store]);
+ const dirty = Boolean(card && v && JSON.stringify(cardPatch(v)) !== JSON.stringify(cardPatch(fieldsOf(card.store))));
+ async function save() {
+  if (!v) return;
+  const errors = fieldErrors(v);
+  if (errors.length) { setError(errors.join("\n")); return; }
+  setBusy(true); setError("");
+  try { await saveStoreCard(store, cardPatch(v)); onSaved(); } catch (e) { setError((e as Error).message); setBusy(false); }
+ }
+ const cancel = () => { if (!dirty || window.confirm("Есть несохранённые изменения. Отменить их?")) onCancel(); };
+ return <section className="mon-card-edit" aria-label="Изменение карточки магазина">
+  <h4>Карточка магазина — изменение<span className="mon-sp" /><button type="button" className="eq-btn" disabled={busy} onClick={cancel}>Отмена</button>
+   <button type="button" className="eq-btn pri" disabled={busy || !dirty} onClick={save}>{busy ? "Сохранение…" : "Сохранить"}</button></h4>
+  {error && <p role="alert" className="eq-error mon-pre">{error}</p>}
+  {card && v ? <fieldset disabled={busy} className="sd sd-fs"><StoreCardFields v={v} set={p => setV(x => x && { ...x, ...p })} lists={card} /></fieldset> : !error && <p className="mon-ok">Загрузка карточки…</p>}
+ </section>;
+}
+
 // The tasks of the day across the stores (the prototype's «Задания»): every task — in how many stores it is done, the
 // stores where it is not (a store opens its card).
 function TaskBoardView({ stores, today, month, onStore }: { stores: MonitorStore[]; today: boolean; month: boolean; onStore: (id: string) => void }) {
  if (month) return <p className="eq-empty">Задания — за день: выберите «Сегодня» или «Вчера»</p>;
  const board = taskBoard(stores);
  if (!board.length) return <p className="eq-empty">{today ? "Заданий на сегодня нет" : "Заданий за вчера не было"}</p>;
- return <div className="mon-board">{board.map(b => { const share = b.total ? b.done / b.total : 0; return <article key={b.name} className="eq-card mon-tb">
-  <div className="mon-tb-h"><b>{b.name}</b><span className={`mon-tk-s ${b.left.length ? "w" : "g"}`}>{b.done}/{b.total}</span></div>
+ return <div className="mon-board">{board.map(b => <TaskBoardCard key={b.name} b={b} today={today} onStore={onStore} />)}</div>;
+}
+// The icon of a task by its service (the prototype: an icon on a soft tile).
+const taskIcons: Record<string, ReactNode> = {
+ price_print: <><path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L3 13V3h10l7.6 7.6a2 2 0 010 2.8z" /><circle cx="7.5" cy="7.5" r="1.5" /></>,
+ stoppers: <><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z" /><path d="M8 12h8" /></>,
+ cash_collection: <><rect x="2.5" y="6" width="19" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /><path d="M6 9.5v5M18 9.5v5" /></>,
+};
+const listIcon = <><path d="M9 6h11M9 12h11M9 18h11" /><path d="M4 6h.01M4 12h.01M4 18h.01" /></>;
+const SHOWN = 10;
+function TaskBoardCard({ b, today, onStore }: { b: ReturnType<typeof taskBoard>[number]; today: boolean; onStore: (id: string) => void }) {
+ const [all, setAll] = useState(false);
+ const share = b.total ? b.done / b.total : 0, rows = all ? b.left : b.left.slice(0, SHOWN);
+ return <article className="eq-card mon-tb">
+  <div className="mon-tb-h">
+   <span className="mon-tb-ic"><svg viewBox="0 0 24 24" aria-hidden="true">{taskIcons[b.service] ?? listIcon}</svg></span>
+   <div className="mon-tb-t"><b>{b.name}</b><small>{b.start ? `${today ? "с" : "началось в"} ${b.start} · ` : ""}{b.left.length ? `не выполнено в ${b.left.length}` : "выполнено везде"}</small></div>
+   <span className={`mon-tb-n ${b.left.length ? "" : "g"}`}>{b.done}<i>/{b.total}</i></span>
+  </div>
   <span className={`mon-bar ${b.left.length ? share < 0.7 ? "c" : "w" : "g"}`}><i style={{ width: `${share * 100}%` }} /></span>
-  {b.left.length ? <div className="mon-tb-l">{b.left.map(x => { const st = taskState(x.task); return <button key={x.store.store_id} type="button" className="mon-tb-r" onClick={() => onStore(x.store.store_id)}>
-   <span>{x.store.name}</span><span className={`mon-tk-s ${st.tone}`}>{st.text}</span></button>; })}</div>
-   : <p className="mon-ok">Выполнено во всех магазинах</p>}
- </article>; })}</div>;
+  {b.left.length ? <div className="mon-tb-l">{rows.map(x => { const st = taskState(x.task); return <button key={x.store.store_id} type="button" className="mon-tb-r" onClick={() => onStore(x.store.store_id)}>
+   <span>{x.store.name}</span><span className={`mon-tk-s ${st.tone}`}>{st.text}</span></button>; })}
+   {b.left.length > SHOWN && <button type="button" className="mon-tb-more" onClick={() => setAll(!all)}>{all ? "Свернуть" : `Показать все ${b.left.length}`}</button>}</div>
+   : <p className="mon-ok mon-tb-ok">Выполнено во всех магазинах</p>}
+ </article>;
 }

@@ -1,0 +1,30 @@
+import { describe, expect, it } from "vitest";
+import { catalogIndex, catalogProducts, groupCounts, markingName, ungroupedNode, type CatalogGroup, type CatalogProduct } from "./model";
+
+const zero = "00000000-0000-0000-0000-000000000000";
+const group = (id: string, parent: string, name: string): CatalogGroup => ({ id, code: id, name, parent_id: parent, level: 0, marked: false });
+const product = (id: string, parent: string, name: string, barcode = ""): CatalogProduct => ({ id, code: `ЦБ-${id}`, name, parent_id: parent, marked: false, markingType: "none", isWeight: false, isThermalMode: false, barcodes: barcode ? [{ barcode, unit: "шт", ratio: 1, isBase: true }] : null });
+
+describe("the goods directory", () => {
+ const index = catalogIndex([group("c", zero, "Икра"), group("r", "c", "Икра красная"), group("b", zero, "Бакалея")]);
+ const products = [product("1", "r", "Кета", "4601"), product("2", "c", "Осетр"), product("3", "b", "Рис"), product("4", zero, "Без группы"), product("5", "gone", "Группы нет")];
+ it("counts the products of a group with the groups below it", () => {
+  const counts = groupCounts(products, index);
+  expect([counts.get("c"), counts.get("r"), counts.get("b"), counts.get(ungroupedNode)]).toEqual([2, 1, 1, 2]);
+  expect(index.children.get(null)?.map(n => n.id)).toEqual(["c", "b"]);
+ });
+ it("finds the products of a group, outside the hierarchy, by name, code or barcode", () => {
+  const ids = (g: string, q = "") => catalogProducts(products, index, g, q).map(p => p.id);
+  expect(ids("c")).toEqual(["1", "2"]);
+  expect(ids(ungroupedNode)).toEqual(["4", "5"]);
+  expect(ids("")).toHaveLength(5);
+  expect(ids("", "4601")).toEqual(["1"]);
+  expect(ids("", "цб-3")).toEqual(["3"]);
+  expect(ids("b", "кета")).toEqual([]);
+ });
+ it("names the marking", () => {
+  expect(markingName("none")).toBe("");
+  expect(markingName("")).toBe("");
+  expect(markingName("Молочная продукция")).toBe("Молочная продукция");
+ });
+});
