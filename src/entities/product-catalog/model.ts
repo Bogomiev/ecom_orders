@@ -1,9 +1,16 @@
 import { hierarchyIndex, subtree, type HierarchyIndex, type HierarchyNode } from "../storage-group/model";
 
 // The goods of 1C as RMS keeps them: parent_id — the group of the product hierarchy (the zero id — none), marked —
-// marked for deletion in 1C.
+// marked for deletion in 1C. RMS sets inactive (the product lies in the group «НЕИСПОЛЬЗУЕМЫЕ» of the hierarchy of 1C)
+// and archived (its name starts with $$$ or has $$$$ in it).
 export type CatalogBarcode = { barcode: string; unit: string; ratio: number; isBase: boolean };
-export type CatalogProduct = { id: string; code: string; name: string; parent_id: string; marked: boolean; markingType: string; isWeight: boolean; isThermalMode: boolean; barcodes: CatalogBarcode[] | null };
+export type CatalogProduct = { id: string; code: string; name: string; parent_id: string; marked: boolean; markingType: string; isWeight: boolean; isThermalMode: boolean; barcodes: CatalogBarcode[] | null; inactive?: boolean; archived?: boolean };
+
+// The filter of a flag: all the products, only the flagged ones, only the others.
+export type FlagFilter = "all" | "yes" | "no";
+export type ProductFlagsFilter = { inactive: FlagFilter; archived: FlagFilter };
+export const allFlags: ProductFlagsFilter = { inactive: "all", archived: "all" };
+const flagMatch = (value: boolean | undefined, filter: FlagFilter) => filter === "all" || Boolean(value) === (filter === "yes");
 // A group of the product hierarchy of 1C (parent_id — the zero id for a root).
 export type CatalogGroup = { id: string; code: string; name: string; parent_id: string; level: number; marked: boolean };
 
@@ -27,12 +34,13 @@ export function groupCounts(products: CatalogProduct[], index: HierarchyIndex): 
  return out;
 }
 
-// The products of the chosen group (with the groups below it; ungroupedNode — outside the hierarchy; "" — all) found by
-// the name, the code or a barcode; by name.
-export function catalogProducts(products: CatalogProduct[], index: HierarchyIndex, group: string, query: string): CatalogProduct[] {
+// The products of the chosen group (with the groups below it; ungroupedNode — outside the hierarchy; "" — all) with the
+// flags asked, found by the name, the code or a barcode; by name.
+export function catalogProducts(products: CatalogProduct[], index: HierarchyIndex, group: string, query: string, flags = allFlags): CatalogProduct[] {
  const nodes = group && group !== ungroupedNode ? subtree(group, index) : null;
  const q = query.trim().toLowerCase();
  return products.filter(p => (!group || (group === ungroupedNode ? !inHierarchy(p, index) : nodes!.has(p.parent_id)))
+  && flagMatch(p.inactive, flags.inactive) && flagMatch(p.archived, flags.archived)
   && (!q || `${p.name} ${p.code}`.toLowerCase().includes(q) || (p.barcodes ?? []).some(b => b.barcode.includes(q))))
   .sort((a, b) => a.name.localeCompare(b.name, "ru") || a.code.localeCompare(b.code, "ru"));
 }

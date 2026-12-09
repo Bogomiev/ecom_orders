@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barcodeOrder, catalogIndex, catalogProducts, groupCounts, isMarkingCode, markingName, ungroupedNode, type CatalogGroup, type CatalogProduct } from "./model";
+import { allFlags, barcodeOrder, catalogIndex, catalogProducts, groupCounts, isMarkingCode, markingName, ungroupedNode, type CatalogGroup, type CatalogProduct, type ProductFlagsFilter } from "./model";
 
 const zero = "00000000-0000-0000-0000-000000000000";
 const group = (id: string, parent: string, name: string): CatalogGroup => ({ id, code: id, name, parent_id: parent, level: 0, marked: false });
@@ -38,4 +38,22 @@ it("shows the base barcode first and the codes of the marking last", () => {
  expect(isMarkingCode(b("4650257360509"))).toBe(false);
  expect(barcodeOrder([b(mark, true), b("2"), b("1", true), b("3")]).map(v => v.barcode)).toEqual(["1", "2", "3", mark]);
  expect(barcodeOrder(null)).toEqual([]);
+});
+
+describe("the flags of the goods", () => {
+ it("filters by «Не активный» and «Архив»", () => {
+  const index = catalogIndex([]);
+  const list = [
+   { ...product("1", zero, "$$$ Кета"), archived: true },
+   { ...product("2", zero, "Икра"), inactive: true },
+   { ...product("3", zero, "$$$ Анчоус"), archived: true, inactive: true },
+   product("4", zero, "Рис"),
+  ];
+  const ids = (flags: ProductFlagsFilter) => catalogProducts(list, index, "", "", flags).map(p => p.id);
+  expect(ids(allFlags)).toEqual(["3", "1", "2", "4"]);
+  expect(ids({ inactive: "yes", archived: "all" })).toEqual(["3", "2"]);
+  expect(ids({ inactive: "no", archived: "all" })).toEqual(["1", "4"]);
+  expect(ids({ inactive: "no", archived: "no" })).toEqual(["4"]);
+  expect(ids({ inactive: "all", archived: "yes" })).toEqual(["3", "1"]);
+ });
 });
