@@ -4,6 +4,7 @@ import { TaskManager } from "./task-manager";
 import { PersonnelManager } from "./personnel-manager";
 import { StoreManager } from "./store-manager";
 import { RegionManager } from "./region-manager";
+import { ProductCatalog } from "./product-catalog";
 import { useCallback, useEffect, useId, useState, type CSSProperties, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { ManagerShell, adminSections, type AdminSection } from "./manager-shell";
@@ -20,12 +21,13 @@ function Icon({ entry }: { entry: Pick<FileEntry, "icon" | "is_file"> }) {
   return mime ? <img alt="" src={`data:${mime};base64,${entry.icon}`} className="file-icon" /> : <span aria-hidden="true" className="file-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round">{entry.is_file ? <path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h6" /> : <path d="M3 7V5h7l3 3h8v12H3z" />}</svg></span>;
 }
 // The administration: an office service for admins only (the shell refuses everyone else, RMS too); the section is
-// ?section= of the page: the users (by default), the positions, the roles, the tasks, the shops, the regions, the files.
+// ?section= of the page: the users (by default), the positions, the roles, the tasks, the shops, the regions, the goods
+// (the product hierarchy of 1C), the files.
 export function AdminPage() {
  const param = useSearchParams().get("section");
  const section: AdminSection = adminSections.includes(param as AdminSection) ? param as AdminSection : "users";
  return <ManagerShell active={section} title="Администрирование">{() => <div className="admin-page manager-content admin-service">
-  {section === "shops" ? <StoreManager /> : section === "regions" ? <RegionManager /> : section === "tasks" ? <TaskManager /> : section === "files" ? <FileManager />
+  {section === "shops" ? <StoreManager /> : section === "regions" ? <RegionManager /> : section === "products" ? <ProductCatalog /> : section === "tasks" ? <TaskManager /> : section === "files" ? <FileManager />
    : <PersonnelManager key={section} kind={section === "roles" ? "roles" : section === "positions" ? "positions" : "users"} />}
  </div>}</ManagerShell>;
 }

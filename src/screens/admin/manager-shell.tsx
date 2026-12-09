@@ -34,6 +34,7 @@ const icons = {
  positions: "<rect x=\"3\" y=\"7\" width=\"18\" height=\"13\" rx=\"2\"/><path d=\"M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18\"/>",
  roles: "<circle cx=\"8\" cy=\"15\" r=\"4\"/><path d=\"M10.8 12.2 20 3M16 7l3 3M14 9l2 2\"/>",
  regions: "<path d=\"M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z\"/><circle cx=\"12\" cy=\"9\" r=\"2.5\"/>",
+ products: "<path d=\"M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10\"/><path d=\"M7.5 5l9 4\"/>",
 } as const;
 const glyphs = {
  shield: "<path d=\"M12 3 4 6v6c0 4 4 7 8 9 4-2 8-5 8-9V6Z\"/><circle cx=\"12\" cy=\"10\" r=\"2.5\"/><path d=\"M8 16c.6-2.7 7.4-2.7 8 0\"/>",
@@ -61,7 +62,7 @@ export const planSections = ["plans", "planLog"] as const;
 export type PlanSection = typeof planSections[number];
 // The administration lives on /admin: the users by default, the other sections by ?section= (as in the prototype: the
 // access, the directories, the system).
-export const adminSections = ["users", "positions", "roles", "tasks", "shops", "regions", "files"] as const;
+export const adminSections = ["users", "positions", "roles", "tasks", "shops", "regions", "products", "files"] as const;
 export type AdminSection = typeof adminSections[number];
 // app: the application the roles open it by (admins open all; given to the roles in the administration); adminOnly: for
 // admins only (the administration). RMS checks it too.
@@ -83,7 +84,7 @@ const services: Service[] = [
   { key: "users", label: "Пользователи", href: "/admin", group: "Доступ" }, { key: "positions", label: "Должности", href: "/admin?section=positions" },
   { key: "roles", label: "Роли", href: "/admin?section=roles" },
   { key: "tasks", label: "Задания", href: "/admin?section=tasks", group: "Справочники" }, { key: "shops", label: "Магазины", href: "/admin?section=shops" },
-  { key: "regions", label: "Регионы", href: "/admin?section=regions" },
+  { key: "regions", label: "Регионы", href: "/admin?section=regions" }, { key: "products", label: "Товары", href: "/admin?section=products" },
   { key: "files", label: "Файлы", href: "/admin?section=files", group: "Система" }] },
 ];
 // The services the user opens: all for admins, the applications of the roles for the staff.
