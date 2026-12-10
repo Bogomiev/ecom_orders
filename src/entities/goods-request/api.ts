@@ -1,0 +1,17 @@
+import { authenticatedFetch } from "@/shared/api/auth";
+import type { GoodsRequest } from "./model";
+
+// The requests of the stores (RMS opens them to the roles given «АРМ товароведа» and the admins). A request already
+// decided by someone else answers 409.
+async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+ const response = await authenticatedFetch(`/api/rms/${path}`, { method, ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) });
+ const data = await response.json().catch(() => ({}));
+ if (!response.ok) throw new Error(response.status === 409 ? "Заявку уже решили — список обновлён" : response.status === 404 ? "Заявка не найдена" : data.messages?.join("\n") || "Ошибка RMS");
+ return data.data;
+}
+export const loadGoodsRequests = () => request<GoodsRequest[]>("goods_requests");
+export const approveGoodsRequest = (id: number, discount: number | null, message: string) => request<GoodsRequest>(`goods_requests/${id}/approve`, "PUT", { discount, message });
+export const rejectGoodsRequest = (id: number, message: string) => request<GoodsRequest>(`goods_requests/${id}/reject`, "PUT", { message });
+export const checkGoodsRequest = (id: number) => request<GoodsRequest>(`goods_requests/${id}/check`, "PUT");
+// Cancels the approval (automatic or not): the request is pending again and waits for the office.
+export const revokeGoodsRequest = (id: number) => request<GoodsRequest>(`goods_requests/${id}/revoke`, "PUT");

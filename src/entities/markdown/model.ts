@@ -1,20 +1,25 @@
-// Markdowns (уценка): a position is a batch — a product and its production date in a store. RMS approves a batch
-// automatically after a while with a fixed discount; the store is not told so: the screens show only «На согласовании»
-// and «Согласована». Dates are YYYY-MM-DD, moments YYYY-MM-DDTHH:MM:SS (the RMS timezone).
-export type MarkdownStatus = "pending" | "approved" | "done";
+// Markdowns (уценка): a position is a batch — a product and its production date in a store. The office approves (with a
+// discount) or rejects a batch in «АРМ товароведа»; nobody deciding, RMS approves it automatically after a while with a
+// fixed discount — the store is not told so. Dates are YYYY-MM-DD, moments YYYY-MM-DDTHH:MM:SS (the RMS timezone).
+// kind: the same table keeps the returns and the write-offs of the stores (the store list has markdowns only);
+// decision: the message of the office to the store.
+export type MarkdownStatus = "pending" | "approved" | "rejected" | "done";
 export type Markdown = {
  id: number; store_id: string; store_code: string; store_name: string; product_id: string; code: string; name: string; barcode: string;
  is_weight: boolean; price: string | null; quantity: number; produced: string; expires: string; shelf_life: string; comment: string;
  status: MarkdownStatus; discount: number | null;
  created_by: string; created_at: string; status_by: string; status_at: string; photos: string[];
+ kind: "markdown" | "return" | "writeoff"; reason: string; decision: string; checked_by: string; checked_at: string;
+ // manual: the office cancelled its approval — it waits for the office, RMS does not approve it automatically.
+ manual?: boolean;
 };
 export type MarkdownInput = { store_id: string; product_id: string; quantity: number; produced: string; expires: string; shelf_life: string; comment: string };
 export type MarkdownProduct = { id: string; code: string; name: string; barcode: string; is_weight: boolean; price: string | null; quantity: number };
 
-export const statusLabels: Record<MarkdownStatus, string> = { pending: "На согласовании", approved: "Согласована", done: "Завершена" };
-// The store list: statuses in this order, finished ones are those of today.
-export const storeStatusOrder: MarkdownStatus[] = ["pending", "approved", "done"];
-export const storeChipLabels: Record<MarkdownStatus, string> = { pending: "На согласовании", approved: "Согласованы", done: "Завершены сегодня" };
+export const statusLabels: Record<MarkdownStatus, string> = { pending: "На согласовании", approved: "Согласована", rejected: "Отклонена", done: "Завершена" };
+// The store list: statuses in this order, rejected and finished ones are those of today.
+export const storeStatusOrder: MarkdownStatus[] = ["pending", "approved", "rejected", "done"];
+export const storeChipLabels: Record<MarkdownStatus, string> = { pending: "На согласовании", approved: "Согласованы", rejected: "Отклонены сегодня", done: "Завершены сегодня" };
 export const maxComment = 1000;
 
 const DAY = 864e5;
@@ -79,7 +84,7 @@ export function discountedPrice(price: number, discount: number) {
 export type MarkdownView = { group: "status" | "product"; sort: "produced" | "expires"; dir: 1 | -1 };
 export const defaultView: MarkdownView = { group: "status", sort: "expires", dir: 1 };
 export function statusCounts(list: Pick<Markdown, "status">[]) {
- const counts: Record<MarkdownStatus, number> = { pending: 0, approved: 0, done: 0 };
+ const counts: Record<MarkdownStatus, number> = { pending: 0, approved: 0, rejected: 0, done: 0 };
  for (const v of list) counts[v.status]++;
  return counts;
 }

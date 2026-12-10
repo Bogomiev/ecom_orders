@@ -71,3 +71,18 @@ it("allows documents and product information without a store for admins and matc
  expect(canViewWithStore(user("documents"), "documents", false)).toBe(true);
  expect(canViewWithStore(user("products"), "documents", false)).toBe(false);
 });
+
+it("opens the services of the store by the application «Магазин» of a role and by the roles it replaced", () => {
+ const withApps = (...roles: [string, string[]][]): User => ({role:"seller",position:2,roles:roles.map(([name,apps],id)=>({id,name,apps}))});
+ for (const service of ["orders", "product", "receipts", "distribution", "documents"] as const) {
+  expect(canView(withApps(["store", ["store"]]), service)).toBe(true);
+  // Any role given «Магазин» opens them; the role «Магазин» with it taken away does not.
+  expect(canView(withApps(["kassa", ["store"]]), service)).toBe(true);
+  expect(canView(withApps(["store", []], ["marketing", ["stoppers"]]), service)).toBe(false);
+ }
+ expect(canView(withApps(["store", ["store"]]), "admin")).toBe(false);
+ expect(canView(withApps(["store", ["store"]]), "cash_collection")).toBe(false);
+ // A user signed in before the roles were merged keeps the services of the old roles.
+ expect(canView(user("goods-receipts"), "receipts")).toBe(true);
+ expect(canView(user("goods-receipts"), "orders")).toBe(false);
+});

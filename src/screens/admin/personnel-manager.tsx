@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { authenticatedFetch } from "@/shared/api/auth";
-import { OFFICE_APP_NAMES, OFFICE_APPS, type OfficeApp } from "@/shared/lib/permissions";
+import { OFFICE_APP_NAMES, OFFICE_APPS, STORE_APP, type OfficeApp } from "@/shared/lib/permissions";
 import { AdminDialog as Dialog, RefreshButton, SaveActions, shouldCloseAfterSave } from "./admin-controls";
 import { OfficeAppIcon } from "./manager-shell";
 
@@ -9,23 +9,31 @@ import { OfficeAppIcon } from "./manager-shell";
 // office applications it opens (the administration is for the admins, not given by a role).
 type Role = { id: number; name: string; title?: string; description?: string; apps?: string[] };
 type StoreFlags = { seller_selection_available: boolean; store_selection_available: boolean; store_selection_required: boolean };
+// A position: name — its code (RMS knows the admin position by it), title — for people.
 type Position = Role & StoreFlags & { roles: Role[] };
 type User = Role & StoreFlags & { user_token: string; isAdmin: boolean; position: number | null; position_name: string | null; login_blocked_until: string | null; roles?: Role[] };
 type Kind = "roles" | "positions" | "users";
 type Entry = Role | Position | User;
-// The codes the site and RMS act on (the services of the store, the administration); a new role takes its own code.
-const ROLE_NAMES = ["admin", "orders", "products", "documents", "goods-receipts", "goods-distribution", "cash-collection", "manager"] as const;
+// The codes the site and RMS act on: the administration, the services of the store («Магазин»), the cash collection,
+// «Стопперы» (marketing); a new role takes its own code.
+const ROLE_NAMES = ["admin", "store", "cash-collection", "marketing"] as const;
 const ROLE_CODE = /^[a-z][a-z0-9-]{1,49}$/;
 const roleLabel = (r: Role) => r.title ? `${r.title} (${r.name})` : r.name;
-const appNames = (r: Role) => (r.apps ?? []).map(a => OFFICE_APP_NAMES[a as OfficeApp] ?? a).join(", ");
-const roleApps = (r: Role) => OFFICE_APPS.filter(a => r.apps?.includes(a));
+// The name of a role or a position for people: its title, else its code.
+const titleOf = (r: Role) => r.title?.trim() || r.name;
+// The applications a role gives: «Магазин» (the services of the store on the home page) and the office applications.
+const ROLE_APPS = [STORE_APP, ...OFFICE_APPS] as const;
+type RoleApp = typeof ROLE_APPS[number];
+const ROLE_APP_NAMES: Record<RoleApp, string> = { [STORE_APP]: "Магазин", ...OFFICE_APP_NAMES };
+const appNames = (r: Role) => (r.apps ?? []).map(a => ROLE_APP_NAMES[a as RoleApp] ?? a).join(", ");
+const roleApps = (r: Role) => ROLE_APPS.filter(a => r.apps?.includes(a));
 // The applications of a role: the icons as in the panel with the names; the admin role opens all of them and the
 // administration.
 function RoleApps({ role, short }: { role: Role; short?: boolean }) {
- if (role.name === "admin") return <span className="role-app-list" title="Все приложения и Администрирование">{[...OFFICE_APPS, "admin" as const].map(a => <OfficeAppIcon key={a} app={a} />)}{!short && <span className="role-app-note">все, с Администрированием</span>}</span>;
+ if (role.name === "admin") return <span className="role-app-list" title="Все приложения и Администрирование">{[...ROLE_APPS, "admin" as const].map(a => <OfficeAppIcon key={a} app={a} />)}{!short && <span className="role-app-note">все, с Администрированием</span>}</span>;
  const apps = roleApps(role);
  if (!apps.length) return short ? null : <>—</>;
- return <span className="role-app-list" title={appNames(role)}>{apps.map(a => short ? <OfficeAppIcon key={a} app={a} /> : <span key={a} className="role-app"><OfficeAppIcon app={a} />{OFFICE_APP_NAMES[a]}</span>)}</span>;
+ return <span className="role-app-list" title={appNames(role)}>{apps.map(a => short ? <OfficeAppIcon key={a} app={a} /> : <span key={a} className="role-app"><OfficeAppIcon app={a} />{ROLE_APP_NAMES[a]}</span>)}</span>;
 }
 const labels: Record<Kind,string> = { roles: "Роли", positions: "Должности", users: "Пользователи" };
 async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
@@ -53,13 +61,16 @@ export function PersonnelManager({ kind }: { kind: Kind }) {
  const [removing,setRemoving] = useState<Entry | null>(null);
  const [busy,setBusy] = useState(false);
  const [link,setLink] = useState<User | null>(null);
+ const [query,setQuery] = useState("");
  const reload = useCallback(() => {setLoading(true);setVersion(v=>v+1);},[]);
  useEffect(()=>{
   let active=true;
   Promise.all([list<Role>("roles"),list<Position>("positions"),list<User>("users")]).then(([r,p,u])=>{if(active){setRoles(r);setPositions(p);setUsers(u);setError("");}}).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});
   return ()=>{active=false;};
  },[version]);
- const entries: Entry[] = kind==="roles" ? roles : kind==="positions" ? positions : users;
+ // The users found by the name.
+ const q = query.trim().toLocaleLowerCase("ru");
+ const entries: Entry[] = kind==="roles" ? roles : kind==="positions" ? positions : q ? users.filter(u=>u.name.toLocaleLowerCase("ru").includes(q)) : users;
  async function edit(entry:Entry) {
   setBusy(true); setError("");
   try {setEditor({kind,entry:await request<Entry>(`${kind}/${entry.id}`)});} catch(e){setError((e as Error).message);} finally{setBusy(false);}
@@ -70,11 +81,12 @@ export function PersonnelManager({ kind }: { kind: Kind }) {
  }
  return <div className="admin-panel"><header className="admin-section-header"><h2 className="admin-section-title">{labels[kind]}</h2><div className="admin-actions"><button className="primary" disabled={loading || busy} onClick={()=>setEditor({kind})}>Создать</button><RefreshButton disabled={loading} onClick={reload} /></div></header>
  
+ {kind==="users" && <div className="personnel-search"><input type="search" aria-label="Поиск пользователя по имени" placeholder="Поиск по имени" value={query} onChange={e=>setQuery(e.target.value)} />{q && <span>Найдено: {entries.length} из {users.length}</span>}</div>}
  {error && <p role="alert" className="admin-error">{error}</p>}
- {loading ? <p role="status">Загрузка…</p> : <div className="files-table-wrap admin-scroll-table" role="region" aria-label={`Список: ${labels[kind]}`} tabIndex={0}><table className={`files-table personnel-table ${kind === "users" ? "personnel-users" : kind === "roles" ? "personnel-roles" : ""}`}><thead><tr><th>Идентификатор</th><th>{kind==="roles" ? "Код" : "Имя"}</th>{kind==="roles" && <><th>Название</th><th>Приложения</th><th>В должностях</th></>}{kind==="positions" && <><th>Роли</th><th>Доступен выбор продавца</th><th>Доступен выбор магазина</th><th>Выбор магазина обязателен</th></>}{kind==="users" && <><th>Токен</th><th>Админ</th><th>Должность</th><th>Заблокирован до</th></>}<th>Действия</th></tr></thead><tbody>{entries.map(entry=><tr key={entry.id}><td>{entry.id}</td><td><button type="button" className="personnel-name-link" disabled={busy} onClick={()=>void edit(entry)}>{entry.name}</button></td>{kind==="roles" && <><td>{(entry as Role).title || "—"}</td><td><RoleApps role={entry as Role} /></td><td>{positions.filter(p=>p.roles.some(r=>r.id===entry.id)).map(p=>p.name).join(", ") || "—"}</td></>}{kind==="positions" && <><td>{(entry as Position).roles.map(r=>roles.find(v=>v.id===r.id)?.title || r.name).join(", ")}</td><td><input type="checkbox" aria-label="Доступен выбор продавца" checked={(entry as Position).seller_selection_available} disabled /></td><td><input type="checkbox" aria-label="Доступен выбор магазина" checked={(entry as Position).store_selection_available} disabled /></td><td><input type="checkbox" aria-label="Выбор магазина обязателен" checked={(entry as Position).store_selection_required} disabled /></td></>}{kind==="users" && <><td>{(entry as User).user_token}</td><td><input type="checkbox" aria-label={`Админ: ${entry.name}`} checked={(entry as User).isAdmin} disabled /></td><td>{(entry as User).position_name ?? "—"}</td><td>{(entry as User).login_blocked_until ? new Date((entry as User).login_blocked_until!).toLocaleString("ru-RU") : "—"}</td></>}<td><div className="admin-actions">{kind==="users" && <button className="row-action" aria-label={`Получить ссылку: ${entry.name}`} title="Получить ссылку" disabled={busy} onClick={()=>setLink(entry as User)}><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" /><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" /></svg></button>}<button className="row-action" aria-label={`Изменить ${entry.name}`} title="Изменить" disabled={busy} onClick={()=>void edit(entry)}><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m15 5 4 4M4 20l5-1L20 8a2.8 2.8 0 0 0-4-4L5 15z" /></svg></button><button className="row-action danger" aria-label={`Удалить ${entry.name}`} title="Удалить" disabled={busy} onClick={()=>{setError("");setRemoving(entry);}}><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="m6 6 12 12M18 6 6 18" /></svg></button></div></td></tr>)}</tbody></table>{!entries.length && <p>Нет записей</p>}</div>}
+ {loading ? <p role="status">Загрузка…</p> : <div className="files-table-wrap admin-scroll-table" role="region" aria-label={`Список: ${labels[kind]}`} tabIndex={0}><table className={`files-table personnel-table ${kind === "users" ? "personnel-users" : kind === "roles" ? "personnel-roles" : ""}`}><thead><tr><th>Идентификатор</th><th>{kind==="users" ? "Имя" : "Название"}</th>{kind==="roles" && <><th>Код</th><th>Приложения</th><th>В должностях</th></>}{kind==="positions" && <><th>Код</th><th>Роли</th><th>Доступен выбор продавца</th><th>Доступен выбор магазина</th><th>Выбор магазина обязателен</th></>}{kind==="users" && <><th>Токен</th><th>Админ</th><th>Должность</th><th>Заблокирован до</th></>}<th>Действия</th></tr></thead><tbody>{entries.map(entry=><tr key={entry.id}><td>{entry.id}</td><td><button type="button" className="personnel-name-link" disabled={busy} onClick={()=>void edit(entry)}>{kind==="users" ? entry.name : titleOf(entry)}</button></td>{kind==="roles" && <><td><code>{entry.name}</code></td><td><RoleApps role={entry as Role} /></td><td>{positions.filter(p=>p.roles.some(r=>r.id===entry.id)).map(titleOf).join(", ") || "—"}</td></>}{kind==="positions" && <><td><code>{entry.name}</code></td><td>{(entry as Position).roles.map(r=>roles.find(v=>v.id===r.id)?.title || r.name).join(", ")}</td><td><input type="checkbox" aria-label="Доступен выбор продавца" checked={(entry as Position).seller_selection_available} disabled /></td><td><input type="checkbox" aria-label="Доступен выбор магазина" checked={(entry as Position).store_selection_available} disabled /></td><td><input type="checkbox" aria-label="Выбор магазина обязателен" checked={(entry as Position).store_selection_required} disabled /></td></>}{kind==="users" && <><td>{(entry as User).user_token}</td><td><input type="checkbox" aria-label={`Админ: ${entry.name}`} checked={(entry as User).isAdmin} disabled /></td><td>{(entry as User).position_name ?? "—"}</td><td>{(entry as User).login_blocked_until ? new Date((entry as User).login_blocked_until!).toLocaleString("ru-RU") : "—"}</td></>}<td><div className="admin-actions">{kind==="users" && <button className="row-action" aria-label={`Получить ссылку: ${entry.name}`} title="Получить ссылку" disabled={busy} onClick={()=>setLink(entry as User)}><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" /><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" /></svg></button>}<button className="row-action" aria-label={`Изменить ${kind==="users" ? entry.name : titleOf(entry)}`} title="Изменить" disabled={busy} onClick={()=>void edit(entry)}><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m15 5 4 4M4 20l5-1L20 8a2.8 2.8 0 0 0-4-4L5 15z" /></svg></button><button className="row-action danger" aria-label={`Удалить ${kind==="users" ? entry.name : titleOf(entry)}`} title="Удалить" disabled={busy} onClick={()=>{setError("");setRemoving(entry);}}><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="m6 6 12 12M18 6 6 18" /></svg></button></div></td></tr>)}</tbody></table>{!entries.length && <p>{q && kind==="users" ? "Никого не нашли" : "Нет записей"}</p>}</div>}
  {editor && <PersonnelEditor key={`${editor.kind}-${editor.entry?.id ?? "new"}`} {...editor} roles={roles} positions={positions} onClose={()=>setEditor(null)} onSaved={close=>{if(close)setEditor(null);reload();}} />}
  {link && <LoginLinkDialog user={link} onClose={()=>setLink(null)} />}
- {removing && <Dialog actions={<button className="danger" disabled={busy} onClick={()=>void remove()}>Удалить</button>} closeDisabled={busy} title={<>Удалить «{removing.name}»?</>} ariaLabel="Удаление записи" className="admin-dialog" onClose={()=>{if(!busy)setRemoving(null);}}><p>Удаление необратимо. Если запись используется в базе, RMS запретит удаление.</p>{error && <p role="alert" className="admin-error">{error}</p>}</Dialog>}
+ {removing && <Dialog actions={<button className="danger" disabled={busy} onClick={()=>void remove()}>Удалить</button>} closeDisabled={busy} title={<>Удалить «{kind==="users" ? removing.name : titleOf(removing)}»?</>} ariaLabel="Удаление записи" className="admin-dialog" onClose={()=>{if(!busy)setRemoving(null);}}><p>Удаление необратимо. Если запись используется в базе, RMS запретит удаление.</p>{error && <p role="alert" className="admin-error">{error}</p>}</Dialog>}
  </div>;
 }
 function localDate(value: string | null | undefined) {
@@ -99,6 +111,7 @@ function PersonnelEditor({kind,entry:initialEntry,roles,positions,onClose,onSave
  const [password,setPassword]=useState("");
  const role=entry as Role | undefined;
  const [roleName,setRoleName]=useState(role?.title ?? "");
+ const [positionTitle,setPositionTitle]=useState((entry as Position | undefined)?.title ?? "");
  const [description,setDescription]=useState(role?.description ?? "");
  const [apps,setApps]=useState<string[]>(role?.apps ?? []);
  const [passwordOpen,setPasswordOpen]=useState(false);
@@ -106,7 +119,7 @@ function PersonnelEditor({kind,entry:initialEntry,roles,positions,onClose,onSave
  const [error,setError]=useState("");
  const adminPosition=positions.find(p=>p.name==="admin");
  function changeAdmin(value:boolean){
-  if(value && !adminPosition){setError("Сначала создайте должность admin");return;}
+  if(value && !adminPosition){setError("Сначала создайте должность с кодом admin");return;}
   setAdmin(value);setPosition(value ? adminPosition!.id : position===adminPosition?.id ? null : position);
  }
  async function save(e:FormEvent){
@@ -119,28 +132,31 @@ function PersonnelEditor({kind,entry:initialEntry,roles,positions,onClose,onSave
    const adminRole=roles.find(r=>r.name==="admin");
    const roleIDs=adminRole && selected.includes(adminRole.id) ? [adminRole.id] : selected;
    if(kind==="users" && !entry && !password)throw new Error("Установите ПИН-код нового пользователя");
-   const body=kind==="roles" ? {name:name.trim(),title:roleName,description,apps:OFFICE_APPS.filter(a=>apps.includes(a))} : kind==="positions" ? {name,role_ids:roleIDs,seller_selection_available:sellerAvailable,store_selection_available:storeAvailable,store_selection_required:storeRequired} : {name,user_token:token,is_admin:admin,position,login_blocked_until:blocked ? new Date(blocked).toISOString() : null,...(password ? {password} : {})};
+   const body=kind==="roles" ? {name:name.trim(),title:roleName,description,apps:ROLE_APPS.filter(a=>apps.includes(a))} : kind==="positions" ? {name:name.trim(),title:positionTitle.trim(),role_ids:roleIDs,seller_selection_available:sellerAvailable,store_selection_available:storeAvailable,store_selection_required:storeRequired} : {name,user_token:token,is_admin:admin,position,login_blocked_until:blocked ? new Date(blocked).toISOString() : null,...(password ? {password} : {})};
    const saved=await request<Entry>(`${kind}${entry ? `/${entry.id}` : ""}`,entry ? "PUT" : "POST",body);
    setEntry(saved);setPassword("");onSaved(close);
   }catch(e){setError((e as Error).message);}finally{setBusy(false);}
  }
- const title = entry ? `${entry.name} (ID: ${entry.id})` : "Новый";
+ const title = entry ? `${kind==="users" ? entry.name : titleOf(entry)} (ID: ${entry.id})` : "Новый";
  return <><Dialog closeDisabled={busy} ariaLabel={title} actions={<SaveActions form={formID} busy={busy} />} className="admin-dialog" onClose={()=>{if(!busy)onClose();}}><form id={formID} onSubmit={save}><fieldset disabled={busy}>
  {kind==="roles" ? <>
+  <label>Название<input maxLength={100} value={roleName} onChange={e=>setRoleName(e.target.value)} placeholder="Например, Территориальный управляющий" /></label>
   <label>Код<input required maxLength={50} list={`${formID}-codes`} autoComplete="off" spellCheck={false} value={name} onChange={e=>setName(e.target.value)} placeholder="latin-code" /><small>Код, по которому роль знают сайт и RMS: {ROLE_NAMES.join(", ")} — работают как раньше; новая роль — свой код.</small></label>
   <datalist id={`${formID}-codes`}>{ROLE_NAMES.filter(value=>!roles.some(r=>r.name===value && r.id!==entry?.id)).map(value=><option key={value} value={value} />)}</datalist>
-  <label>Название<input maxLength={100} value={roleName} onChange={e=>setRoleName(e.target.value)} placeholder="Например, Территориальный управляющий" /></label>
   <label>Описание<textarea maxLength={500} rows={2} value={description} onChange={e=>setDescription(e.target.value)} /></label>
   <div className="role-apps"><p>Доступ к приложениям</p>
    {name.trim()==="admin" ? <p className="role-apps-note">Роль admin даёт права администратора: все приложения и Администрирование.</p> : <>
-    {OFFICE_APPS.map(app=><label key={app}><input type="checkbox" checked={apps.includes(app)} onChange={e=>setApps(e.target.checked ? [...apps,app] : apps.filter(a=>a!==app))} /><OfficeAppIcon app={app} />{OFFICE_APP_NAMES[app]}</label>)}
+    {ROLE_APPS.map(app=><label key={app}><input type="checkbox" checked={apps.includes(app)} onChange={e=>setApps(e.target.checked ? [...apps,app] : apps.filter(a=>a!==app))} /><OfficeAppIcon app={app} />{ROLE_APP_NAMES[app]}{app===STORE_APP && <small>интернет-заказы, товары, документы, приёмка и распределение</small>}</label>)}
     <p className="role-apps-note">Приложение откроется целиком у всех, чья должность включает эту роль. Администрирование — только для администраторов (флажок «Админ» у пользователя).</p>
    </>}
   </div>
+ </> : kind==="positions" ? <>
+  <label>Название<input maxLength={100} value={positionTitle} onChange={e=>setPositionTitle(e.target.value)} placeholder="Например, Продавец" /></label>
+  <label>Код<input required maxLength={255} autoComplete="off" spellCheck={false} value={name} onChange={e=>setName(e.target.value)} /><small>Код должности: по коду admin RMS узнаёт должность администратора, поэтому коды существующих должностей лучше не менять.</small></label>
  </> : <label>Имя<input required maxLength={255} value={name} onChange={e=>setName(e.target.value)} /></label>}
  {kind==="positions" && <><label><input type="checkbox" checked={sellerAvailable} onChange={e=>setSellerAvailable(e.target.checked)} />Доступен выбор продавца</label><label><input type="checkbox" checked={storeAvailable} onChange={e=>{setStoreAvailable(e.target.checked);if(!e.target.checked)setStoreRequired(false);}} />Доступен выбор магазина</label><label><input type="checkbox" checked={storeRequired} onChange={e=>{setStoreRequired(e.target.checked);if(e.target.checked)setStoreAvailable(true);}} />Выбор магазина обязателен</label></>}
  {kind==="positions" && <div><p>Роли</p>{roles.map(r=><label key={r.id}><input type="checkbox" checked={selected.includes(r.id)} onChange={e=>setSelected(e.target.checked ? r.name==="admin" ? [r.id] : [...selected.filter(id=>roles.find(v=>v.id===id)?.name!=="admin"),r.id] : selected.filter(id=>id!==r.id))} />{roleLabel(r)}<RoleApps role={r} short /></label>)}</div>}
- {kind==="users" && <><label>Токен<input required maxLength={255} autoComplete="off" value={token} onChange={e=>setToken(e.target.value)} /></label><label><input type="checkbox" checked={admin} onChange={e=>changeAdmin(e.target.checked)} />Админ</label><label>Должность<select value={position ?? ""} onChange={e=>{const id=e.target.value ? Number(e.target.value) : null;setPosition(id);setAdmin(positions.find(p=>p.id===id)?.name==="admin");}}><option value="">Не назначена</option>{positions.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><p>Роли: {positions.find(p=>p.id===position)?.roles.map(r=>roleLabel(roles.find(v=>v.id===r.id) ?? r)).join(", ") || "—"}</p><label><input type="checkbox" checked={selectedPosition?.seller_selection_available ?? false} disabled />Доступен выбор продавца</label><label><input type="checkbox" checked={selectedPosition?.store_selection_available ?? false} disabled />Доступен выбор магазина</label><label><input type="checkbox" checked={selectedPosition?.store_selection_required ?? false} disabled />Выбор магазина обязателен</label><label>Заблокирован до<input type="datetime-local" value={blocked} onChange={e=>setBlocked(e.target.value)} /></label><button type="button" onClick={()=>setPasswordOpen(true)}>Установить ПИН-код</button>{password && <p>Новый ПИН-код будет установлен при сохранении.</p>}</>}
+ {kind==="users" && <><label>Токен<input required maxLength={255} autoComplete="off" value={token} onChange={e=>setToken(e.target.value)} /></label><label><input type="checkbox" checked={admin} onChange={e=>changeAdmin(e.target.checked)} />Админ</label><label>Должность<select value={position ?? ""} onChange={e=>{const id=e.target.value ? Number(e.target.value) : null;setPosition(id);setAdmin(positions.find(p=>p.id===id)?.name==="admin");}}><option value="">Не назначена</option>{positions.map(p=><option key={p.id} value={p.id}>{titleOf(p)}</option>)}</select></label><p>Роли: {positions.find(p=>p.id===position)?.roles.map(r=>roleLabel(roles.find(v=>v.id===r.id) ?? r)).join(", ") || "—"}</p><label><input type="checkbox" checked={selectedPosition?.seller_selection_available ?? false} disabled />Доступен выбор продавца</label><label><input type="checkbox" checked={selectedPosition?.store_selection_available ?? false} disabled />Доступен выбор магазина</label><label><input type="checkbox" checked={selectedPosition?.store_selection_required ?? false} disabled />Выбор магазина обязателен</label><label>Заблокирован до<input type="datetime-local" value={blocked} onChange={e=>setBlocked(e.target.value)} /></label><button type="button" onClick={()=>setPasswordOpen(true)}>Установить ПИН-код</button>{password && <p>Новый ПИН-код будет установлен при сохранении.</p>}</>}
  {error && <p role="alert" className="admin-error">{error}</p>}</fieldset></form></Dialog>
  {passwordOpen && <PasswordDialog onClose={()=>setPasswordOpen(false)} onSet={value=>{setPassword(value);setPasswordOpen(false);}} />}</>;
 }

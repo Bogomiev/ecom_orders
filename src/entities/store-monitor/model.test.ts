@@ -47,6 +47,12 @@ describe("store monitor", () => {
   expect(taskList(s).map(t => t.short_name)).toEqual(["Ценники", "Уценка", "Стопперы", "Инкассация"]);
   expect(taskList(s).map(taskState)).toEqual([{ tone: "w", text: "к печати 9" }, { tone: "w", text: "выполняется" }, { tone: "", text: "не начато" }, { tone: "g", text: "выполнено" }]);
   expect(taskState(task({ service: "price_print", status: "in_progress", pending: 0 }))).toEqual({ tone: "g", text: "всё напечатано" });
+  // «Приёмка»: the receipts shipped to the store not accepted out of all.
+  const receipt = (pending: number, status: MonitorTask["status"]) => task({ name: "Приёмка", short_name: "Приёмка", service: "goods_receipt", status, pending, total: 3 });
+  expect(taskState(receipt(2, "in_progress"))).toEqual({ tone: "w", text: "не принято 2 из 3" });
+  expect(taskState(receipt(0, "completed"))).toEqual({ tone: "g", text: "принято 3" });
+  expect(taskLine(store({ tasks: [receipt(3, "new")] })).text).toBe("Приёмка · не принято 3 из 3");
+  expect(taskLine(store({ tasks: [receipt(0, "completed")] })).tone).toBe("g");
  });
  it("filters and sorts the stores", () => {
   const low = store({ store_id: "low", name: "Б", retail: channel(10_000) });

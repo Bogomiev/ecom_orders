@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import { createEquipmentType, deleteEquipmentType, saveEquipmentType } from "@/entities/equipment-type/api";
-import { changeClass, changeKind, classLabels, draftMode, kindKeys, kindLabels, kindNotes, typeGroups, whyNot, formatAlarm, formatRange, maxCodeLength, maxFrames, maxHintLength, maxTypeNameLength, modeErrors, typeCode, typeColorKeys, typeColors, typeDraft, typeGroup, typeInput, typeSuits, type EquipmentClass, type EquipmentKind, type EquipmentModel, type EquipmentType, type ModeDraft, type TypeDraft } from "@/entities/equipment-type/model";
+import { autoGroup, changeClass, changeKind, classLabels, draftMode, kindKeys, kindLabels, kindNotes, typeGroups, whyNot, formatAlarm, formatRange, maxCodeLength, maxFrames, maxHintLength, maxTypeNameLength, modeErrors, typeCode, typeColorKeys, typeColors, typeDraft, typeGroup, typeInput, typeSuits, type EquipmentClass, type EquipmentKind, type EquipmentModel, type EquipmentType, type ModeDraft, type TypeDraft } from "@/entities/equipment-type/model";
 import { formatTemp, plural, type StorageGroup } from "@/entities/storage-group/model";
 import { Drawer } from "./drawer";
 import { Help, modeFields, ScaleLegend, StorageIconView, TempScale, TypeBadge } from "./equipment-ui";
@@ -47,11 +47,11 @@ export function EquipmentTypes({ types, models, groups, loading, reload }: { typ
  const draft = editor?.draft;
  const draftValues = draft && draft.class !== "none" ? draftMode(draft.mode) : null;
  const errors = draftValues ? modeErrors(draftValues) : [];
- const preview: EquipmentType | null = editor && draft ? { id: editor.type?.id ?? -1, name: draft.name || "Новый тип", kind: draft.kind, class: draft.class, mode: draftValues && !errors.length ? draftValues as EquipmentType["mode"] : editor.type?.mode ?? null, code: draft.code.trim(), color: draft.color, frames: 1, hint: "" } : null;
+ const preview: EquipmentType | null = editor && draft ? { id: editor.type?.id ?? -1, name: draft.name || "Новый тип", kind: draft.kind, class: draft.class, mode: draftValues && !errors.length ? draftValues as EquipmentType["mode"] : editor.type?.mode ?? null, code: draft.code.trim(), color: draft.color, frames: 1, hint: "", icon_group_id: draft.icon } : null;
  // The preview keeps the place of the type in the list and the groups of the form, so its automatic code matches.
  const previewList = !preview ? types : types.some(t => t.id === preview.id) ? types.map(t => t.id === preview.id ? preview : t) : [...types, preview];
  const previewGroups = !preview || !draft ? groups : groups.map(g => ({ ...g, type_ids: draft.groups.includes(g.id) ? [...g.type_ids.filter(id => id !== preview.id), preview.id] : g.type_ids.filter(id => id !== preview.id) }));
- const toggleGroup = (id: number, on: boolean) => setEditor(v => v && { ...v, draft: { ...v.draft, groups: on ? [...v.draft.groups, id] : v.draft.groups.filter(g => g !== id) } });
+ const toggleGroup = (id: number, on: boolean) => setEditor(v => v && { ...v, draft: { ...v.draft, groups: on ? [...v.draft.groups, id] : v.draft.groups.filter(g => g !== id), icon: !on && v.draft.icon === id ? null : v.draft.icon } });
  const defaultOf = editor?.type ? groups.filter(g => g.default_type_id === editor.type?.id) : [];
  const typeModels = editor?.type ? models.filter(v => v.type_id === editor.type?.id) : [];
  const ownModels = typeModels.filter(v => !v.standard);
@@ -97,6 +97,11 @@ export function EquipmentTypes({ types, models, groups, loading, reload }: { typ
      <small className="dim">Товары отмеченных групп можно держать на этом оборудовании. Если группа снята, а тип был у неё по умолчанию, группа останется без типа по умолчанию.</small></div>
     </>}
     <div className="eq-form"><label className="eq-fl"><span>Код</span><input className="eq-inp num" maxLength={maxCodeLength} value={draft.code} placeholder={typeCode({ ...preview, code: "" }, previewList, previewGroups)} onChange={e => update({ code: e.target.value })} /><small>до {maxCodeLength} символов; пусто — номер типа внутри его группы хранения</small></label></div>
+    {draft.kind === "trade" && draft.groups.length > 0 && preview && (() => { const auto = autoGroup(preview, previewGroups), own = groups.filter(g => draft.groups.includes(g.id));
+     return <div className="eq-sec"><span className="eq-sec-t">Иконка</span><div className="eq-icpick" role="radiogroup" aria-label="Иконка группы хранения">
+      <button type="button" role="radio" aria-checked={draft.icon === null} className={`eq-icb auto${draft.icon === null ? " on" : ""}`} title={auto ? `Автоматически: «${auto.name}»` : "Автоматически"} onClick={() => update({ icon: null })}>{auto && <StorageIconView icon={auto.icon} />}авто</button>
+      {own.map(g => <button key={g.id} type="button" role="radio" aria-checked={draft.icon === g.id} className={`eq-icb${draft.icon === g.id ? " on" : ""}`} title={g.name} aria-label={g.name} onClick={() => update({ icon: g.id })}><StorageIconView icon={g.icon} /></button>)}</div>
+      <small className="dim">Иконка одной из отмеченных групп хранения: по ней тип узнают на плане и в списках, внутри её группы нумеруется код. Авто — группа, где тип по умолчанию, иначе первая отмеченная.</small></div>; })()}
     <div className="eq-sec"><span className="eq-sec-t">Цвет</span><div className="eq-icpick" role="radiogroup" aria-label="Цвет">{typeColorKeys.map(key => <button key={key} type="button" role="radio" aria-checked={draft.color === key} className={`eq-colb eq-tc-${key}${draft.color === key ? " on" : ""}`} title={typeColors[key]} aria-label={typeColors[key]} onClick={() => update({ color: key })}><i /></button>)}</div>
      <div className="dim small">Так тип будет выглядеть на плане и в списках: <TypeBadge type={preview} group={typeGroup(preview, previewGroups)} code={typeCode(preview, previewList, previewGroups)} /></div></div>
     <div className="eq-sec"><span className="eq-sec-t">Съёмка через бота</span><div className="eq-form"><label className="eq-fl"><span>Кадров на съёмку</span><input className="eq-inp num" type="number" min={1} max={maxFrames} value={draft.frames} onChange={e => update({ frames: e.target.value })} /></label><label className="eq-fl wide"><span>Подсказка продавцу в боте</span><input className="eq-inp" maxLength={maxHintLength} value={draft.hint} onChange={e => update({ hint: e.target.value })} /></label></div></div>

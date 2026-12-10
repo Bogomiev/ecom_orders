@@ -4,7 +4,8 @@ import { arrangeMarkdowns, batchErrors, batchInput, codeLabel, daysLeftLabel, de
 const row = (patch: Partial<Markdown>): Markdown => ({
  id: 1, store_id: "s", store_code: "001", store_name: "Первая", product_id: "p1", code: "ЦБ-1", name: "Форель", barcode: "4607001000011", is_weight: false, price: "549.00",
  quantity: 6, produced: "2026-11-10", expires: "2026-12-01", shelf_life: "", comment: "", status: "pending", discount: null,
- created_by: "Соколов", created_at: "2026-11-28T10:12:00", status_by: "Соколов", status_at: "2026-11-28T10:12:00", photos: [], ...patch,
+ created_by: "Соколов", created_at: "2026-11-28T10:12:00", status_by: "Соколов", status_at: "2026-11-28T10:12:00", photos: [],
+ kind: "markdown", reason: "", decision: "", checked_by: "", checked_at: "", ...patch,
 });
 
 describe("markdown batch dates", () => {
@@ -74,7 +75,7 @@ describe("markdown list", () => {
  });
  it("filters and counts by status", () => {
   expect(arrangeMarkdowns(list, "pending", defaultView).map(v => v.id)).toEqual([3, 2]);
-  expect(statusCounts(list)).toEqual({ pending: 2, approved: 1, done: 1 });
+  expect(statusCounts(list)).toEqual({ pending: 2, approved: 1, rejected: 0, done: 1 });
  });
 });
 

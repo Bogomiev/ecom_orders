@@ -1,5 +1,5 @@
 // Who may open the office applications (the pages with the side panel): admins all of them; the others — the
-// applications of the roles of their position (given in the administration: «Стопперы» to the manager role as before).
+// applications of the roles of their position (given in the administration: «Стопперы» to the marketing role).
 // The administration is for admins only. RMS checks the same on its side.
 import { userApps } from "../../shared/lib/permissions";
 import type { Role } from "../../shared/api/auth";
@@ -24,7 +24,7 @@ export function serviceRefused(service: OfficeService, state: ManagerState, apps
 // The name in the profile: «Администратор» or the titles of the roles opening applications.
 export function roleTitle(state: ManagerState, roles: readonly Pick<Role, "name" | "title" | "apps">[]) {
  if (state === "admin") return "Администратор";
- return roles.filter(r => userApps({ roles: [r] }).length).map(r => r.title || (r.name === "manager" ? "Менеджер" : r.name)).join(", ");
+ return roles.filter(r => userApps({ roles: [r] }).length).map(r => r.title || (r.name === "marketing" ? "Маркетинг" : r.name === "manager" ? "Менеджер" : r.name)).join(", ");
 }
 
 // Where the button of the services leads: the last opened service when it is still open to the user, otherwise the first

@@ -16,6 +16,10 @@ describe("equipment types", () => {
   const groups = [{ ...caviar, type_ids: [3] }, { ...gastro, default_type_id: 1, type_ids: [1, 4] }, { ...dry, type_ids: [2] }];
   expect(typeGroup(showcase, groups)?.id).toBe(1);
   expect(typeGroup(cabinet, groups)?.id).toBe(2);
+  // The icon chosen by hand wins while the type is allowed for its group.
+  const both = groups.map(g => ({ ...g, type_ids: [...(g.type_ids ?? []), showcase.id] }));
+  expect(typeGroup({ ...showcase, icon_group_id: 2 }, both)?.id).toBe(2);
+  expect(typeGroup({ ...showcase, icon_group_id: 2 }, groups)?.id).toBe(1);
   const types = [cabinet, shelf, showcase, type({ id: 4, mode: { ...cabinet.mode!, hi: 5 } })];
   expect(types.map(t => typeCode(t, types, groups))).toEqual(["1", "1", "1", "2"]);
   expect(typeCode({ ...shelf, code: "СТ" }, types, groups)).toBe("СТ");
@@ -34,11 +38,16 @@ describe("equipment types", () => {
  });
  it("builds the input from the editor form", () => {
   const draft = typeDraft(type({}));
-  expect(typeInput({ ...draft, name: " Новый ", code: " Ш ", groups: [2], mode: { ...draft.mode, set: "1,5", alarm_lo: "" } }, [type({})], null)).toEqual({ input: { name: "Новый", kind: "trade", class: "cool", mode: { set: 1.5, lo: 0, hi: 4, alarm_lo: null, alarm_hi: 6, delay: 30 }, code: "Ш", color: "teal", frames: 2, hint: "", group_ids: [2] } });
+  expect(typeInput({ ...draft, name: " Новый ", code: " Ш ", groups: [2], mode: { ...draft.mode, set: "1,5", alarm_lo: "" } }, [type({})], null)).toEqual({ input: { name: "Новый", kind: "trade", class: "cool", mode: { set: 1.5, lo: 0, hi: 4, alarm_lo: null, alarm_hi: 6, delay: 30 }, code: "Ш", color: "teal", frames: 2, hint: "", group_ids: [2], icon_group_id: null } });
   // Equipment of another class has no temperature mode and no storage groups.
   const furniture = changeKind({ ...draft, groups: [1] }, "furniture");
   expect(typeInput({ ...furniture, name: "Стол" }, [], null)).toMatchObject({ input: { kind: "furniture", class: "none", mode: null, group_ids: [] } });
   expect(typeDraft(type({ id: 4 }), [group({ type_ids: [4] }), group({ id: 2, type_ids: [1] })]).groups).toEqual([1]);
+  // The icon is of a group of the type: a group not checked is no icon.
+  expect(typeInput({ ...draft, groups: [2, 3], icon: 3 }, [], null)).toMatchObject({ input: { icon_group_id: 3 } });
+  expect(typeInput({ ...draft, groups: [2], icon: 3 }, [], null)).toMatchObject({ input: { icon_group_id: null } });
+  expect(changeKind({ ...draft, groups: [2], icon: 2 }, "it")).toMatchObject({ groups: [], icon: null });
+  expect(typeDraft(type({ id: 4, icon_group_id: 2 })).icon).toBe(2);
   expect(typeInput({ ...draft, name: "шкаф" }, [type({})], null)).toEqual({ error: "Тип с таким названием уже есть." });
   expect(typeInput({ ...draft, mode: { ...draft.mode, set: "9" } }, [], null)).toEqual({ error: "Исправьте температурный режим." });
   expect(typeInput({ ...draft, frames: "7" }, [], null)).toHaveProperty("error");
