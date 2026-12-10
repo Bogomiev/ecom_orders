@@ -2,6 +2,7 @@
 
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { Store } from "@/entities/store";
 import {
   getAccessTokenFromLocation,
@@ -15,6 +16,7 @@ import {
 import { getStores } from "@/entities/store/api/get-stores";
 import { getAccessTokenSettings } from "@/entities/store/api/access-token-is-valid";
 import { login, loginByCodeFromLocation, restoreSession, getCurrentUser, AUTH_CHANGED_EVENT, SESSION_EXPIRED_EVENT } from "@/shared/api/auth";
+import { showsOfficeServices } from "@/shared/lib/permissions";
 import { usePageNotifications } from "@/shared/lib/use-page-notifications";
 import { Dialog } from "@/shared/ui/dialog";
 import { PageNotificationStack } from "@/shared/ui/page-notification";
@@ -330,6 +332,7 @@ function StoreSelectorModal({
 
 export function StoreSelector({ triggerContainer, hideTrigger = false }: { triggerContainer?: HTMLElement | null; hideTrigger?: boolean } = {}) {
   const [isOpen, setIsOpen] = useState(false);
+  const router = useRouter();
   const [storeRequired, setStoreRequired] = useState(false);
   const [loginNeeded, setLoginNeeded] = useState(false);
   const [selectionAvailable, setSelectionAvailable] = useState(false);
@@ -461,11 +464,15 @@ export function StoreSelector({ triggerContainer, hideTrigger = false }: { trigg
     if (!/^\d{5}$/.test(pin)) throw new Error("Введите PIN из 5 цифр");
     await login(token, pin);
     const user = getCurrentUser();
+    // A user of a store with office applications too starts from the applications, the store chosen kept for «В магазин»
+    // (the home page asks for a store again when it must have one).
+    const toApps = showsOfficeServices(user) && window.location.pathname === "/";
     setSelectionAvailable(user?.store_selection_available === true);
     setLoginNeeded(false);
     setStoreRequired(Boolean(user?.store_selection_required));
     removeAccessTokenFromLocation();
     if (!store) {
+      if (toApps) { setIsOpen(false); router.replace("/services"); return; }
       setIsOpen(Boolean(getCurrentUser()?.store_selection_required));
       return;
     }
@@ -475,6 +482,7 @@ export function StoreSelector({ triggerContainer, hideTrigger = false }: { trigg
     setStoreAuthorized(true);
     window.localStorage.removeItem(LEGACY_STORAGE_KEY);
     setIsOpen(false);
+    if (toApps) router.replace("/services");
   }
 
   const pickerButton = (

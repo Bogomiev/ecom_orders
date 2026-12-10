@@ -41,7 +41,9 @@
 .pr-add{max-width:280px}
 .pr-fc.pr-col{background:color-mix(in srgb,var(--accent) 10%,var(--panel));border-color:color-mix(in srgb,var(--accent) 35%,var(--line))}
 .pr-fc.pr-col span{color:var(--muted)}
-.pr-mx .pr-scol{background:color-mix(in srgb,var(--accent) 5%,transparent)}
+.pr-mx td.pr-scol{background:color-mix(in srgb,var(--accent) 5%,var(--panel))}
+/* The sticky header stays opaque: the rows scroll under it. */
+.pr-mx th.pr-scol{background:color-mix(in srgb,var(--accent) 8%,var(--panel-2))}
 .pr-own{color:#7B2FB0}
 /* The search of a store to add as a column. */
 .pr-ss{position:relative}

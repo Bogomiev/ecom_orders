@@ -170,3 +170,6 @@ button.mon-open:focus-visible{outline:2px solid var(--accent);outline-offset:2px
 .mon-mine{--good:#2e7a4e;--crit:#dc4444;--crit-soft:color-mix(in srgb,var(--crit) 12%,var(--panel))}
 @media(max-width:640px){.mon-kpi{grid-template-columns:1fr}}
 .mon-t .mon-stc{white-space:normal;max-width:100%;display:grid}.mon-t .mon-stc small{overflow-wrap:anywhere}
+/* The choice of the territorial manager and the owner (next to «Мои»). */
+.mon-pick{max-width:240px}
+.mon-pick.on{border-color:var(--accent);color:var(--accent);font-weight:600}

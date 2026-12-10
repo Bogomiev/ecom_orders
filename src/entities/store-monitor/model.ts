@@ -62,6 +62,17 @@ export function forDay(data: StoreMonitor): StoreMonitor {
 // «Мои магазины»: the favourite stores of the user only.
 export const inScope = (stores: MonitorStore[], scope: MonitorScope, favorites: string[]) =>
  scope === "mine" ? stores.filter(s => favorites.some(id => id.toLowerCase() === s.store_id.toLowerCase())) : stores;
+// The territorial managers or the owners of the stores (the stores directory) with the number of their stores, by name;
+// the stores without one — UNSET, last.
+export const UNSET = "(не указан)";
+export type PersonKey = "tu" | "owner";
+export function peopleOf(stores: MonitorStore[], key: PersonKey): [string, number][] {
+ const counts = stores.reduce((m, s) => m.set(s[key] || UNSET, (m.get(s[key] || UNSET) ?? 0) + 1), new Map<string, number>());
+ return [...counts].sort((a, b) => a[0] === UNSET ? 1 : b[0] === UNSET ? -1 : a[0].localeCompare(b[0], "ru"));
+}
+// The stores of the territorial manager and of the owner chosen ("" — any).
+export const byPeople = (stores: MonitorStore[], tu: string, owner: string) =>
+ stores.filter(s => (!tu || (s.tu || UNSET) === tu) && (!owner || (s.owner || UNSET) === owner));
 // The search of a store: by the name, the code or the address.
 export function searchStores(stores: MonitorStore[], query: string) {
  const q = query.trim().toLocaleLowerCase("ru");
