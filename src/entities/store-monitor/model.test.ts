@@ -1,11 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { cardFacts, specialText, weekHours, hourBars, openedAt, openingSummary, sellerState, storeIssues, storeState, taskBoard, taskList, taskState, searchStores, belowPlan, done, filterStores, forDay, inScope, isFavorite, networkSummary, openTasks, pace, paceTone, sellersOf, sellerTimes, sortStores, taskLine, toggleFavorite, type MonitorSeller, type MonitorStore, type MonitorTask } from "./model";
+import { byPeople, peopleOf, UNSET, cardFacts, specialText, weekHours, hourBars, openedAt, openingSummary, sellerState, storeIssues, storeState, taskBoard, taskList, taskState, searchStores, belowPlan, done, filterStores, forDay, inScope, isFavorite, networkSummary, openTasks, pace, paceTone, sellersOf, sellerTimes, sortStores, taskLine, toggleFavorite, type MonitorSeller, type MonitorStore, type MonitorTask } from "./model";
 
 const channel = (sum: number, count = 0) => ({ sum, count, lines: count * 3 });
 const store = (patch: Partial<MonitorStore>): MonitorStore => ({ store_id: "s", code: "10001", name: "01_Рогожский", address: "", plan: 100_000, retail: channel(0), ecom: channel(0), last_receipt: "", pace: 0.5, tasks: [], ...patch });
 const task = (patch: Partial<MonitorTask>): MonitorTask => ({ name: "Инкассация", short_name: "Инкассация", service: "cash_collection", status: "new", start: "09:00", pending: null, ...patch });
 
 describe("store monitor", () => {
+ it("filters the stores by the territorial manager and the owner", () => {
+  const list = [store({ store_id: "a", tu: "Петров", owner: "СИД" }), store({ store_id: "b", tu: "Белова", owner: "СИД" }), store({ store_id: "c", tu: "Белова", owner: "ИП Чепец" }), store({ store_id: "d" })];
+  expect(peopleOf(list, "tu")).toEqual([["Белова", 2], ["Петров", 1], [UNSET, 1]]);
+  expect(peopleOf(list, "owner")).toEqual([["ИП Чепец", 1], ["СИД", 2], [UNSET, 1]]);
+  const ids = (tu: string, owner: string) => byPeople(list, tu, owner).map(s => s.store_id);
+  expect(ids("", "")).toEqual(["a", "b", "c", "d"]);
+  expect(ids("Белова", "")).toEqual(["b", "c"]);
+  expect(ids("Белова", "СИД")).toEqual(["b"]);
+  expect(ids(UNSET, "")).toEqual(["d"]);
+  expect(ids("", UNSET)).toEqual(["d"]);
+ });
  it("gives the card of a store from the directory", () => {
   const s = store({ status: "opening", status_date: "2026-12-20", format: "dobro", region: "Москва", tu: "Белова Анна", owner: "Партнёр", legal_entity: "ООО «Партнёр»", franchise: true, address: "Троицк",
    hours: [["10:00", "22:00"], ["10:00", "22:00"], ["10:00", "22:00"], ["10:00", "22:00"], ["10:00", "22:00"], ["10:00", "23:00"], null],

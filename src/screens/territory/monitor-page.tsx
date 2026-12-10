@@ -6,7 +6,7 @@ import { loadFavoriteStores, loadStoreCard, loadStoreHours, loadStoreMonitor, sa
 import { cardPatch, fieldErrors, fieldsOf, type StoreCard, type StoreFields } from "@/entities/store-directory/model";
 import {
  cardFacts, specialText, weekHours, hourBars, minutesOf, openedAt, openingSummary, storeIssues, storeState, taskBoard, type StoreHours, type StoreState,
- belowPlan, done, fact, filterStores, forDay, sellerState, taskList, taskState, inScope, isFavorite, networkSummary, openTasks, pace, paceTone, searchStores, sellersOf, sellerTimes, sortStores, taskLine,
+ belowPlan, byPeople, done, fact, filterStores, forDay, peopleOf, UNSET, sellerState, taskList, taskState, inScope, isFavorite, networkSummary, openTasks, pace, paceTone, searchStores, sellersOf, sellerTimes, sortStores, taskLine,
  toggleFavorite, type MonitorDay, type MonitorFilter, type MonitorLayout, type MonitorScope, type MonitorSort, type MonitorStore, type MonitorTask, type StoreMonitor,
 } from "@/entities/store-monitor/model";
 import { millions, rubles, thousands } from "@/entities/sales-plan/model";
@@ -29,7 +29,8 @@ export function MonitorPage() {
 
 // RMS takes the sales from 1C every 30 minutes; the page asks again every minute and on coming back to the window.
 const refreshEvery = 60_000;
-const layoutKey = "territory-layout", scopeKey = "territory-scope";
+const layoutKey = "territory-layout", scopeKey = "territory-scope", tuKey = "territory-tu", ownerKey = "territory-owner";
+const storedText = (key: string) => { if (typeof window === "undefined") return ""; try { return localStorage.getItem(key) ?? ""; } catch { return ""; } };
 const stored = <T extends string>(key: string, values: readonly T[], fallback: T): T => {
  if (typeof window === "undefined") return fallback;
  const v = localStorage.getItem(key) as T | null;
@@ -55,6 +56,11 @@ function Monitor({ section }: { section: "monitor" | "tasks" }) {
  const [picking, setPicking] = useState(false);
  const [version, setVersion] = useState(0);
  const [query, setQuery] = useState("");
+ // The territorial manager and the owner chosen ("" — all), kept in the browser.
+ const [tuPick, setTuPick] = useState(() => storedText(tuKey));
+ const [ownerPick, setOwnerPick] = useState(() => storedText(ownerKey));
+ const pickTu = (v: string) => { setTuPick(v); remember(tuKey, v); };
+ const pickOwner = (v: string) => { setOwnerPick(v); remember(ownerKey, v); };
  const [tasksOf, setTasksOf] = useState<MonitorStore | null>(null);
  const [sellersAt, setSellersAt] = useState<MonitorStore | null>(null);
  const [sheetId, setSheetId] = useState<string | null>(null);
@@ -88,7 +94,10 @@ function Monitor({ section }: { section: "monitor" | "tasks" }) {
  function chooseScope(v: MonitorScope) { setScope(v); if (v === "mine" && favorites !== null && !favorites.length) setPicking(true); }
 
  const all = data?.stores ?? [];
- const stores = inScope(all, scope, mine);
+ const tus = peopleOf(all, "tu"), owners = peopleOf(all, "owner");
+ // A choice no store has any more (the directory changed) shows all of them.
+ const tu = tus.some(([v]) => v === tuPick) ? tuPick : "", owner = owners.some(([v]) => v === ownerPick) ? ownerPick : "";
+ const stores = byPeople(inScope(all, scope, mine), tu, owner);
  const period = data?.day ?? "today", today = period === "today", month = period === "month";
  // The search looks through all the stores, «Мои» or not.
  const found = query.trim() ? searchStores(all, query) : stores;
@@ -111,6 +120,7 @@ function Monitor({ section }: { section: "monitor" | "tasks" }) {
    <p><b>Выручка</b> — чеки магазина и заказы e-com с доставкой на этот день. <b>План дня</b> — из плана магазина на месяц. Полоса — выполнение плана, риска — сколько плана магазин обычно набирает к этому часу (по чекам последних четырёх недель). <b>Вчера</b> — итог дня: процент считается от всего плана дня.</p>
    <p><b>Темп</b> — % плана против обычного к этому часу: не хуже обычного — зелёный, до 85% от обычного — жёлтый, ниже — красный. «Ниже плана» — темп ниже 85%.</p>
    <p><b>Продавцы</b> — кто отметился в магазине (скан бейджа) и во сколько, когда был активен (последнее действие на устройстве магазина) и когда вышел («Выйти»). «Без отметки» — работает без скана бейджа в этот день. В 23:30 все, кто не вышел, выходят автоматически — временем последней активности; на устройстве продавец сбрасывается, утром нужно отсканировать бейдж.</p>
+   <p><b>ТУ и собственник</b> — выбор рядом с «Мои»: плитки, список и задания магазинов считаются только по магазинам этого территориального управляющего и (или) собственника из справочника магазинов. Выбор запоминается в этом браузере.</p>
    <p><b>Мои магазины</b> — звёздочка у магазина или «Настроить». Список хранится у вашего пользователя и одинаков на любом устройстве; в режиме «Мои» плитки и список считаются только по ним.</p>
    <p><b>Статус магазина</b> (сегодня) — по режиму работы из справочника магазинов (особый день его перекрывает) и первым признакам работы: первому чеку или первому скану бейджа. «Не открыт» — время открытия прошло, а признаков работы нет. <b>Проблемы</b>: магазин не открыт, позднее открытие (больше 5 минут), магазин открыт, а продавец не отметился.</p>
    <p><b>Карточка магазина</b> — по нажатию на название: режим, регион и ТУ, проблемы, продажи по часам против плана часа (план дня × обычная доля часа за четыре недели), продавцы и задания. <b>Задания магазинов</b> — в меню слева: каждое задание дня по всем магазинам.</p>
@@ -127,6 +137,11 @@ function Monitor({ section }: { section: "monitor" | "tasks" }) {
     <button type="button" role="radio" aria-checked={scope === "mine"} className={scope === "mine" ? "on" : ""} onClick={() => chooseScope("mine")}><span className="mon-star on">{star}</span>Мои<span className="mon-c">{mine.length}</span></button>
    </div>
    <button type="button" className="eq-btn" disabled={!data || favorites === null} title="Выбрать магазины, которые закреплены за вами" onClick={() => setPicking(true)}>Настроить</button>
+   {tus.length > 1 && <select className={`eq-inp mon-pick${tu ? " on" : ""}`} aria-label="Территориальный управляющий" value={tu} onChange={e => pickTu(e.target.value)}>
+    <option value="">Все ТУ</option>{tus.map(([v, n]) => <option key={v} value={v}>{v === UNSET ? "ТУ не указан" : v} ({n})</option>)}</select>}
+   {owners.length > 1 && <select className={`eq-inp mon-pick${owner ? " on" : ""}`} aria-label="Собственник" value={owner} onChange={e => pickOwner(e.target.value)}>
+    <option value="">Все собственники</option>{owners.map(([v, n]) => <option key={v} value={v}>{v === UNSET ? "Собственник не указан" : v} ({n})</option>)}</select>}
+   {(tu || owner) && <button type="button" className="mon-link" onClick={() => { pickTu(""); pickOwner(""); }}>сбросить</button>}
   </div>
   {data && section === "tasks" && <TaskBoardView stores={found} today={today} month={month} onStore={setSheetId} />}
   {data && section === "monitor" && <>
