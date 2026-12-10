@@ -5,7 +5,10 @@ const taskRoutes: [RegExp, string[]][] = [[/^tasks\/types$/, ["GET"]], [/^tasks\
 const storageGroupRoutes: [RegExp, string[]][] = [[/^storage_groups$/, ["GET", "POST"]], [/^storage_groups\/[1-9]\d*$/, ["PUT", "DELETE"]], [/^storage_groups\/products$/, ["GET", "PUT"]], [/^storage_groups\/hierarchy$/, ["GET", "PUT"]], [/^equipment_types$/, ["GET", "POST"]], [/^equipment_types\/[1-9]\d*$/, ["PUT", "DELETE"]], [/^equipment_models$/, ["GET", "POST"]], [/^equipment_models\/[1-9]\d*$/, ["PUT", "DELETE"]], [/^store_equipment$/, ["GET", "POST"]], [/^store_equipment\/stores$/, ["GET"]], [/^store_equipment\/[1-9]\d*$/, ["PUT", "DELETE"]]];
 const markdownRoutes: [RegExp, string[]][] = [[/^markdowns$/, ["GET", "POST"]], [/^markdowns\/product$/, ["GET"]], [/^markdowns\/[1-9]\d*\/finish$/, ["PUT"]], [/^markdowns\/[1-9]\d*\/photos$/, ["POST"]], [/^markdowns\/photos\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i, ["GET"]],
   // «АРМ товароведа»: the requests of the stores for approval (RMS checks the application of the roles).
-  [/^goods_requests$/, ["GET"]], [/^goods_requests\/[1-9]\d*\/(approve|reject|check|revoke)$/, ["PUT"]]];
+  [/^goods_requests$/, ["GET"]], [/^goods_requests\/[1-9]\d*\/(approve|reject|check|revoke)$/, ["PUT"]],
+  // «АРМ ценообразователя»: the prices of 1C by the pricing models and the stores (RMS checks the application of the roles).
+  [/^pricing\/(models|stores|prices)$/, ["GET"]], [/^pricing\/models\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/, ["PUT"]],
+  [/^pricing\/prices\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\/history$/, ["GET"]]];
 // Sales plans are for admins (RMS checks the role); the sales of a store are for its dashboard; the sales of all the
 // stores are for «Мониторинг магазинов» (admins, RMS checks it).
 const salesRoutes: [RegExp, string[]][] = [[/^sales_plans$/, ["GET"]], [/^sales_plans\/log$/, ["GET"]], [/^sales_plans\/days$/, ["GET", "PUT"]], [/^sales_plans\/generate$/, ["POST"]], [/^sales_plans\/weekdays$/, ["GET"]],[/^sales_plans\/import$/, ["POST"]], [/^sales_plans\/plan$/, ["PUT"]], [/^sales\/store$/, ["GET"]], [/^sales\/stores$/, ["GET"]], [/^sales\/stores\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\/hours$/i, ["GET"]], [/^sales\/stores\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\/card$/i, ["GET", "PUT"]], [/^sales\/rating$/, ["GET"]]];
