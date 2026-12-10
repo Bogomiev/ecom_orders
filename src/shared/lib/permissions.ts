@@ -43,9 +43,9 @@ export function usePermissions() {
 const isAdminUser = (user: User | null) => user?.role === "admin" || (user?.roles ?? []).some(r => r.name === "admin");
 // The office applications a role may open (given to the roles in the administration; the administration itself is for
 // the admins): «Стопперы», «АРМ ТУ», «Оборудование», «Планы продаж».
-export const OFFICE_APPS = ["stoppers", "territory", "equipment", "sales-plans", "merchandiser"] as const;
+export const OFFICE_APPS = ["stoppers", "territory", "equipment", "sales-plans", "merchandiser", "pricing"] as const;
 export type OfficeApp = typeof OFFICE_APPS[number];
-export const OFFICE_APP_NAMES: Record<OfficeApp, string> = { stoppers: "Стопперы", territory: "АРМ ТУ", equipment: "Оборудование", "sales-plans": "Планы продаж", merchandiser: "АРМ товароведа" };
+export const OFFICE_APP_NAMES: Record<OfficeApp, string> = { stoppers: "Стопперы", territory: "АРМ ТУ", equipment: "Оборудование", "sales-plans": "Планы продаж", merchandiser: "АРМ товароведа", pricing: "АРМ ценообразователя" };
 // The office applications of the user: of the roles of the position. A user signed in before RMS sent the applications
 // of the roles (no apps in them) keeps the old rule: the marketing role (manager before) opens «Стопперы». «Магазин» is
 // not an office application (the services of the store on the home page).

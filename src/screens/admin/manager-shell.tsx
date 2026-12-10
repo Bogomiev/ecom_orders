@@ -36,6 +36,8 @@ const icons = {
  regions: "<path d=\"M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z\"/><circle cx=\"12\" cy=\"9\" r=\"2.5\"/>",
  products: "<path d=\"M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10\"/><path d=\"M7.5 5l9 4\"/>",
  requests: "<path d=\"M9 6h11M9 12h11M9 18h11\"/><circle cx=\"4.5\" cy=\"6\" r=\"1\"/><circle cx=\"4.5\" cy=\"12\" r=\"1\"/><circle cx=\"4.5\" cy=\"18\" r=\"1\"/>",
+ prices: "<path d=\"M3 12V4h8l10 10-8 8z\"/><circle cx=\"7.5\" cy=\"8.5\" r=\"1.3\"/>",
+ pricingStores: "<path d=\"M3 9l1.5-5h15L21 9M4 9v11h16V9M3 9h18M9 20v-6h6v6\"/>",
 } as const;
 const glyphs = {
  shield: "<path d=\"M12 3 4 6v6c0 4 4 7 8 9 4-2 8-5 8-9V6Z\"/><circle cx=\"12\" cy=\"10\" r=\"2.5\"/><path d=\"M8 16c.6-2.7 7.4-2.7 8 0\"/>",
@@ -47,6 +49,8 @@ const glyphs = {
  armTu: "<defs><mask id=\"arm-tu-cut\"><rect width=\"24\" height=\"24\" fill=\"#fff\" stroke=\"none\"/><circle cx=\"17\" cy=\"17\" r=\"5.6\" fill=\"#000\" stroke=\"none\"/></mask></defs><g mask=\"url(#arm-tu-cut)\"><path d=\"M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z\"/><path d=\"M9 4v14M15 6v5\"/></g><circle cx=\"17\" cy=\"15.2\" r=\"1.9\"/><path d=\"M13.6 21a3.4 3.4 0 0 1 6.8 0\"/>",
  // «АРМ товароведа»: a box with a magnifier.
  merchandiser: "<path d=\"M2.5 8L10 4l7.5 4v3\"/><path d=\"M2.5 8v8l7.5 4 2-1\"/><path d=\"M2.5 8l7.5 4 7.5-4M10 12v8\"/><circle cx=\"17\" cy=\"16.5\" r=\"3.3\"/><path d=\"M19.4 18.9L22 21.5\"/>",
+ // «АРМ ценообразователя»: a price list with the price «99» (the icon supplied for the app).
+ pricing: "<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M6.5 8h6\"/><text x=\"12.5\" y=\"17.6\" font-size=\"8.5\" font-weight=\"700\" fill=\"currentColor\" stroke=\"none\" text-anchor=\"middle\" font-family=\"Golos Text, Segoe UI, Arial, sans-serif\">99</text>",
  gear: "<path d=\"m9.5 3-.6 2.4-2 .9-2.2-.3-1.5 2.6 1.6 1.8v3.2l-1.6 1.8 1.5 2.6 2.2-.3 2 .9.6 2.4h5l.6-2.4 2-.9 2.2.3 1.5-2.6-1.6-1.8v-3.2l1.6-1.8-1.5-2.6-2.2.3-2-.9L14.5 3Z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
  out: "<path d=\"M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4\"/><path d=\"M10 17l5-5-5-5M15 12H3\"/>",
  sun: "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>",
@@ -86,6 +90,9 @@ const services: Service[] = [
  // «АРМ товароведа» (from the «Уценки, возвраты, списания» prototype): for now only the requests of the stores.
  { key: "merchandiser", name: "АРМ товароведа", note: "Уценки, возвраты, списания", color: "#7B2FB0", icon: glyphs.merchandiser, href: "/merchandiser", app: "merchandiser", items: [
   { key: "requests", label: "Заявки", href: "/merchandiser" }] },
+ // «АРМ ценообразователя» (from the «АРМ ценообразователя» prototype), the operational version: the prices of 1C and the stores.
+ { key: "pricing", name: "АРМ ценообразователя", note: "Цены и торговые точки", color: "#7B2FB0", icon: glyphs.pricing, href: "/pricing", app: "pricing", items: [
+  { key: "prices", label: "Цены", href: "/pricing" }, { key: "pricingStores", label: "Торговые точки", href: "/pricing?section=stores" }] },
  { key: "admin", name: "Администрирование", note: "Пользователи, роли, справочники", color: "#5B4BB7", icon: glyphs.shield, href: "/admin", adminOnly: true, items: [
   { key: "users", label: "Пользователи", href: "/admin", group: "Доступ" }, { key: "positions", label: "Должности", href: "/admin?section=positions" },
   { key: "roles", label: "Роли", href: "/admin?section=roles" },
