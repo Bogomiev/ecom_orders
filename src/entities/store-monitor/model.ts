@@ -4,7 +4,7 @@ import { dateRu, formatName, type DayHours, type SpecialDay } from "../store-dir
 // «Мониторинг магазинов» (from the «АРМ территориального управляющего» prototype): every open store today — its sales
 // against the plan of the day, the receipts and the tasks of the day. RMS gives what it has: no opening hours, staff,
 // incidents or link with the cash desks yet, so those parts of the prototype are not shown.
-export type MonitorTask = { name: string; short_name: string; service: string; status: "new" | "in_progress" | "completed"; start: string; pending: number | null };
+export type MonitorTask = { name: string; short_name: string; service: string; status: "new" | "in_progress" | "completed"; start: string; pending: number | null; total?: number };
 // A seller of the store on the day: in — the time of the badge scanned in first, out — of «Выйти» after the last scan
 // in ("" — still in the store; at 23:30 RMS goes out everyone still in at their last activity), active — of the last
 // action on a device of the store with the seller chosen ("" — none; an RMS before the activity sends none).
@@ -109,6 +109,8 @@ export function pace(s: MonitorStore) {
 export const paceTone = (p: number | null) => p === null ? "" : p >= 1 ? "g" : p >= 0.85 ? "w" : "c";
 export const belowPlan = (s: MonitorStore) => { const p = pace(s); return p !== null && p < 0.85; };
 
+// «Приёмка» (goods_receipt): the receipts shipped to the store — pending of them not accepted out of total.
+const receiptLeft = (t: MonitorTask) => `не принято ${t.pending} из ${t.total ?? t.pending}`;
 // A task is done when completed; «Печать ценников» — when nothing is left to print.
 export const taskDone = (t: MonitorTask) => t.status === "completed" || t.service === "price_print" && t.pending === 0;
 export const openTasks = (s: MonitorStore) => s.tasks.filter(t => !taskDone(t));
@@ -118,7 +120,7 @@ export function taskLine(s: MonitorStore, yesterday = false): { tone: "g" | "w" 
  const left = openTasks(s).sort((a, b) => Number(b.status === "in_progress") - Number(a.status === "in_progress") || a.start.localeCompare(b.start));
  if (!left.length) return { tone: "g", text: `Задания дня выполнены ${s.tasks.length}/${s.tasks.length}`, more: 0 };
  const t = left[0];
- const state = t.service === "price_print" && t.pending ? `к печати ${t.pending}` : t.status === "in_progress" ? "выполняется" : "не начато";
+ const state = t.service === "price_print" && t.pending ? `к печати ${t.pending}` : t.service === "goods_receipt" && t.pending ? receiptLeft(t) : t.status === "in_progress" ? "выполняется" : "не начато";
  return { tone: "w", text: `${t.short_name || t.name} · ${state}`, more: left.length - 1 };
 }
 
@@ -127,9 +129,10 @@ export function taskList(s: MonitorStore) {
  const rank = (t: MonitorTask) => taskDone(t) ? 2 : t.status === "in_progress" ? 0 : 1;
  return [...s.tasks].sort((a, b) => rank(a) - rank(b) || a.start.localeCompare(b.start));
 }
-// The state of a task in the list: «Печать ценников» tells the tags left to print.
+// The state of a task in the list: «Печать ценников» tells the tags left to print, «Приёмка» — the receipts not accepted.
 export function taskState(t: MonitorTask): { tone: "g" | "w" | ""; text: string } {
  if (t.service === "price_print" && t.pending !== null) return t.pending ? { tone: "w", text: `к печати ${t.pending}` } : { tone: "g", text: "всё напечатано" };
+ if (t.service === "goods_receipt" && t.pending !== null) return t.pending ? { tone: "w", text: receiptLeft(t) } : { tone: "g", text: `принято ${t.total ?? ""}`.trim() };
  if (t.status === "completed") return { tone: "g", text: "выполнено" };
  return t.status === "in_progress" ? { tone: "w", text: "выполняется" } : { tone: "", text: "не начато" };
 }

@@ -1,0 +1,42 @@
+/* «АРМ товароведа» → «Заявки»: the parts of the prototype the office screens do not have (the kind of a request, the
+   status chips with counts, the decision and the verdicts); the rest is the layout of the office services. */
+.mr-page{display:grid;gap:16px;min-width:0}
+.mr-page .crit{color:var(--crit)}.mr-page .warn{color:var(--warn)}.mr-page .good{color:var(--good)}
+.eq-tile.c .v{color:var(--crit)}.eq-tile.click.c{background:var(--crit-soft);border-color:transparent}
+.mr-page .eq-tile.on{box-shadow:inset 0 0 0 2px var(--accent)}
+.mr-kind{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:12.5px;color:var(--c)}
+.mr-kind i{width:8px;height:8px;border-radius:50%;background:var(--c);flex:none}
+:root[data-theme="dark"] .mr-kind{color:color-mix(in srgb,var(--c) 55%,#fff)}
+.mr-st{display:inline-flex;gap:4px;flex-wrap:wrap}
+.mr-bar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+.mr-fchips{display:flex;flex-wrap:wrap;gap:6px}
+.mr-fc{font:inherit;font-size:12.5px;display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;text-align:left}
+.mr-fc:hover{border-color:var(--accent)}
+.mr-fc .n{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:600}
+.mr-fc.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}.mr-fc.on .n{color:inherit;opacity:.85}
+.mr-q{flex:1 1 220px;max-width:340px}
+.mr-t td.nm small{display:block}
+.mr-t .mr-wrap{min-width:180px;max-width:320px;white-space:normal}
+.mr-t td{white-space:nowrap}
+/* The card of a request. */
+.mr-sub{display:block;font-size:12px;font-weight:400;color:var(--muted);margin-top:2px}
+.mr-dhead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12.5px}
+.mr-body{display:grid;gap:18px;align-content:start;--md-line:var(--line)}
+.mr-kvg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 16px}
+.mr-kvg>div{display:grid;gap:2px;min-width:0}.mr-kvg .w3{grid-column:1/-1}
+.mr-kvg span{font-size:11.5px;color:var(--muted)}
+.mr-kvg b{font-weight:500;font-size:13.5px;font-variant-numeric:tabular-nums}
+.mr-cmt{background:var(--panel-2);border-radius:8px;padding:10px 12px;font-size:13px;white-space:pre-wrap}
+.mr-dec{display:grid;gap:12px}
+.mr-row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.mr-lab{font-size:12px;color:var(--muted);min-width:110px}
+.mr-npr{display:inline-flex;gap:8px;align-items:baseline;font-size:13px}.mr-npr s{color:var(--muted)}.mr-npr b{font-size:15px;color:var(--good)}
+.mr-ta{width:100%;resize:vertical;min-height:72px;font:inherit;font-size:13px}
+.mr-err{color:var(--crit);font-size:12.5px;font-weight:600}
+.mr-verd{display:grid;gap:4px;border-radius:10px;padding:10px 12px;font-size:13px}
+.mr-verd small{color:var(--muted);font-size:12px}
+.mr-verd.g{background:var(--good-soft)}.mr-verd.g>b{color:var(--good)}
+.mr-verd.c{background:var(--crit-soft)}.mr-verd.c>b{color:var(--crit)}
+.mr-verd.a{background:var(--accent-soft)}.mr-verd.a>b{color:var(--accent)}
+.mr-verd.n{background:var(--panel-2);color:var(--muted)}
+@media (max-width:640px){.mr-kvg{grid-template-columns:repeat(2,minmax(0,1fr))}.mr-q{max-width:none}}

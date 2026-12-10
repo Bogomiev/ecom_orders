@@ -109,6 +109,7 @@ function MarkdownRow({ v, today, fresh, onOpen }: { v: Markdown; today: string; 
   <div><PhotoThumb photos={v.photos} /></div>
   <div className="r"><StatusPill status={v.status} /></div>
   {v.status === "approved" && v.discount !== null && <div className="md-verdict ok"><b>−{v.discount}%</b> · новая цена {price > 0 ? `${formatMoney(discountedPrice(price, v.discount))}${v.is_weight ? "/кг" : ""}` : "—"}</div>}
+  {v.status === "rejected" && <div className="md-verdict no"><b>Отклонена</b> · {v.decision}</div>}
   {v.status === "done" && <div className="md-verdict done">{v.discount !== null ? `Была согласована −${v.discount}%` : "Завершена до согласования"} · завершил {v.status_by}</div>}
  </div>;
 }
@@ -141,7 +142,8 @@ function MarkdownCard({ v, today, mobile, onClose, onToast, onChanged }: { v: Ma
    {asking && <div className="md-confirm" role="alert"><span>Завершить партию? Нажимайте, когда товар распродан или партию нужно убрать из списка.</span><button type="button" className="md-btn pri" disabled={busy === "finish"} onClick={() => void finish()}>Да, завершить</button><button type="button" className="md-btn" disabled={busy === "finish"} onClick={() => setAsking(false)}>Нет</button></div>}
    <div className="md-det-status"><span className="md-dim">Добавлено {formatDate(v.created_at)}</span><StatusPill status={v.status} />{v.status === "done" && <span className="md-dim">Завершил {v.status_by}</span>}
     <div className="md-det-price"><span>Текущая цена <b className="num">{formatPrice(v.price, v.is_weight)}</b></span>{v.discount !== null && price > 0 && <span className="after">Со скидкой <b className="num">{formatMoney(discountedPrice(price, v.discount))}{v.is_weight ? "/кг" : ""}</b></span>}</div></div>
-   {v.status === "approved" && <div className="md-office ok"><b>Согласовано: −{v.discount}%</b></div>}
+   {v.status === "approved" && <div className="md-office ok"><b>Согласовано: −{v.discount}%</b>{v.decision && <p>{v.decision}</p>}</div>}
+   {v.status === "rejected" && <div className="md-office no"><b>Отклонено{v.status_by ? ` · ${v.status_by}` : ""}</b><p>{v.decision}</p></div>}
    {v.status === "done" && <div className="md-office done"><b>Завершена · {v.discount !== null ? `была согласована: −${v.discount}%` : "до согласования"}</b></div>}
    <div className="md-grid">
     <div><span>Произведён</span><b className="num">{formatDate(v.produced)}</b></div>
