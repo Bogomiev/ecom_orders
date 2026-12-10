@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { loadPriceHistory, loadPriceModels, loadPrices, loadPricingStores, savePriceModel } from "@/entities/pricing/api";
 import {
- daysFrom, delta, emptyFilter, filterProducts, formatDay, formatDelta, formatRub, hierarchy, historyOf, isOpen, maxModelName, modelName, PAGE_SIZE, priceFlags, recent, RECENT_DAYS, storeStatus,
+ COLUMNS_KEY, daysFrom, delta, emptyFilter, filterProducts, formatDay, formatDelta, formatRub, hierarchy, historyOf, isOpen, maxModelName, modelName, PAGE_SIZE, priceFlags, recent, RECENT_DAYS, searchStores, storeColumns, storePrice, storeStatus,
  type ModelPrice, type PriceFilter, type PriceModel, type PriceRecord, type PricedProduct, type PricingStore,
 } from "@/entities/pricing/model";
 import { displayName, localToday, plural } from "@/entities/markdown/model";
@@ -49,10 +49,15 @@ function PricesView() {
  const [page, setPage] = useState(0);
  const [open, setOpen] = useState<PricedProduct | null>(null);
  const today = localToday(new Date());
- const models = useMemo(() => data?.[0] ?? [], [data]), products = useMemo(() => data?.[1] ?? [], [data]), stores = data?.[2] ?? [];
+ const models = useMemo(() => data?.[0] ?? [], [data]), products = useMemo(() => data?.[1] ?? [], [data]), stores = useMemo(() => data?.[2] ?? [], [data]);
+ const [cols, setCols] = useStoredColumns();
+ const added = useMemo(() => storeColumns(cols, stores, models), [cols, stores, models]);
  const current = models.find(m => m.price_type === model) ?? models[0];
  const shown = useMemo(() => (mode === "model" && current ? [current] : models).map(m => m.price_type), [mode, current, models]);
- const list = useMemo(() => filterProducts(products, f, shown, today), [products, f, shown, today]);
+ const list = useMemo(() => filterProducts(products, f, shown, today, mode === "cmp" ? added : []), [products, f, shown, today, mode, added]);
+ // The columns of the matrix: each model (its flagship stands for it), then the stores of the model added by hand.
+ const columns = models.flatMap(m => [{ key: m.price_type, m, store: null as PricingStore | null }, ...added.filter(v => v.price_type === m.price_type).map(v => ({ key: v.id, m, store: v as PricingStore | null }))]);
+ const addable = models.map(m => ({ m, list: stores.filter(v => v.price_type === m.price_type && isOpen(v) && v.id !== m.flagship_store_id && !added.some(a => a.id === v.id)) })).filter(g => g.list.length);
  const levels = useMemo(() => hierarchy(products.filter(p => f.hidden || (!p.archived && !p.inactive)), f), [products, f]);
  const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE)), at = Math.min(page, pages - 1);
  const rows = list.slice(at * PAGE_SIZE, at * PAGE_SIZE + PAGE_SIZE);
@@ -64,6 +69,7 @@ function PricesView() {
   <div className="eq-head"><div><h1>Цены <Help>
    <p><b>Действующие цены 1С по моделям ценообразования.</b> Модель — тип цен 1С, по которому продают торговые точки; название и флагманскую точку модели задают в разделе «Торговые точки».</p>
    <p>«Товары × модели» — цена каждой модели рядом; «По модели» — подробно по одной: прежняя цена, изменение, дата, запланированная новая цена и акция.</p>
+   <p>«+ Добавить магазин…» — колонка магазина рядом с его моделью: регулярная цена у магазина та же, что у модели (1С ведёт её по типу цен), акционная — по его акционному типу цен, у части магазинов он свой. Колонки запоминаются в этом браузере.</p>
    <p>Стрелка с процентом — цена изменилась за последние {RECENT_DAYS} дней; «→» — 1С уже назначила новую цену с указанной даты; фиолетовым — акционная цена модели и её окончание.</p>
    <p>Щелчок по строке — история цен товара. Расчёт цен по схемам, себестоимость и конкуренты появятся в следующих версиях — пока цены назначает 1С.</p>
   </Help></h1><p>Действующие цены 1С по моделям ценообразования</p></div><span className="sp" />
@@ -84,12 +90,18 @@ function PricesView() {
     <label className="eq-inline small"><input type="checkbox" checked={f.hidden} onChange={e => set({ hidden: e.target.checked })} /> архивные и неактивные</label>
     {filtered && <button type="button" className="eq-btn ghost" onClick={() => { setF(emptyFilter); setPage(0); }}>Сбросить</button>}
    </div>
-   <div className="pr-bar"><div className="pr-chips">{priceFlags.map(([k, l]) => <button key={k} type="button" className={`pr-fc${f.flag === k ? " on" : ""}`} aria-pressed={f.flag === k} onClick={() => set({ flag: k })}>{l}</button>)}</div></div>
+   <div className="pr-bar"><div className="pr-chips">{priceFlags.map(([k, l]) => <button key={k} type="button" className={`pr-fc${f.flag === k ? " on" : ""}`} aria-pressed={f.flag === k} onClick={() => set({ flag: k })}>{l}</button>)}</div>
+    {mode === "cmp" && addable.length > 0 && <><span className="sp" /><select className="eq-inp pr-add" aria-label="Добавить магазин в колонки" value="" onChange={e => { const id = e.target.value; if (id) setCols([...added.map(v => v.id), id]); }}>
+     <option value="">+ Добавить магазин…</option>{addable.map(g => <optgroup key={g.m.price_type} label={modelName(g.m)}>{g.list.map(v => <option key={v.id} value={v.id}>{v.code} · {v.name}</option>)}</optgroup>)}</select>
+     <StoreSearch groups={addable} onAdd={id => setCols([...added.map(v => v.id), id])} /></>}</div>
+   {mode === "cmp" && added.length > 0 && <div className="pr-bar"><div className="pr-chips">{added.map(v => <button key={v.id} type="button" className="pr-fc pr-col" title="Убрать колонку магазина" aria-label={`Убрать колонку магазина ${v.code} ${v.name}`} onClick={() => setCols(added.filter(a => a.id !== v.id).map(a => a.id))}>{v.code} {v.name} <span aria-hidden="true">✕</span></button>)}</div></div>}
    <div className="eq-tw pr-tw">{mode === "cmp" ? <table className="eq-t pr-t pr-mx">
-     <thead><tr><th className="pr-stk">Товар</th>{models.map(m => <th key={m.price_type} className="r" title={modelName(m)}><b>{modelName(m)}</b><small>{m.flagship_store_id ? `★ ${storeName(m.flagship_store_id)}` : m.name ? `${m.stores} ${plural(m.stores, "точка", "точки", "точек")}` : "без названия"}</small></th>)}</tr></thead>
+     <thead><tr><th className="pr-stk">Товар</th>{columns.map(({ key, m, store }) => store
+      ? <th key={key} className="r pr-scol" title={`${modelName(m)} · ${store.code} ${store.name}`}><b>{modelName(m)}</b><small>{store.code} {store.name}{store.promo_type !== m.promo_type && <span className="pr-own"> · {store.promo_type ? "свои акции" : "без акций"}</span>}</small></th>
+      : <th key={key} className="r" title={modelName(m)}><b>{modelName(m)}</b><small>{m.flagship_store_id ? `★ ${storeName(m.flagship_store_id)}` : m.name ? `${m.stores} ${plural(m.stores, "точка", "точки", "точек")}` : "без названия"}</small></th>)}</tr></thead>
      <tbody>{rows.map(p => <tr key={p.id} className="row" tabIndex={0} onClick={() => setOpen(p)} onKeyDown={e => { if (e.key === "Enter") setOpen(p); }}>
       <td className="nm pr-stk"><ProductCell p={p} /></td>
-      {models.map(m => <td key={m.price_type} className="r"><PriceCell p={p.prices[m.price_type]} weight={p.is_weight} today={today} /></td>)}</tr>)}</tbody></table>
+      {columns.map(({ key, m, store }) => <td key={key} className={`r${store ? " pr-scol" : ""}`}><PriceCell p={store ? storePrice(p, store) : p.prices[m.price_type]} weight={p.is_weight} today={today} /></td>)}</tr>)}</tbody></table>
     : <table className="eq-t pr-t">
      <thead><tr><th>Товар</th><th className="r">Действующая</th><th className="r">Была</th><th className="r">Изменение</th><th>Изменена</th><th>Новая цена</th><th>Акция</th></tr></thead>
      <tbody>{current && rows.map(p => { const v = p.prices[current.price_type], d = delta(v); return <tr key={p.id} className="row" tabIndex={0} onClick={() => setOpen(p)} onKeyDown={e => { if (e.key === "Enter") setOpen(p); }}>
@@ -109,6 +121,58 @@ function PricesView() {
   </div>
   {open && <HistoryDrawer p={open} models={models} onClose={() => setOpen(null)} />}
  </div>;
+}
+
+// The search of a store to add as a column: by the code, the name or the address; the arrows choose, Enter adds.
+function StoreSearch({ groups, onAdd }: { groups: { m: PriceModel; list: PricingStore[] }[]; onAdd: (id: string) => void }) {
+ const [q, setQ] = useState("");
+ const [open, setOpen] = useState(false);
+ const [active, setActive] = useState(0);
+ const found = useMemo(() => searchStores(groups, q), [groups, q]);
+ const at = Math.min(active, Math.max(0, found.length - 1));
+ const shown = open && q.trim() !== "";
+ const add = (id: string) => { onAdd(id); setQ(""); setActive(0); };
+ function key(e: KeyboardEvent<HTMLInputElement>) {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setOpen(true); if (found.length) setActive((at + (e.key === "ArrowDown" ? 1 : found.length - 1)) % found.length); }
+  else if (e.key === "Enter" && shown && found[at]) { e.preventDefault(); add(found[at].store.id); }
+  else if (e.key === "Escape") setOpen(false);
+ }
+ return <div className="pr-ss">
+  <input type="search" className="eq-inp" role="combobox" aria-expanded={shown} aria-controls="pr-ss-list" aria-autocomplete="list" aria-activedescendant={shown && found[at] ? `pr-ss-${found[at].store.id}` : undefined}
+   placeholder="Найти магазин…" aria-label="Найти магазин для колонки: код, название или адрес" autoComplete="off" value={q}
+   onChange={e => { setQ(e.target.value); setActive(0); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onKeyDown={key} />
+  {shown && <ul id="pr-ss-list" role="listbox" aria-label="Найденные магазины" className="pr-ss-list">
+   {found.length ? found.map(({ group, store }, i) => <li key={store.id} id={`pr-ss-${store.id}`} role="option" aria-selected={i === at} className={i === at ? "on" : ""}
+    onMouseDown={e => e.preventDefault()} onMouseEnter={() => setActive(i)} onClick={() => add(store.id)}>
+    <b>{store.code} · {store.name}</b><small>{modelName(group.m)}{store.address ? ` · ${store.address}` : ""}</small></li>)
+   : <li className="pr-ss-none" role="presentation">Магазин не найден или уже в колонках</li>}
+  </ul>}
+ </div>;
+}
+
+// The store columns of the matrix, kept in the browser (the server renders none; another tab changing them is followed).
+const COLUMNS_EVENT = "pricing-columns-change";
+const noColumns: string[] = [];
+let columnsRaw: string | null | undefined, columnsValue = noColumns;
+function columnsSnapshot() {
+ const raw = window.localStorage.getItem(COLUMNS_KEY);
+ if (raw !== columnsRaw) {
+  columnsRaw = raw;
+  try { const v: unknown = JSON.parse(raw ?? "[]"); columnsValue = Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : noColumns; } catch { columnsValue = noColumns; }
+ }
+ return columnsValue;
+}
+function columnsSubscribe(callback: () => void) {
+ window.addEventListener(COLUMNS_EVENT, callback);
+ window.addEventListener("storage", callback);
+ return () => { window.removeEventListener(COLUMNS_EVENT, callback); window.removeEventListener("storage", callback); };
+}
+function saveColumns(v: string[]) {
+ try { window.localStorage.setItem(COLUMNS_KEY, JSON.stringify(v)); } catch { /* storage off — the columns are not kept */ }
+ window.dispatchEvent(new Event(COLUMNS_EVENT));
+}
+function useStoredColumns() {
+ return [useSyncExternalStore(columnsSubscribe, columnsSnapshot, () => noColumns), saveColumns] as const;
 }
 
 function ProductCell({ p }: { p: PricedProduct }) {
