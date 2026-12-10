@@ -9,7 +9,9 @@ export type PricingStore = { id: string; code: string; name: string; address: st
 // The price of a product in a model now: the regular one since changed_at, the one before (prev), the next one 1C set
 // from next_at, the promotional one of the model till promo_end.
 export type ModelPrice = { price: number | null; changed_at: string; prev: number | null; next: number | null; next_at: string; promo: number | null; promo_end: string };
-export type PricedProduct = { id: string; code: string; name: string; is_weight: boolean; inactive: boolean; archived: boolean; category: string; grp: string; subgroup: string; prices: Record<string, ModelPrice> };
+// The promotional price of a product by a promotional price type (of some open store) till end.
+export type PromoPrice = { price: number; end: string };
+export type PricedProduct = { id: string; code: string; name: string; is_weight: boolean; inactive: boolean; archived: boolean; category: string; grp: string; subgroup: string; prices: Record<string, ModelPrice>; promos: Record<string, PromoPrice> };
 export type PriceRecord = { price_type: string; promo: boolean; period: string; price: number };
 
 export const maxModelName = 80;
@@ -20,6 +22,33 @@ export const PAGE_SIZE = 60;
 // The name of a model: its own, or the price type described by its stores.
 export function modelName(m: PriceModel) {
  return m.name || `Тип цен ${m.price_type.slice(0, 8)} · ${m.stores} ${plural(m.stores, "точка", "точки", "точек")}`;
+}
+// The price of a product in a store: the regular one of its model (1C keeps the regular prices by price type only) and
+// the promotional one of its own promotional price type (none — no promotion).
+export function storePrice(p: PricedProduct, s: Pick<PricingStore, "price_type" | "promo_type">): ModelPrice | undefined {
+ const base = p.prices[s.price_type];
+ if (!base) return undefined;
+ const promo = s.promo_type ? p.promos?.[s.promo_type] : undefined;
+ return { ...base, promo: promo?.price ?? null, promo_end: promo?.end ?? "" };
+}
+// The stores added to the matrix of the prices as columns: the open ones of the models but their flagships, in the order
+// added (kept in the browser).
+export const COLUMNS_KEY = "pricing.columns";
+export function storeColumns(ids: string[], stores: PricingStore[], models: PriceModel[]) {
+ const known = new Map(models.map(m => [m.price_type, m]));
+ const flagships = new Set(models.map(m => m.flagship_store_id).filter(Boolean));
+ return ids.map(id => stores.find(s => s.id === id)).filter((s): s is PricingStore => !!s && isOpen(s) && known.has(s.price_type) && !flagships.has(s.id));
+}
+// The stores found to add as columns: every word of the query in the code, the name or the address; at most limit.
+export function searchStores<T extends { list: PricingStore[] }>(groups: T[], query: string, limit = 20) {
+ const words = query.toLowerCase().replace(/ё/g, "е").split(/\s+/).filter(Boolean);
+ if (!words.length) return [];
+ const out: { group: T; store: PricingStore }[] = [];
+ for (const group of groups) for (const store of group.list) {
+  const text = `${store.code} ${store.name} ${store.address}`.toLowerCase().replace(/ё/g, "е");
+  if (words.every(w => text.includes(w)) && out.push({ group, store }) >= limit) return out;
+ }
+ return out;
 }
 export const isOpen = (s: Pick<PricingStore, "closed" | "status">) => !s.closed && s.status !== "arch";
 export function storeStatus(s: Pick<PricingStore, "closed" | "status">) {
@@ -52,13 +81,14 @@ function flagMatch(p: ModelPrice | undefined, flag: PriceFlag, today: string) {
  if (!p) return false;
  return flag === "recent" ? recent(p, today) : flag === "promo" ? p.promo !== null : flag === "next" ? p.next !== null : true;
 }
-// models: the price types the flags look at (the chosen model, or all of them).
-export function filterProducts(list: PricedProduct[], f: PriceFilter, models: string[], today: string) {
+// models: the price types the flags look at (the chosen model, or all of them); stores: the store columns shown too.
+export function filterProducts(list: PricedProduct[], f: PriceFilter, models: string[], today: string, stores: PricingStore[] = []) {
  const q = f.q.trim().toLowerCase();
+ const cells = (p: PricedProduct) => [...models.map(m => p.prices[m]), ...stores.map(s => storePrice(p, s))];
  return list.filter(p => (f.hidden || (!p.archived && !p.inactive)) &&
   (!f.category || level(p.category) === f.category) && (!f.grp || level(p.grp) === f.grp) && (!f.subgroup || level(p.subgroup) === f.subgroup) &&
   (!q || p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q)) &&
-  (f.flag === "all" ? models.some(m => p.prices[m]) : models.some(m => flagMatch(p.prices[m], f.flag, today))));
+  (f.flag === "all" ? models.some(m => p.prices[m]) : cells(p).some(v => flagMatch(v, f.flag, today))));
 }
 // The levels of the hierarchy under the chosen ones with the number of products: categories, groups of the category,
 // subgroups of the group.
