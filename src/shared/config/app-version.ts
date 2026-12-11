@@ -1,2 +1,2 @@
 // Номер версии программы задаётся вручную перед выпуском.
-export const APP_VERSION = "1.2.16.11";
+export const APP_VERSION = "1.2.16.12";

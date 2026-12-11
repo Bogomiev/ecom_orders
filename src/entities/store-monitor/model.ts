@@ -21,6 +21,9 @@ export type MonitorStore = {
  // region and the territorial manager, opens/closes — the hours of the day ("" — not set; a special day overrides them),
  // day_off — a day off, special — the reason of a special day; first_receipt — the time of the first receipt of the day.
  status?: "on" | "opening"; region?: string; tu?: string; opens?: string; closes?: string; day_off?: boolean; special?: string; first_receipt?: string;
+ // report: the retail sales report (ОРП) of yesterday is in — for a store that sold yesterday, today and yesterday
+ // (none: it did not sell, the month, or an RMS before it).
+ report?: boolean;
  // The card of the store (the stores directory; an RMS before the card sends none): the date of the status, the format,
  // the owner with its legal entity and whether it is a franchise, the hours of the week (null — not set), the special
  // days from the day shown on.
@@ -216,8 +219,8 @@ export function storeState(s: MonitorStore, now: string): StoreState {
  return { k: "open", label: "Открыт", sub: c !== null ? `до ${s.closes}` : `с ${opened}`, tone: "g" };
 }
 // The problems of a store today: not open after the time of opening, opened late (more than 5 minutes), open with
-// nobody in by the badge. The tasks not done are apart (the tasks of the day).
-export type StoreIssue = { kind: "late" | "late_open" | "seller"; tone: "c" | "w"; text: string };
+// nobody in by the badge, no ОРП of yesterday (it sold). The tasks not done are apart (the tasks of the day).
+export type StoreIssue = { kind: "late" | "late_open" | "seller" | "report"; tone: "c" | "w"; text: string };
 export function storeIssues(s: MonitorStore, now: string): StoreIssue[] {
  if (!now) return [];
  const st = storeState(s, now), out: StoreIssue[] = [];
@@ -225,6 +228,7 @@ export function storeIssues(s: MonitorStore, now: string): StoreIssue[] {
  if (st.k === "late") out.push({ kind: "late", tone: "c", text: st.label === "Не работал" ? "Магазин не работал" : "Магазин не открыт" });
  else if (!s.day_off && o !== null && op !== null && op - o > 5) out.push({ kind: "late_open", tone: "w", text: `Позднее открытие на ${span(op - o)}` });
  if (st.k === "open" && !(s.sellers ?? []).some(v => v.in && !v.out)) out.push({ kind: "seller", tone: "w", text: "Продавец не отметился" });
+ if (s.report === false) out.push({ kind: "report", tone: "w", text: "Нет ОРП за вчера" });
  return out;
 }
 // The opening of the network today: opened (a sign of work), expected to open (working day, not opening), late and

@@ -196,6 +196,10 @@ const level = (s: MonitorStore, now = "") => {
  return issues.some(i => i.tone === "c") || belowPlan(s) ? "c" : issues.length || openTasks(s).length ? "w" : "";
 };
 // The state of a store today: the chip (Открыт до 22:00, Не открыт · опоздание…, Закрыт · открытие в…).
+// ОРП of yesterday: in, missing, or nothing to report (the store did not sell yesterday).
+const reportTitle = "Отчёт о розничных продажах за вчера";
+const ReportMark = ({ s }: { s: MonitorStore }) => s.report === undefined ? <span className="dim" title={`${reportTitle}: продаж не было`}>—</span>
+ : <span className={`mon-orp ${s.report ? "g" : "w"}`} title={`${reportTitle} ${s.report ? "сформирован" : "не сформирован"}`}>{s.report ? "есть" : "нет"}</span>;
 const StateChip = ({ st }: { st: StoreState }) => <span className={`mon-stc ${st.tone}`}><b>{st.label}</b><small>{st.sub}</small></span>;
 const hoursText = (s: MonitorStore) => s.day_off ? "выходной" : s.opens ? `${s.opens}–${s.closes}` : "не задан";
 const average = (s: MonitorStore) => s.retail.count ? `${rubles(s.retail.sum / s.retail.count)} ₽` : "—";
@@ -275,7 +279,7 @@ function StoreCard({ s, now, today, month, favorite, onPin, onTasks, onSellers, 
   <div className="mon-sales">
    <div className="mon-sr"><span className="mon-f num">{rubles(fact(s))} ₽</span><span className={`mon-pct ${tone}`}>{pct(d)}</span><span className="mon-p">{s.plan ? <>из <span className="num">{rubles(s.plan)} ₽</span></> : "плана нет"}</span></div>
    <span className={`mon-bar ${tone}`}><i style={{ width: `${Math.min(100, (d ?? 0) * 100)}%` }} />{(today || month) && s.pace !== null && s.pace >= 0.01 && <b style={{ left: `${Math.min(100, s.pace * 100)}%` }} title={`Обычно к ${now}: ${pct(s.pace)} плана`} />}</span>
-   <div className="mon-meta"><span>Чеки <b className="num">{s.retail.count}</b></span><span>Ср. чек <b className="num">{average(s)}</b></span><span>E-com <b className="num">{s.ecom.count}</b></span>{today && <span>Посл. чек <b className="num">{s.last_receipt || "—"}</b></span>}</div>
+   <div className="mon-meta"><span>Чеки <b className="num">{s.retail.count}</b></span><span>Ср. чек <b className="num">{average(s)}</b></span><span>E-com <b className="num">{s.ecom.count}</b></span>{today && <span>Посл. чек <b className="num">{s.last_receipt || "—"}</b></span>}{!month && s.report !== undefined && <span title={reportTitle}>ОРП за вчера <ReportMark s={s} /></span>}</div>
   </div>
   {issue && <div className={`mon-task ${issue.tone === "c" ? "c" : "w"}`}><span>{issue.text}</span>{issues.length > 1 && <em>ещё {issues.length - 1}</em>}</div>}
   {month ? <div className="mon-task"><span>{s.month_plan ? <>План месяца <b className="num">{rubles(s.month_plan)} ₽</b> · выполнено <b className="num">{pct(monthDone(s))}</b></> : "Плана на месяц нет"}</span></div> : <>
@@ -287,9 +291,9 @@ function StoreCard({ s, now, today, month, favorite, onPin, onTasks, onSellers, 
 
 // The table (for a computer): no horizontal scroll — relative columns, long text cut.
 function StoreTable({ list, now, today, month, favorites, onPin, onTasks, onSellers, onOpen }: { list: MonitorStore[]; now: string; today: boolean; month: boolean; favorites: string[]; onPin: (id: string) => void; onTasks: (s: MonitorStore) => void; onSellers: (s: MonitorStore) => void; onOpen: (id: string) => void }) {
- const w = today ? ["19%", "12%", "11%", "6%", "9%", "5%", "6%", "14%", "18%"] : ["24%", "", "12%", "7%", "10%", "6%", "8%", "15%", "18%"];
- return <div className="eq-card"><table className="eq-t mon-t"><colgroup><col style={{ width: w[0] }} />{today && <col style={{ width: w[1] }} />}<col style={{ width: w[2] }} /><col style={{ width: w[3] }} /><col style={{ width: w[4] }} /><col className="mon-x" style={{ width: w[5] }} /><col className="mon-x" style={{ width: w[6] }} /><col style={{ width: w[7] }} /><col style={{ width: w[8] }} /></colgroup>
-  <thead><tr><th>Магазин</th>{today && <th>Статус</th>}<th className="r">Выручка / план</th><th className="r">% плана</th><th className="r">Чеки / ср.</th><th className="r mon-x">E-com</th><th className="r mon-x">Посл. чек</th>{month ? <><th className="r">План месяца</th><th className="r">% плана месяца</th></> : <><th>Продавцы</th><th>Задания дня</th></>}</tr></thead>
+ const w = today ? ["19%", "12%", "11%", "6%", "9%", "5%", "6%", "12%", "15%"] : ["22%", "", "12%", "7%", "10%", "6%", "8%", "14%", "16%"];
+ return <div className="eq-card"><table className="eq-t mon-t"><colgroup><col style={{ width: w[0] }} />{today && <col style={{ width: w[1] }} />}<col style={{ width: w[2] }} /><col style={{ width: w[3] }} /><col style={{ width: w[4] }} /><col className="mon-x" style={{ width: w[5] }} /><col className="mon-x" style={{ width: w[6] }} />{!month && <col style={{ width: "5%" }} />}<col style={{ width: w[7] }} /><col style={{ width: w[8] }} /></colgroup>
+  <thead><tr><th>Магазин</th>{today && <th>Статус</th>}<th className="r">Выручка / план</th><th className="r">% плана</th><th className="r">Чеки / ср.</th><th className="r mon-x">E-com</th><th className="r mon-x">Посл. чек</th>{!month && <th className="c" title={reportTitle}>ОРП</th>}{month ? <><th className="r">План месяца</th><th className="r">% плана месяца</th></> : <><th>Продавцы</th><th>Задания дня</th></>}</tr></thead>
   <tbody>{list.map(s => { const lv = level(s, now); return <tr key={s.store_id} className={lv ? `lv-${lv}` : ""}>
    <td><div className="mon-tn"><Pin on={isFavorite(favorites, s.store_id)} name={s.name} onPin={() => onPin(s.store_id)} /><button type="button" className="mon-tnm mon-open" title="Открыть карточку магазина" onClick={() => onOpen(s.store_id)}><b className="mon-cut">{s.name}</b><small className="mon-cut dim">{s.address || s.code}</small></button></div></td>
    {today && <td><StateChip st={storeState(s, now)} /></td>}
@@ -298,6 +302,7 @@ function StoreTable({ list, now, today, month, favorites, onPin, onTasks, onSell
    <td className="r"><b className="num">{s.retail.count}</b><small className="dim num">ср. {average(s)}</small></td>
    <td className="r num mon-x">{s.ecom.count}</td>
    <td className="r num mon-x">{s.last_receipt || <span className="dim">—</span>}</td>
+   {!month && <td className="c"><ReportMark s={s} /></td>}
    {month ? <><td className="r num">{s.month_plan ? `${rubles(s.month_plan)} ₽` : <span className="dim">—</span>}</td><td className="r num">{pct(monthDone(s))}</td></> : <>
     <td><Sellers s={s} today={today} short onOpen={() => onSellers(s)} /></td>
     <td><TaskLine s={s} today={today} onTasks={() => onTasks(s)} /></td>

@@ -145,6 +145,10 @@ describe("the state of the stores", () => {
   expect(storeIssues(at({ first_receipt: "11:10" }), "12:00")).toEqual([{ kind: "late_open", tone: "w", text: "Позднее открытие на 1 ч 10 мин" }, { kind: "seller", tone: "w", text: "Продавец не отметился" }]);
   expect(storeIssues(at({ first_receipt: "10:03", sellers: [seller({ in: "09:50" })] }), "12:00")).toEqual([]);
   expect(storeIssues(at({}), "")).toEqual([]);
+  // No ОРП of yesterday for a store that sold yesterday; nothing when it is in or the store did not sell.
+  const working = { first_receipt: "10:03", sellers: [seller({ in: "09:50" })] };
+  expect(storeIssues(at({ ...working, report: false }), "12:00")).toEqual([{ kind: "report", tone: "w", text: "Нет ОРП за вчера" }]);
+  expect(storeIssues(at({ ...working, report: true }), "12:00")).toEqual([]);
   const stores = [at({ store_id: "a", first_receipt: "10:00" }), at({ store_id: "b" }), at({ store_id: "c", opens: "15:00" }), at({ store_id: "d", day_off: true })];
   expect(openingSummary(stores, "12:00")).toEqual({ opened: 1, expected: 3, late: 1, before: 1 });
   expect(filterStores(stores, "problems", "12:00").map(s => s.store_id)).toEqual(["a", "b"]);
