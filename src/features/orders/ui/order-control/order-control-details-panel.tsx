@@ -20,6 +20,17 @@ import {
 
 const SCANNER_MAX_KEY_INTERVAL_MS = 80;
 const SCANNER_MIN_BARCODE_LENGTH = 6;
+const EMPTY_SCANNER_BUFFER = { lastAt: 0, startedAt: 0, value: "", decodedValue: "" };
+
+function resolveScannedMark(
+  input: string,
+  buffer: typeof EMPTY_SCANNER_BUFFER
+) {
+  const isMatchingInput = input.replaceAll("\x1d", "") === buffer.value;
+  return isMatchingInput && parseScannedCode(buffer.decodedValue).isMark
+    ? buffer.decodedValue
+    : undefined;
+}
 
 function isPrintableScannerKey(event: KeyboardEvent) {
   return (
@@ -92,12 +103,7 @@ export function OrderControlDetailsPanel({
   products
 }: OrderControlDetailsPanelProps) {
   const barcodeSearchInputRef = useRef<HTMLInputElement>(null);
-  const scannerBufferRef = useRef({
-    lastAt: 0,
-    startedAt: 0,
-    value: "",
-    decodedValue: ""
-  });
+  const scannerBufferRef = useRef(EMPTY_SCANNER_BUFFER);
   const submitBarcodeSearchRef = useRef<(value: string) => void>(() => undefined);
   const [barcodeSearch, setBarcodeSearch] = useState("");
   const [productIdPendingClear, setProductIdPendingClear] = useState<string | null>(
@@ -160,15 +166,6 @@ export function OrderControlDetailsPanel({
   }, []);
 
   useEffect(() => {
-    function resetScannerBuffer() {
-      scannerBufferRef.current = {
-        lastAt: 0,
-        startedAt: 0,
-        value: "",
-        decodedValue: ""
-      };
-    }
-
     function captureScannerInput(event: KeyboardEvent) {
       const now = event.timeStamp;
       const buffer = scannerBufferRef.current;
@@ -199,21 +196,15 @@ export function OrderControlDetailsPanel({
         barcodeSearchInput !== null && document.activeElement === barcodeSearchInput
           ? barcodeSearchInput.value
           : "";
-      const useDecodedMark =
-        now - buffer.lastAt <= SCANNER_MAX_KEY_INTERVAL_MS &&
-        (inputBarcode === "" || inputBarcode.replaceAll("\x1d", "") === bufferedBarcode) &&
-        parseScannedCode(buffer.decodedValue).isMark;
       const rawBarcode = inputBarcode.length > bufferedBarcode.length ? inputBarcode : bufferedBarcode;
-      const barcode = useDecodedMark ? buffer.decodedValue : rawBarcode;
+      const submittedBarcode = resolveScannedMark(inputBarcode || rawBarcode, buffer) ?? rawBarcode;
       const elapsedMs = buffer.lastAt - buffer.startedAt;
       const maxElapsedMs = Math.max(
         250,
-        barcode.length * SCANNER_MAX_KEY_INTERVAL_MS
+        submittedBarcode.length * SCANNER_MAX_KEY_INTERVAL_MS
       );
       const isScannerInput =
-        barcode.length >= SCANNER_MIN_BARCODE_LENGTH && elapsedMs <= maxElapsedMs;
-
-      resetScannerBuffer();
+        submittedBarcode.length >= SCANNER_MIN_BARCODE_LENGTH && elapsedMs <= maxElapsedMs;
 
       if (!isScannerInput) {
         return;
@@ -222,7 +213,7 @@ export function OrderControlDetailsPanel({
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation();
-      submitBarcodeSearchRef.current(barcode);
+      submitBarcodeSearchRef.current(submittedBarcode);
     }
 
     window.addEventListener("keydown", captureScannerInput, {
@@ -292,7 +283,9 @@ export function OrderControlDetailsPanel({
   }
 
   function submitBarcodeSearch(value: string) {
-    handleScannedBarcode(value);
+    const barcode = resolveScannedMark(value, scannerBufferRef.current) ?? value;
+    scannerBufferRef.current = EMPTY_SCANNER_BUFFER;
+    handleScannedBarcode(barcode);
     setBarcodeSearch("");
     window.dispatchEvent(new Event(BARCODE_SCANNER_CAPTURE_EVENT));
     barcodeSearchInputRef.current?.focus();
@@ -350,6 +343,7 @@ export function OrderControlDetailsPanel({
           type="search"
           value={barcodeSearch}
           onChange={(event) => setBarcodeSearch(event.target.value)}
+          onPaste={() => { scannerBufferRef.current = EMPTY_SCANNER_BUFFER; }}
           onFocus={(event) => event.target.select()}
           onKeyDown={(event) => {
             if (event.key === "Enter") {
