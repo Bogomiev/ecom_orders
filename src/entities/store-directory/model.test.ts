@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
- bulkChanges, bulkFromSample, bulkPatch, cardPatch, counters, emptyBulk, fieldErrors, fieldsOf, filterManagers, filterStores, groupByRegion,
+ bulkChanges, bulkFromSample, bulkPatch, cardPatch, counters, emptyBulk, fieldErrors, fieldsOf, filterManagers, filterStores, groupByRegion, groupStores, type Grouping,
  hoursSummary, managerGroups, missing, regionName, shortName, statusLabel, defaultFilters, type DayHours, type DirectoryStore, type StoreOwner,
 } from "./model";
 
@@ -56,6 +56,17 @@ describe("stores directory", () => {
   // A region no longer in the directory goes with the stores without a region.
   expect(groupByRegion([store({ id: "x", region_id: 9 })], regions)).toEqual([["", [store({ id: "x", region_id: 9 })]]]);
   expect(regionName(store({ region_id: 2 }), regions)).toBe("Сочи");
+  // The grouping of the list: by a field, the stores without it last; one untitled group when not grouped.
+  const dir = { regions, owners, users: [{ id: 12, name: "Белова Анна", position: "ТУ" }, { id: 13, name: "Акимов Олег", position: "ТУ" }] };
+  const act = stores.filter(s => s.status !== "arch");
+  const g = (by: Grouping) => groupStores(act, by, dir).map(([t, l]) => [t, l.map(s => s.id)]);
+  expect(g("region")).toEqual([["Москва", ["a", "e"]], ["Сочи", ["b"]], ["Регион не указан", ["c"]]]);
+  expect(g("tu")).toEqual([["Белова Анна", ["a", "e", "b"]], ["ТУ не назначен", ["c"]]]);
+  expect(g("owner")).toEqual([["Собственная сеть", ["e", "b"]], ["ИП Карпов · франшиза", ["a"]], ["Владелец не указан", ["c"]]]);
+  expect(g("format")).toEqual([["Доброфлот", ["b"]], ["Икорный", ["c", "a", "e"]]]);
+  expect(g("status")).toEqual([["Открывается", ["c"]], ["Работает", ["a", "e", "b"]]]);
+  expect(g("none")).toEqual([["", ["c", "a", "e", "b"]]]);
+  expect(groupStores([], "none", dir)).toEqual([]);
  });
  it("puts the territorial managers first", () => {
   const users = [{ id: 1, name: "Петров", position: "manager" }, { id: 2, name: "Белова", position: "Территориальный управляющий" }, { id: 3, name: "Ким", position: "" }, { id: 4, name: "Андреев", position: "admin" }];

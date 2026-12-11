@@ -6,7 +6,8 @@ export type EquipmentClass = "cool" | "low" | "frz" | "none";
 // The class of equipment (kind): only trade equipment holds products — it has a temperature mode and storage groups.
 export type EquipmentKind = "trade" | "it" | "furniture" | "engineering" | "other";
 export type TemperatureMode = { set: number; lo: number; hi: number; alarm_lo: number | null; alarm_hi: number | null; delay: number };
-export type EquipmentType = { id: number; name: string; kind: EquipmentKind; class: EquipmentClass; mode: TemperatureMode | null; code: string; color: TypeColor; frames: number; hint: string };
+// icon_group_id: the storage group whose icon marks the type, chosen by hand (null — automatically).
+export type EquipmentType = { id: number; name: string; kind: EquipmentKind; class: EquipmentClass; mode: TemperatureMode | null; code: string; color: TypeColor; frames: number; hint: string; icon_group_id?: number | null };
 // group_ids: the storage groups the type is allowed for (left out — kept as they are).
 export type EquipmentTypeInput = Omit<EquipmentType, "id"> & { group_ids?: number[] };
 
@@ -51,12 +52,15 @@ export function whyNot(mode: TemperatureMode | null, group: Pick<StorageGroup, "
  if (mode.hi > group.temp_max) return `держит до ${formatTemp(mode.hi)} °C`;
  return "";
 }
-// The group of a type: the group it is the default type of, else the first group it suits.
-// The storage group of a type (its icon and the numbering of codes): the group it is the default type of, else the
-// first group it is allowed for (set by hand).
-export function typeGroup(type: Pick<EquipmentType, "id">, groups: StorageGroup[]) {
- return groups.find(g => g.default_type_id === type.id) ?? groups.find(g => g.type_ids?.includes(type.id)) ?? null;
+// The storage group of a type (its icon and the numbering of codes): the one chosen for its icon (while the type is
+// allowed for it), else the group it is the default type of, else the first group it is allowed for.
+export function typeGroup(type: Pick<EquipmentType, "id" | "icon_group_id">, groups: StorageGroup[]) {
+ const chosen = type.icon_group_id != null ? groups.find(g => g.id === type.icon_group_id && g.type_ids?.includes(type.id)) : undefined;
+ return chosen ?? autoGroup(type, groups);
 }
+// The group of a type when its icon is not chosen.
+export const autoGroup = (type: Pick<EquipmentType, "id">, groups: StorageGroup[]) =>
+ groups.find(g => g.default_type_id === type.id) ?? groups.find(g => g.type_ids?.includes(type.id)) ?? null;
 // The storage groups a type is allowed for.
 export const typeGroups = (type: Pick<EquipmentType, "id">, groups: StorageGroup[]) => groups.filter(g => g.type_ids?.includes(type.id));
 // The order of types everywhere (the list, the compatibility table, the models, the stores): by their storage group in
@@ -88,17 +92,18 @@ export function modeErrors(mode: Partial<Record<keyof TemperatureMode, number | 
 
 // The editor form keeps the numbers as typed.
 export type ModeDraft = Record<keyof TemperatureMode, string>;
-export type TypeDraft = { name: string; kind: EquipmentKind; groups: number[]; class: EquipmentClass; mode: ModeDraft; code: string; color: TypeColor; frames: string; hint: string };
+// icon: the group chosen for the icon (null — automatically).
+export type TypeDraft = { name: string; kind: EquipmentKind; groups: number[]; icon: number | null; class: EquipmentClass; mode: ModeDraft; code: string; color: TypeColor; frames: string; hint: string };
 export const modeDraft = (m: TemperatureMode): ModeDraft => ({ set: String(m.set), lo: String(m.lo), hi: String(m.hi), alarm_lo: m.alarm_lo === null ? "" : String(m.alarm_lo), alarm_hi: m.alarm_hi === null ? "" : String(m.alarm_hi), delay: String(m.delay) });
 export function typeDraft(type?: EquipmentType, groups: StorageGroup[] = []): TypeDraft {
- if (!type) return { name: "", kind: "trade", groups: [], class: "cool", mode: modeDraft(classModes.cool), code: "", color: "gray", frames: "2", hint: "" };
- return { name: type.name, kind: type.kind ?? "trade", groups: typeGroups(type, groups).map(g => g.id), class: type.class, mode: modeDraft(type.mode ?? classModes.cool), code: type.code, color: type.color, frames: String(type.frames), hint: type.hint };
+ if (!type) return { name: "", kind: "trade", groups: [], icon: null, class: "cool", mode: modeDraft(classModes.cool), code: "", color: "gray", frames: "2", hint: "" };
+ return { name: type.name, kind: type.kind ?? "trade", groups: typeGroups(type, groups).map(g => g.id), icon: type.icon_group_id ?? null, class: type.class, mode: modeDraft(type.mode ?? classModes.cool), code: type.code, color: type.color, frames: String(type.frames), hint: type.hint };
 }
 // A class change takes the starting mode of the new class when the mode was not edited (it is the starting
 // mode of the old class) or the old class had no mode; an edited mode stays.
 // Equipment of another class than trade has no temperature mode and no storage groups.
 export function changeKind(draft: TypeDraft, next: EquipmentKind): TypeDraft {
- return next === "trade" ? { ...draft, kind: next } : { ...draft, kind: next, class: "none", groups: [] };
+ return next === "trade" ? { ...draft, kind: next } : { ...draft, kind: next, class: "none", groups: [], icon: null };
 }
 export function changeClass(draft: TypeDraft, next: EquipmentClass): TypeDraft {
  const untouched = draft.class === "none" || JSON.stringify(draft.mode) === JSON.stringify(modeDraft(classModes[draft.class]));
@@ -125,7 +130,8 @@ export function typeInput(draft: TypeDraft, types: EquipmentType[], id: number |
   if (errors.length) return { error: "Исправьте температурный режим." };
   mode = values as TemperatureMode;
  }
- return { input: { name, kind: draft.kind, class: draft.class, mode, code, color: draft.color, frames, hint, group_ids: draft.kind === "trade" ? draft.groups : [] } };
+ return { input: { name, kind: draft.kind, class: draft.class, mode, code, color: draft.color, frames, hint, group_ids: draft.kind === "trade" ? draft.groups : [],
+  icon_group_id: draft.kind === "trade" && draft.icon !== null && draft.groups.includes(draft.icon) ? draft.icon : null } };
 }
 
 // Equipment models: a model belongs to a type and by default takes its temperature mode; a model of a cooled

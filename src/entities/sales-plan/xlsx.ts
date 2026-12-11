@@ -44,16 +44,34 @@ const column = (ref: string) => [...ref.replace(/\d+$/, "")].reduce((n, c) => n 
 
 // readXlsx reads the first sheet of a workbook.
 export async function readXlsx(bytes: Uint8Array): Promise<Sheet> {
+ const [first] = await readXlsxSheets(bytes, 1);
+ return first.rows;
+}
+
+// readXlsxSheets reads the sheets of a workbook in their order (the first limit of them), each by its name.
+export async function readXlsxSheets(bytes: Uint8Array, limit = Infinity): Promise<{ name: string; rows: Sheet }[]> {
  const files = await unzip(bytes);
  const text = (name: string) => { const f = files.get(name); return f ? new TextDecoder().decode(f) : ""; };
  const shared = [...text("xl/sharedStrings.xml").matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m => texts(m[1]));
- // The first sheet of the workbook, through its relationship (usually xl/worksheets/sheet1.xml).
- const rid = text("xl/workbook.xml").match(/<sheet\b[^>]*\br:id="([^"]+)"/)?.[1];
- const target = rid ? text("xl/_rels/workbook.xml.rels").match(new RegExp(`<Relationship\\b[^>]*\\bId="${rid}"[^>]*\\bTarget="([^"]+)"`))?.[1]
-  ?? text("xl/_rels/workbook.xml.rels").match(new RegExp(`<Relationship\\b[^>]*\\bTarget="([^"]+)"[^>]*\\bId="${rid}"`))?.[1] : undefined;
- const path = target ? target.startsWith("/") ? target.slice(1) : `xl/${target}` : "xl/worksheets/sheet1.xml";
- const xml = text(path) || text("xl/worksheets/sheet1.xml");
- if (!xml) throw new Error("в файле нет листа");
+ const rels = text("xl/_rels/workbook.xml.rels");
+ // A sheet is found through its relationship (usually xl/worksheets/sheetN.xml).
+ const sheetPath = (rid: string) => {
+  const target = rels.match(new RegExp(`<Relationship\\b[^>]*\\bId="${rid}"[^>]*\\bTarget="([^"]+)"`))?.[1]
+   ?? rels.match(new RegExp(`<Relationship\\b[^>]*\\bTarget="([^"]+)"[^>]*\\bId="${rid}"`))?.[1];
+  return target ? target.startsWith("/") ? target.slice(1) : `xl/${target}` : "";
+ };
+ const sheets = [...text("xl/workbook.xml").matchAll(/<sheet\b([^>]*)\/?>/g)].map(m => ({ name: unescapeXml(m[1].match(/\bname="([^"]*)"/)?.[1] ?? ""), rid: m[1].match(/\br:id="([^"]+)"/)?.[1] ?? "" }));
+ const out: { name: string; rows: Sheet }[] = [];
+ for (const sheet of sheets.length ? sheets : [{ name: "", rid: "" }]) {
+  if (out.length >= limit) break;
+  const xml = (sheet.rid && text(sheetPath(sheet.rid))) || (out.length === 0 ? text("xl/worksheets/sheet1.xml") : "");
+  if (xml) out.push({ name: sheet.name, rows: sheetRows(xml, shared) });
+ }
+ if (!out.length) throw new Error("в файле нет листа");
+ return out;
+}
+
+function sheetRows(xml: string, shared: string[]): Sheet {
  const rows: Sheet = [];
  for (const row of xml.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
   const index = Number(row[1].match(/\br="(\d+)"/)?.[1] ?? rows.length + 1) - 1;

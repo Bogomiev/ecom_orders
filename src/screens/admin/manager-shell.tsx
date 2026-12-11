@@ -34,6 +34,10 @@ const icons = {
  positions: "<rect x=\"3\" y=\"7\" width=\"18\" height=\"13\" rx=\"2\"/><path d=\"M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18\"/>",
  roles: "<circle cx=\"8\" cy=\"15\" r=\"4\"/><path d=\"M10.8 12.2 20 3M16 7l3 3M14 9l2 2\"/>",
  regions: "<path d=\"M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z\"/><circle cx=\"12\" cy=\"9\" r=\"2.5\"/>",
+ products: "<path d=\"M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10\"/><path d=\"M7.5 5l9 4\"/>",
+ requests: "<path d=\"M9 6h11M9 12h11M9 18h11\"/><circle cx=\"4.5\" cy=\"6\" r=\"1\"/><circle cx=\"4.5\" cy=\"12\" r=\"1\"/><circle cx=\"4.5\" cy=\"18\" r=\"1\"/>",
+ prices: "<path d=\"M3 12V4h8l10 10-8 8z\"/><circle cx=\"7.5\" cy=\"8.5\" r=\"1.3\"/>",
+ pricingStores: "<path d=\"M3 9l1.5-5h15L21 9M4 9v11h16V9M3 9h18M9 20v-6h6v6\"/>",
 } as const;
 const glyphs = {
  shield: "<path d=\"M12 3 4 6v6c0 4 4 7 8 9 4-2 8-5 8-9V6Z\"/><circle cx=\"12\" cy=\"10\" r=\"2.5\"/><path d=\"M8 16c.6-2.7 7.4-2.7 8 0\"/>",
@@ -41,7 +45,12 @@ const glyphs = {
  // «Оборудование»: a refrigerator with a thermometer (the icon supplied for the app).
  equipment: "<rect x=\"3.5\" y=\"3\" width=\"11\" height=\"18\" rx=\"1.6\"/><path d=\"M3.5 10h11M6.5 6v1.6M6.5 13v3\"/><path d=\"M18.5 15V5.5a1.6 1.6 0 0 1 3.2 0V15a2.8 2.8 0 1 1-3.2 0z\"/>",
  home: "<path d=\"M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6\"/>",
- pulse: "<path d=\"M3 12.5h3.5l2.5-6 4 12 2.8-8 1.7 2H21\"/>",
+ // «АРМ ТУ»: the map with the person (the map is cut out under the person).
+ armTu: "<defs><mask id=\"arm-tu-cut\"><rect width=\"24\" height=\"24\" fill=\"#fff\" stroke=\"none\"/><circle cx=\"17\" cy=\"17\" r=\"5.6\" fill=\"#000\" stroke=\"none\"/></mask></defs><g mask=\"url(#arm-tu-cut)\"><path d=\"M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z\"/><path d=\"M9 4v14M15 6v5\"/></g><circle cx=\"17\" cy=\"15.2\" r=\"1.9\"/><path d=\"M13.6 21a3.4 3.4 0 0 1 6.8 0\"/>",
+ // «АРМ товароведа»: a box with a magnifier.
+ merchandiser: "<path d=\"M2.5 8L10 4l7.5 4v3\"/><path d=\"M2.5 8v8l7.5 4 2-1\"/><path d=\"M2.5 8l7.5 4 7.5-4M10 12v8\"/><circle cx=\"17\" cy=\"16.5\" r=\"3.3\"/><path d=\"M19.4 18.9L22 21.5\"/>",
+ // «АРМ ценообразователя»: a price list with the price «99» (the icon supplied for the app).
+ pricing: "<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M6.5 8h6\"/><text x=\"12.5\" y=\"17.6\" font-size=\"8.5\" font-weight=\"700\" fill=\"currentColor\" stroke=\"none\" text-anchor=\"middle\" font-family=\"Golos Text, Segoe UI, Arial, sans-serif\">99</text>",
  gear: "<path d=\"m9.5 3-.6 2.4-2 .9-2.2-.3-1.5 2.6 1.6 1.8v3.2l-1.6 1.8 1.5 2.6 2.2-.3 2 .9.6 2.4h5l.6-2.4 2-.9 2.2.3 1.5-2.6-1.6-1.8v-3.2l1.6-1.8-1.5-2.6-2.2.3-2-.9L14.5 3Z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
  out: "<path d=\"M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4\"/><path d=\"M10 17l5-5-5-5M15 12H3\"/>",
  sun: "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>",
@@ -60,7 +69,7 @@ export const planSections = ["plans", "planLog"] as const;
 export type PlanSection = typeof planSections[number];
 // The administration lives on /admin: the users by default, the other sections by ?section= (as in the prototype: the
 // access, the directories, the system).
-export const adminSections = ["users", "positions", "roles", "tasks", "shops", "regions", "files"] as const;
+export const adminSections = ["users", "positions", "roles", "tasks", "shops", "regions", "products", "files"] as const;
 export type AdminSection = typeof adminSections[number];
 // app: the application the roles open it by (admins open all; given to the roles in the administration); adminOnly: for
 // admins only (the administration). RMS checks it too.
@@ -71,18 +80,24 @@ const storeService: Service = { key: "store", name: "В магазин", note: "
 const services: Service[] = [
  { key: "stoppers", name: "Стопперы", note: "Акционные товары", color: "#C8641A", icon: icons.stoppers, href: "/stoppers", app: "stoppers", items: [{ key: "stoppers", label: "Управление стопперами", href: "/stoppers" }] },
  // «АРМ ТУ» (from the «АРМ территориального управляющего» prototype): for now only the monitoring of the stores.
- { key: "territory", name: "АРМ ТУ", note: "Территориальный управляющий", color: "#0B6B70", icon: glyphs.pulse, href: "/territory", app: "territory", items: [
+ { key: "territory", name: "АРМ ТУ", note: "Территориальный управляющий", color: "#1D5FA8", icon: glyphs.armTu, href: "/territory", app: "territory", items: [
   { key: "monitor", label: "Мониторинг магазинов", href: "/territory" }, { key: "storeTasks", label: "Задания магазинов", href: "/territory?section=tasks" }] },
  { key: "equipment", name: "Оборудование", note: "Точки и справочники", color: "#5D6D74", icon: glyphs.equipment, href: "/equipment?section=stores", app: "equipment", items: [
   { key: "stores", label: "Оборудование", href: "/equipment?section=stores" }, { key: "types", label: "Типы оборудования", href: "/equipment?section=types" },
   { key: "models", label: "Модели оборудования", href: "/equipment?section=models" }, { key: "groups", label: "Группы хранения", href: "/equipment?section=groups" }] },
  { key: "plans", name: "Планы продаж", note: "Планы магазинов по месяцам", color: "#2E7A4E", icon: glyphs.target, href: "/sales-plans", app: "sales-plans", items: [
   { key: "plans", label: "Планы по месяцам", href: "/sales-plans" }, { key: "planLog", label: "Журнал загрузок", href: "/sales-plans?section=log" }] },
+ // «АРМ товароведа» (from the «Уценки, возвраты, списания» prototype): for now only the requests of the stores.
+ { key: "merchandiser", name: "АРМ товароведа", note: "Уценки, возвраты, списания", color: "#7B2FB0", icon: glyphs.merchandiser, href: "/merchandiser", app: "merchandiser", items: [
+  { key: "requests", label: "Заявки", href: "/merchandiser" }] },
+ // «АРМ ценообразователя» (from the «АРМ ценообразователя» prototype), the operational version: the prices of 1C and the stores.
+ { key: "pricing", name: "АРМ ценообразователя", note: "Цены и торговые точки", color: "#7B2FB0", icon: glyphs.pricing, href: "/pricing", app: "pricing", items: [
+  { key: "prices", label: "Цены", href: "/pricing" }, { key: "pricingStores", label: "Торговые точки", href: "/pricing?section=stores" }] },
  { key: "admin", name: "Администрирование", note: "Пользователи, роли, справочники", color: "#5B4BB7", icon: glyphs.shield, href: "/admin", adminOnly: true, items: [
   { key: "users", label: "Пользователи", href: "/admin", group: "Доступ" }, { key: "positions", label: "Должности", href: "/admin?section=positions" },
   { key: "roles", label: "Роли", href: "/admin?section=roles" },
   { key: "tasks", label: "Задания", href: "/admin?section=tasks", group: "Справочники" }, { key: "shops", label: "Магазины", href: "/admin?section=shops" },
-  { key: "regions", label: "Регионы", href: "/admin?section=regions" },
+  { key: "regions", label: "Регионы", href: "/admin?section=regions" }, { key: "products", label: "Товары", href: "/admin?section=products" },
   { key: "files", label: "Файлы", href: "/admin?section=files", group: "Система" }] },
 ];
 // The services the user opens: all for admins, the applications of the roles for the staff.
@@ -112,8 +127,8 @@ export function NavIcon({ markup }: { markup: string }) {
 const ServiceIcon = ({ service }: { service: Service }) => <span className="eq-sico" style={{ background: service.color }}><NavIcon markup={service.icon} /></span>;
 // The icon of an office application as in the panel (the roles of the administration show them); "admin" — the
 // administration.
-export function OfficeAppIcon({ app }: { app: OfficeApp | "admin" }) {
- const service = services.find(s => app === "admin" ? s.key === "admin" : s.app === app);
+export function OfficeAppIcon({ app }: { app: OfficeApp | "admin" | "store" }) {
+ const service = app === "store" ? storeService : services.find(s => app === "admin" ? s.key === "admin" : s.app === app);
  return service ? <span className="app-badge" style={{ background: service.color }} aria-hidden="true"><NavIcon markup={service.icon} /></span> : null;
 }
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(v => v[0]?.toUpperCase() ?? "").join("") || "?";

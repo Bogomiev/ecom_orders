@@ -2,12 +2,18 @@
 import { useSelectedStore } from "../../entities/store/model/use-selected-store";
 import { useEffect, useState } from "react";
 import { AUTH_CHANGED_EVENT, getCurrentUser, type Role, type User } from "../api/auth";
-// Services without a matching role are visible to everyone.
+// Services without a matching role are visible to everyone. The services of the store are given by the application
+// «Магазин» (store) of a role (the administration gives it to the roles; RMS migration 039 — to the role «Магазин»); the
+// roles of the store side it replaced still open their services for a user signed in before.
 export const SERVICE_ROLES: Readonly<Partial<Record<string, readonly string[]>>> = {
  orders: ["orders"], product: ["products"], receipts: ["goods-receipts"],
  distribution: ["goods-distribution"], documents: ["documents"], admin: ["admin"],
  cash_collection: ["cash-collection"]
 };
+// The application of the roles giving the services of the store.
+export const STORE_APP = "store";
+const STORE_SERVICES: readonly string[] = ["orders", "product", "receipts", "distribution", "documents"];
+const hasStoreApp = (user: { roles?: Pick<Role, "apps">[] } | null) => (user?.roles ?? []).some(r => r.apps?.includes(STORE_APP));
 export type Service = keyof typeof SERVICE_ROLES;
 export function canView(user: User | null, service: Service): boolean {
  const names = user?.roles?.map(r => r.name) ?? [];
@@ -16,6 +22,7 @@ export function canView(user: User | null, service: Service): boolean {
  if (!required?.length) return true;
  if (!user) return false;
  if (user.position == null || names.length === 0 || names.includes("admin")) return true;
+ if (STORE_SERVICES.includes(service) && hasStoreApp(user)) return true;
  return required.some(role => names.includes(role));
 }
 // «Уценка» (markdown) is for every user of a store, it needs the store chosen.
@@ -36,28 +43,29 @@ export function usePermissions() {
 const isAdminUser = (user: User | null) => user?.role === "admin" || (user?.roles ?? []).some(r => r.name === "admin");
 // The office applications a role may open (given to the roles in the administration; the administration itself is for
 // the admins): «Стопперы», «АРМ ТУ», «Оборудование», «Планы продаж».
-export const OFFICE_APPS = ["stoppers", "territory", "equipment", "sales-plans"] as const;
+export const OFFICE_APPS = ["stoppers", "territory", "equipment", "sales-plans", "merchandiser", "pricing"] as const;
 export type OfficeApp = typeof OFFICE_APPS[number];
-export const OFFICE_APP_NAMES: Record<OfficeApp, string> = { stoppers: "Стопперы", territory: "АРМ ТУ", equipment: "Оборудование", "sales-plans": "Планы продаж" };
+export const OFFICE_APP_NAMES: Record<OfficeApp, string> = { stoppers: "Стопперы", territory: "АРМ ТУ", equipment: "Оборудование", "sales-plans": "Планы продаж", merchandiser: "АРМ товароведа", pricing: "АРМ ценообразователя" };
 // The office applications of the user: of the roles of the position. A user signed in before RMS sent the applications
-// of the roles (no apps in them) keeps the old rule: the manager role opens «Стопперы».
+// of the roles (no apps in them) keeps the old rule: the marketing role (manager before) opens «Стопперы». «Магазин» is
+// not an office application (the services of the store on the home page).
 export function userApps(user: { roles?: Pick<Role, "name" | "apps">[] } | null): string[] {
  const roles = user?.roles ?? [];
- if (roles.some(r => Array.isArray(r.apps))) return [...new Set(roles.flatMap(r => r.apps ?? []))];
- return roles.some(r => r.name === "manager") ? ["stoppers"] : [];
+ if (roles.some(r => Array.isArray(r.apps))) return [...new Set(roles.flatMap(r => r.apps ?? []))].filter(a => (OFFICE_APPS as readonly string[]).includes(a));
+ return roles.some(r => r.name === "marketing" || r.name === "manager") ? ["stoppers"] : [];
 }
-// Stopper management: for admins and the roles given «Стопперы» (the manager role).
+// Stopper management: for admins and the roles given «Стопперы» (the marketing role).
 export function canManageStoppers(user: User | null): boolean {
  return isAdminUser(user) || userApps(user).includes("stoppers");
 }
 // The roles of the store side: the services of the home page.
 const STORE_ROLES = new Set(Object.entries(SERVICE_ROLES).flatMap(([service, roles]) => service === "admin" ? [] : roles ?? []));
-// hasStoreAccess tells whether the user works with a store on the home page: an admin, a user with a role of the
-// store side, or a user without roles (who sees every service, as in canView).
+// hasStoreAccess tells whether the user works with a store on the home page: an admin, a user with «Магазин» or a role
+// of the store side, or a user without roles (who sees every service, as in canView).
 export function hasStoreAccess(user: User | null): boolean {
  if (!user) return false;
  const names = user.roles?.map(r => r.name) ?? [];
- return isAdminUser(user) || names.length === 0 || names.some(n => STORE_ROLES.has(n));
+ return isAdminUser(user) || names.length === 0 || hasStoreApp(user) || names.some(n => STORE_ROLES.has(n));
 }
 // hasOfficeAccess tells whether the user opens an office application: an admin (all of them, the administration among
 // them) or a user whose roles open some.

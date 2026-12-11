@@ -149,6 +149,8 @@ html:has(.admin-page){scrollbar-gutter:stable}
 
 .admin-panel .personnel-table button.personnel-name-link{padding:0;border:0;border-radius:0;background:transparent;color:var(--blue);text-decoration:underline;text-underline-offset:3px;text-align:left;font:inherit;cursor:pointer}
 .admin-panel .personnel-table button.personnel-name-link:disabled{cursor:wait;opacity:.6}
+.personnel-search{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 16px}.personnel-search input{flex:0 1 360px;min-width:200px}.personnel-search span{font-size:13px;color:var(--muted)}
+.personnel-table code{font-size:12.5px;color:var(--muted);white-space:nowrap}
 
 .task-dialog{max-width:960px}.task-schedules{margin-top:28px;border-top:1px solid var(--border);padding-top:24px}.task-inactive td{color:var(--muted);opacity:.6}.task-inactive .personnel-name-link{color:var(--muted)!important}.task-columns{display:grid;grid-template-columns:1fr 1fr;gap:18px}.task-color{display:flex;gap:8px;align-items:center}.task-color input[type=color]{width:54px;height:42px;padding:4px;flex-shrink:0}.task-week-grid{table-layout:auto;text-align:center;min-width:420px}.task-week-grid caption{text-align:left;padding:12px 0;color:var(--muted);font-size:13px}.task-week-grid input[type=checkbox]{width:18px;height:18px;accent-color:var(--blue)}.admin-dialog .files-table button.row-action{display:grid;place-items:center;width:30px;height:30px;padding:5px;border-radius:7px;flex-shrink:0}.admin-dialog .files-table .admin-actions{margin:0;justify-content:flex-start}.task-dialog .personnel-table{table-layout:auto}.task-dialog .admin-actions{margin-bottom:12px}@media(max-width:650px){.task-columns{grid-template-columns:1fr;gap:0}.task-dialog{padding:18px}}
 

@@ -2,11 +2,16 @@ import { authError, proxyRMS, requireSession } from "@/server/rms/client";
 
 type Context = { params: Promise<{ path: string[] }> };
 const taskRoutes: [RegExp, string[]][] = [[/^tasks\/types$/, ["GET"]], [/^tasks\/manual$/, ["POST"]], [/^tasks\/[1-9]\d*\/stoppers$/, ["GET"]], [/^tasks\/[1-9]\d*\/stoppers\/check$/, ["PUT"]], [/^tasks\/[1-9]\d*\/price_tags$/, ["GET", "POST"]], [/^tasks\/[1-9]\d*\/price_tags\/(printed)$/, ["PUT"]], [/^tasks\/[1-9]\d*\/price_tags\/products$/, ["GET"]], [/^tasks\/[1-9]\d*\/price_tags\/[1-9]\d*$/, ["PUT", "DELETE"]], [/^tasks\/price_tags\/product$/, ["GET", "POST"]]];
-const storageGroupRoutes: [RegExp, string[]][] = [[/^storage_groups$/, ["GET", "POST"]], [/^storage_groups\/[1-9]\d*$/, ["PUT", "DELETE"]], [/^storage_groups\/products$/, ["GET", "PUT"]], [/^equipment_types$/, ["GET", "POST"]], [/^equipment_types\/[1-9]\d*$/, ["PUT", "DELETE"]], [/^equipment_models$/, ["GET", "POST"]], [/^equipment_models\/[1-9]\d*$/, ["PUT", "DELETE"]], [/^store_equipment$/, ["GET", "POST"]], [/^store_equipment\/stores$/, ["GET"]], [/^store_equipment\/[1-9]\d*$/, ["PUT", "DELETE"]]];
-const markdownRoutes: [RegExp, string[]][] = [[/^markdowns$/, ["GET", "POST"]], [/^markdowns\/product$/, ["GET"]], [/^markdowns\/[1-9]\d*\/finish$/, ["PUT"]], [/^markdowns\/[1-9]\d*\/photos$/, ["POST"]], [/^markdowns\/photos\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i, ["GET"]]];
+const storageGroupRoutes: [RegExp, string[]][] = [[/^storage_groups$/, ["GET", "POST"]], [/^storage_groups\/[1-9]\d*$/, ["PUT", "DELETE"]], [/^storage_groups\/products$/, ["GET", "PUT"]], [/^storage_groups\/hierarchy$/, ["GET", "PUT"]], [/^equipment_types$/, ["GET", "POST"]], [/^equipment_types\/[1-9]\d*$/, ["PUT", "DELETE"]], [/^equipment_models$/, ["GET", "POST"]], [/^equipment_models\/[1-9]\d*$/, ["PUT", "DELETE"]], [/^store_equipment$/, ["GET", "POST"]], [/^store_equipment\/stores$/, ["GET"]], [/^store_equipment\/[1-9]\d*$/, ["PUT", "DELETE"]]];
+const markdownRoutes: [RegExp, string[]][] = [[/^markdowns$/, ["GET", "POST"]], [/^markdowns\/product$/, ["GET"]], [/^markdowns\/[1-9]\d*\/finish$/, ["PUT"]], [/^markdowns\/[1-9]\d*\/photos$/, ["POST"]], [/^markdowns\/photos\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i, ["GET"]],
+  // «АРМ товароведа»: the requests of the stores for approval (RMS checks the application of the roles).
+  [/^goods_requests$/, ["GET"]], [/^goods_requests\/[1-9]\d*\/(approve|reject|check|revoke)$/, ["PUT"]],
+  // «АРМ ценообразователя»: the prices of 1C by the pricing models and the stores (RMS checks the application of the roles).
+  [/^pricing\/(models|stores|prices)$/, ["GET"]], [/^pricing\/models\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/, ["PUT"]],
+  [/^pricing\/prices\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\/history$/, ["GET"]]];
 // Sales plans are for admins (RMS checks the role); the sales of a store are for its dashboard; the sales of all the
 // stores are for «Мониторинг магазинов» (admins, RMS checks it).
-const salesRoutes: [RegExp, string[]][] = [[/^sales_plans$/, ["GET"]], [/^sales_plans\/log$/, ["GET"]], [/^sales_plans\/days$/, ["GET", "PUT"]], [/^sales_plans\/generate$/, ["POST"]], [/^sales_plans\/weekdays$/, ["GET"]],[/^sales_plans\/import$/, ["POST"]], [/^sales_plans\/plan$/, ["PUT"]], [/^sales\/store$/, ["GET"]], [/^sales\/stores$/, ["GET"]], [/^sales\/stores\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\/hours$/i, ["GET"]], [/^sales\/rating$/, ["GET"]]];
+const salesRoutes: [RegExp, string[]][] = [[/^sales_plans$/, ["GET"]], [/^sales_plans\/log$/, ["GET"]], [/^sales_plans\/days$/, ["GET", "PUT"]], [/^sales_plans\/generate$/, ["POST"]], [/^sales_plans\/weekdays$/, ["GET"]],[/^sales_plans\/import$/, ["POST"]], [/^sales_plans\/plan$/, ["PUT"]], [/^sales\/store$/, ["GET"]], [/^sales\/stores$/, ["GET"]], [/^sales\/stores\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\/hours$/i, ["GET"]], [/^sales\/stores\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\/card$/i, ["GET", "PUT"]], [/^sales\/rating$/, ["GET"]]];
 // A seller of a store comes in or out (the site of the store); the favourite stores of the user («АРМ ТУ»).
 const territoryRoutes: [RegExp, string[]][] = [[/^sellers\/(events|activity)$/, ["POST"]], [/^favorite_stores$/, ["GET", "PUT"]]];
 const stopperRoutes: [RegExp, string[]][] = [[/^stoppers$/, ["GET", "POST"]], [/^stoppers\/[1-9]\d*$/, ["PUT", "DELETE"]], [/^stoppers\/positions$/, ["GET", "POST"]], [/^stoppers\/positions\/(stopper|period)$/, ["PUT"]], [/^stoppers\/products$/, ["GET"]]];
@@ -31,16 +36,22 @@ async function handle(request: Request, context: Context) {
     if (error) return error;
     return proxyRMS(request, ["admin/stores", "admin/store_owners", "admin/regions"].includes(resource) ? `/${resource}/` : `/${resource}`);
   }
+  // The own product hierarchy (from a file of Excel) is loaded by the administration (a load replaces it).
+  if (resource === "product_categories" && request.method === "PUT") {
+    const error = await requireSession(request, true);
+    if (error) return error;
+    return proxyRMS(request, "/product_categories", false, 60_000);
+  }
   if (returnRoutes.some(([pattern, methods]) => pattern.test(resource) && methods.includes(request.method))) {
     const error = await requireSession(request);
     if (error) return error;
     const target = `/${resource}${resource === "return_request" ? "/" : ""}${new URL(request.url).search}`;
     return resource.endsWith("/status") ? proxyRMS(request, target, false, 30_000) : proxyRMS(request, target);
   }
-  if (!((/^task_types\/[1-9]\d*\/generate$/.test(resource) && request.method === "POST") || (resource === "tasks/current" && request.method === "GET") || (/^tasks\/[1-9]\d*\/(start|cancel|complete)$/.test(resource) && request.method === "POST") || (/^(users|roles|positions|task_types|task_scheduling|tasks|task_status_history)(\/[1-9]\d*)?$/.test(resource) && ["GET", "POST", "PUT", "DELETE"].includes(request.method) && (!resource.includes("/") ? ["GET","POST"].includes(request.method) : ["GET","PUT","DELETE"].includes(request.method))) || (["products","stores"].includes(resource) && request.method === "GET") || [...taskRoutes, ...stopperRoutes, ...storageGroupRoutes, ...markdownRoutes, ...salesRoutes, ...territoryRoutes].some(([pattern, methods]) => pattern.test(resource) && methods.includes(request.method)))) return authError(404, 1, "Метод RMS не найден");
+  if (!((/^task_types\/[1-9]\d*\/generate$/.test(resource) && request.method === "POST") || (resource === "tasks/current" && request.method === "GET") || (/^tasks\/[1-9]\d*\/(start|cancel|complete)$/.test(resource) && request.method === "POST") || (/^(users|roles|positions|task_types|task_scheduling|tasks|task_status_history)(\/[1-9]\d*)?$/.test(resource) && ["GET", "POST", "PUT", "DELETE"].includes(request.method) && (!resource.includes("/") ? ["GET","POST"].includes(request.method) : ["GET","PUT","DELETE"].includes(request.method))) || (["products","stores","product_hierarchy","product_categories"].includes(resource) && request.method === "GET") || [...taskRoutes, ...stopperRoutes, ...storageGroupRoutes, ...markdownRoutes, ...salesRoutes, ...territoryRoutes].some(([pattern, methods]) => pattern.test(resource) && methods.includes(request.method)))) return authError(404, 1, "Метод RMS не найден");
   const error = await requireSession(request);
   if (error) return error;
-  return proxyRMS(request, `/${resource}${["users","roles","positions","task_types","task_scheduling","tasks","task_status_history","stoppers","storage_groups","equipment_types","equipment_models","store_equipment","markdowns","sales_plans"].includes(resource) ? "/" : ""}${new URL(request.url).search}`);
+  return proxyRMS(request, `/${resource}${["users","roles","positions","task_types","task_scheduling","tasks","task_status_history","stoppers","storage_groups","equipment_types","equipment_models","store_equipment","markdowns","goods_requests","sales_plans"].includes(resource) ? "/" : ""}${new URL(request.url).search}`);
 }
 export const GET = handle;
 export const POST = handle;

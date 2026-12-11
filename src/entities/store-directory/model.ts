@@ -16,6 +16,8 @@ export type StoreOwner = { id: number; name: string; legal_entity: string; franc
 export type Region = { id: number; name: string; stores: number };
 export type DirectoryUser = { id: number; name: string; position: string };
 export type StoreDirectory = { stores: DirectoryStore[]; owners: StoreOwner[]; regions: Region[]; users: DirectoryUser[] };
+// The card of a store in «АРМ ТУ»: the store of the directory with the lists to choose from.
+export type StoreCard = { store: DirectoryStore; owners: StoreOwner[]; regions: Region[]; users: DirectoryUser[] };
 // What the administration fills in a store: the card edits it, a group change sends only some of it.
 export type StoreFields = Pick<DirectoryStore, "sale_point_tag" | "status" | "status_date" | "format" | "region_id" | "tu_user_id" | "owner_id" | "hours" | "special_days">;
 export type StorePatch = Partial<Omit<StoreFields, "tu_user_id" | "owner_id" | "region_id" | "hours">> & { tu_user_id?: number; owner_id?: number; region_id?: number; hours?: DayHours[] };
@@ -92,6 +94,24 @@ export function groupByRegion(stores: DirectoryStore[], regions: Region[]): [str
  return groups.filter(([, list]) => list.length);
 }
 export const regionName = (s: Pick<DirectoryStore, "region_id">, regions: Region[]) => regions.find(r => r.id === s.region_id)?.name ?? "";
+
+// The grouping of the list of the stores: by region (by default), territorial manager, owner, format or status, or none.
+export type Grouping = "region" | "tu" | "owner" | "format" | "status" | "none";
+export const groupings: [Grouping, string][] = [["region", "По регионам"], ["tu", "По ТУ"], ["owner", "По владельцам"], ["format", "По форматам"], ["status", "По статусам"], ["none", "Без группировки"]];
+// The groups of the stores: [title, stores] in the order of the directory, the stores without the value last (its
+// title — «… не указан»), by code; one group without a title when not grouped.
+export function groupStores(stores: DirectoryStore[], by: Grouping, dir: Pick<StoreDirectory, "regions" | "owners" | "users">): [string, DirectoryStore[]][] {
+ if (by === "region") return groupByRegion(stores, dir.regions).map(([name, list]) => [name || "Регион не указан", list]);
+ if (by === "none") return stores.length ? [["", [...stores].sort(byCode)]] : [];
+ const keys: [string, string][] = by === "tu" ? dir.users.filter(u => stores.some(s => s.tu_user_id === u.id)).map((u): [string, string] => [String(u.id), u.name]).sort((a, b) => a[1].localeCompare(b[1], "ru"))
+  : by === "owner" ? dir.owners.map((o): [string, string] => [String(o.id), `${o.name}${o.franchise ? " · франшиза" : ""}`])
+  : by === "format" ? formats : statuses;
+ const keyOf = (s: DirectoryStore) => by === "tu" ? String(s.tu_user_id ?? "") : by === "owner" ? String(s.owner_id ?? "") : by === "format" ? s.format : s.status;
+ const empty = by === "tu" ? "ТУ не назначен" : by === "owner" ? "Владелец не указан" : "Формат не указан";
+ const groups: [string, DirectoryStore[]][] = keys.map(([key, name]) => [name, stores.filter(s => keyOf(s) === key).sort(byCode)]);
+ groups.push([empty, stores.filter(s => !keys.some(([key]) => key === keyOf(s))).sort(byCode)]);
+ return groups.filter(([, list]) => list.length);
+}
 
 const isTU = (position: string) => /территориальн|^\s*ту\s*$/i.test(position);
 // The users to choose the territorial manager from, by position: the territorial managers first, then the other

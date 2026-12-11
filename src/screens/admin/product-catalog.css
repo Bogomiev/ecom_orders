@@ -1,0 +1,66 @@
+/* The goods directory of the administration: the product hierarchy of 1C on the left, its products on the right. */
+.pc{--pc-warn:#a86f12;--pc-warn-soft:#fff4dc}
+:root[data-theme="dark"] .pc{--pc-warn:#e2b54a;--pc-warn-soft:#3a2f17}
+.pc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.pc-tiles{display:flex;gap:10px;flex-wrap:wrap}
+.pc-tile{border:1px solid var(--border);border-radius:12px;padding:10px 16px;min-width:120px;display:flex;flex-direction:column;gap:2px}
+.pc-tile b{font-size:22px;font-weight:650}.pc-tile span{font-size:12.5px;color:var(--muted)}
+.pc-tile.w{background:var(--pc-warn-soft);border-color:transparent}.pc-tile.w b{color:var(--pc-warn)}
+.admin-panel p.pc-note{background:var(--pc-warn-soft);color:var(--pc-warn);border-radius:8px;padding:8px 12px;margin-bottom:12px;font-size:13px}
+.pc-body{display:grid;grid-template-columns:minmax(240px,320px) minmax(0,1fr);gap:16px;align-items:start}
+.pc-tree{display:grid;gap:1px;border:1px solid var(--border);border-radius:12px;padding:8px;max-height:calc(100vh - 220px);overflow:auto;position:sticky;top:12px}
+.pc-tree-bar{display:flex;align-items:center;gap:4px;padding:2px 6px 8px}.pc-tree-bar b{flex:1;font-size:13px;font-weight:650}
+.admin-panel .pc-tree-bar button.sd-link{font-size:12.5px}
+.pc-node{display:flex;align-items:center;gap:2px;padding-left:calc(var(--ind,0) * 16px);border-radius:8px;min-width:0}
+.admin-panel button.pc-node,.admin-panel .pc-node>button.pc-pick{display:flex;align-items:center;gap:6px;border:0;border-radius:8px;padding:6px 8px;text-align:left;font-size:13.5px;min-width:0;background:none;color:var(--text)}
+.admin-panel button.pc-node{width:100%}
+.admin-panel .pc-node>button.pc-pick{flex:1}
+.pc-node.on,.admin-panel button.pc-node.on{background:color-mix(in srgb,var(--blue) 14%,var(--panel))}
+.pc-node.on .pc-nm{color:var(--blue);font-weight:600}
+.pc-node.off .pc-nm{color:var(--muted);text-decoration:line-through}
+.pc-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc-n{flex:none;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.admin-panel button.pc-car{display:inline-grid;place-items:center;width:22px;height:22px;flex:none;padding:0;border:0;border-radius:6px;color:var(--muted);font-size:16px;line-height:1;transition:transform .15s}
+.pc-car.open{transform:rotate(90deg)}.pc-car-sp{width:22px;flex:none}
+.pc-out .pc-nm{color:var(--pc-warn)}
+.pc-empty{padding:8px;font-size:13px}
+.pc-list{min-width:0}
+.pc-list-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;background:var(--panel-soft);border-radius:12px;margin-bottom:10px}
+.pc-list-bar h3{flex:1 1 200px;min-width:0;font-size:15px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc-list-bar .sd-search{flex:0 1 260px;min-width:160px}
+.pc-count{font-size:13px;color:var(--muted);white-space:nowrap}
+.files-table.pc-table{min-width:720px}
+.pc-table tbody tr{cursor:default}
+.pc-table td{vertical-align:top;padding:10px}
+.pc-table td b{font-weight:500}
+.pc-table tr.off td b{color:var(--muted)}
+.pc-del{display:block;color:var(--pc-warn);font-size:12px}
+.pc-code{white-space:nowrap;font-variant-numeric:tabular-nums}
+/* The barcodes: one line each (a long code of the marking is cut, whole when the list is open), «ещё N» opens them all. */
+.pc-codes{width:220px;max-width:220px;font-variant-numeric:tabular-nums}
+.pc-bc{display:grid;min-width:0}.pc-bc+.pc-bc{margin-top:6px}
+.pc-bc-v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-bc.mark .pc-bc-v{font-size:12px;color:var(--muted)}
+.pc-bc.full .pc-bc-v{white-space:normal;overflow-wrap:anywhere}
+.pc-bc small{font-size:11.5px}
+.admin-panel button.sd-link.pc-more-codes{font-size:12px;padding:0;margin-top:2px}
+.pc-codes small,.pc-dim{color:var(--muted)}
+.pc-path{color:var(--muted);font-size:13px;max-width:280px}
+.pc-flags{display:flex;gap:4px;flex-wrap:wrap}
+.pc-table .pc-flag-off{background:color-mix(in srgb,var(--pc-warn) 14%,var(--panel));color:var(--pc-warn);border-color:transparent;white-space:nowrap}
+.pc-table .pc-flag-arch{background:var(--panel-soft);color:var(--muted);white-space:nowrap}
+.pc-list-bar .pc-flag-filter{flex:0 0 auto;min-width:0;width:auto}
+.pc-tile-btn{font:inherit;color:inherit;text-align:left;cursor:pointer}
+.pc-tile-btn:hover{border-color:var(--blue)}
+.pc-tile-btn.on{box-shadow:inset 0 0 0 2px var(--blue)}
+.pc-flags .sd-chip{background:var(--panel-soft)}
+.pc-more{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 4px;font-size:13px;color:var(--muted)}
+@media(max-width:900px){.pc-body{grid-template-columns:minmax(0,1fr)}.pc-tree{position:static;max-height:340px}}
+
+/* The switch of the hierarchy, the load of the catalog of the categories. */
+.pc .admin-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.admin-panel p.pc-info{color:var(--muted);font-size:13px;margin-bottom:12px}
+.pc-import{border:1px solid var(--border);border-radius:12px;padding:12px 16px;margin-bottom:14px;display:grid;gap:6px;font-size:13.5px;background:var(--panel-soft)}
+.admin-panel .pc-import p{margin:0}
+.admin-panel .pc-import p.pc-warn{color:var(--pc-warn)}
+.pc-import-actions{display:flex;gap:8px;margin-top:4px}

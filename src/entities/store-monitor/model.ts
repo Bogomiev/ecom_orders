@@ -1,9 +1,12 @@
 import type { SalesChannel } from "../sales-plan/sales";
+import { dateRu, formatName, type DayHours, type SpecialDay } from "../store-directory/model";
 
 // «Мониторинг магазинов» (from the «АРМ территориального управляющего» prototype): every open store today — its sales
 // against the plan of the day, the receipts and the tasks of the day. RMS gives what it has: no opening hours, staff,
 // incidents or link with the cash desks yet, so those parts of the prototype are not shown.
-export type MonitorTask = { name: string; short_name: string; service: string; status: "new" | "in_progress" | "completed"; start: string; pending: number | null };
+export type MonitorTask = { name: string; short_name: string; service: string; status: "new" | "in_progress" | "completed"; start: string; pending: number | null; total?: number;
+ // later: «Приёмка» of a past day — the receipts accepted after the day (pending — those not accepted by now).
+ later?: number };
 // A seller of the store on the day: in — the time of the badge scanned in first, out — of «Выйти» after the last scan
 // in ("" — still in the store; at 23:30 RMS goes out everyone still in at their last activity), active — of the last
 // action on a device of the store with the seller chosen ("" — none; an RMS before the activity sends none).
@@ -18,7 +21,37 @@ export type MonitorStore = {
  // region and the territorial manager, opens/closes — the hours of the day ("" — not set; a special day overrides them),
  // day_off — a day off, special — the reason of a special day; first_receipt — the time of the first receipt of the day.
  status?: "on" | "opening"; region?: string; tu?: string; opens?: string; closes?: string; day_off?: boolean; special?: string; first_receipt?: string;
+ // report: the retail sales report (ОРП) of yesterday is in — for a store that sold yesterday, today and yesterday
+ // (none: it did not sell, the month, or an RMS before it).
+ report?: boolean;
+ // The card of the store (the stores directory; an RMS before the card sends none): the date of the status, the format,
+ // the owner with its legal entity and whether it is a franchise, the hours of the week (null — not set), the special
+ // days from the day shown on.
+ status_date?: string; format?: string; owner?: string; legal_entity?: string; franchise?: boolean; hours?: DayHours[] | null; special_days?: SpecialDay[];
 };
+
+// The card of a store: its facts ("" — not set in the directory).
+export function cardFacts(s: MonitorStore): { label: string; value: string }[] {
+ const since = s.status_date ? dateRu(s.status_date) : "";
+ const status = !s.status ? "" : s.status === "opening" ? `Открывается${since ? ` ${since}` : ""}` : `Работает${since ? ` с ${since}` : ""}`;
+ const owner = s.owner ? [s.owner, s.legal_entity && s.legal_entity !== s.owner ? s.legal_entity : "", s.franchise ? "франшиза" : "собственный"].filter(Boolean).join(" · ") : "";
+ return [{ label: "Код", value: s.code }, { label: "Статус", value: status }, { label: "Формат", value: formatName(s.format ?? "") }, { label: "Регион", value: s.region ?? "" },
+  { label: "ТУ", value: s.tu ?? "" }, { label: "Владелец", value: owner }, { label: "Адрес", value: s.address }];
+}
+const shortDays = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+const weekdayOf = (date: string) => /^\d{4}-\d\d-\d\d$/.test(date) ? (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7 : -1;
+// The hours of the week from Monday; today — the day of the week of the date shown (YYYY-MM-DD); [] — not set.
+export function weekHours(s: Pick<MonitorStore, "hours">, date: string): { day: string; text: string; off: boolean; today: boolean }[] {
+ if (!s.hours || !s.hours.some(Boolean)) return [];
+ const d = weekdayOf(date);
+ return s.hours.map((h, i) => ({ day: shortDays[i], text: h ? `${h[0]}–${h[1]}` : "выходной", off: !h, today: i === d }));
+}
+// A special day of the card: «12.12.2026, пт — 12:00–18:00 · Инвентаризация», «… — закрыт».
+export function specialText(d: SpecialDay) {
+ const w = weekdayOf(d.day), day = w < 0 ? "" : `, ${shortDays[w].toLowerCase()}`;
+ const hours = d.open ? (d.opens ? `${d.opens}–${d.closes}` : "работает") : "закрыт";
+ return `${dateRu(d.day)}${day} — ${hours}${d.reason ? ` · ${d.reason}` : ""}`;
+}
 // The sales of a store by hour: fact — the receipts of the hour, usual — the share of a day's sales the store usually
 // makes in it (the last four weeks).
 export type StoreHours = { store_id: string; date: string; hours: { hour: number; fact: number; usual: number }[] };
@@ -34,6 +67,17 @@ export function forDay(data: StoreMonitor): StoreMonitor {
 // «Мои магазины»: the favourite stores of the user only.
 export const inScope = (stores: MonitorStore[], scope: MonitorScope, favorites: string[]) =>
  scope === "mine" ? stores.filter(s => favorites.some(id => id.toLowerCase() === s.store_id.toLowerCase())) : stores;
+// The territorial managers or the owners of the stores (the stores directory) with the number of their stores, by name;
+// the stores without one — UNSET, last.
+export const UNSET = "(не указан)";
+export type PersonKey = "tu" | "owner";
+export function peopleOf(stores: MonitorStore[], key: PersonKey): [string, number][] {
+ const counts = stores.reduce((m, s) => m.set(s[key] || UNSET, (m.get(s[key] || UNSET) ?? 0) + 1), new Map<string, number>());
+ return [...counts].sort((a, b) => a[0] === UNSET ? 1 : b[0] === UNSET ? -1 : a[0].localeCompare(b[0], "ru"));
+}
+// The stores of the territorial manager and of the owner chosen ("" — any).
+export const byPeople = (stores: MonitorStore[], tu: string, owner: string) =>
+ stores.filter(s => (!tu || (s.tu || UNSET) === tu) && (!owner || (s.owner || UNSET) === owner));
 // The search of a store: by the name, the code or the address.
 export function searchStores(stores: MonitorStore[], query: string) {
  const q = query.trim().toLocaleLowerCase("ru");
@@ -81,6 +125,10 @@ export function pace(s: MonitorStore) {
 export const paceTone = (p: number | null) => p === null ? "" : p >= 1 ? "g" : p >= 0.85 ? "w" : "c";
 export const belowPlan = (s: MonitorStore) => { const p = pace(s); return p !== null && p < 0.85; };
 
+// «Приёмка» (goods_receipt): the receipts shipped to the store — pending of them not accepted (by now) out of total; of a
+// past day also those accepted after it (accepted, but late).
+const lateLabel = (t: MonitorTask, pending: boolean) => t.later ? ` · ${t.later} ${pending ? "принято " : ""}позже` : "";
+const receiptLeft = (t: MonitorTask) => `не принято ${t.pending} из ${t.total ?? t.pending}${lateLabel(t, true)}`;
 // A task is done when completed; «Печать ценников» — when nothing is left to print.
 export const taskDone = (t: MonitorTask) => t.status === "completed" || t.service === "price_print" && t.pending === 0;
 export const openTasks = (s: MonitorStore) => s.tasks.filter(t => !taskDone(t));
@@ -90,7 +138,7 @@ export function taskLine(s: MonitorStore, yesterday = false): { tone: "g" | "w" 
  const left = openTasks(s).sort((a, b) => Number(b.status === "in_progress") - Number(a.status === "in_progress") || a.start.localeCompare(b.start));
  if (!left.length) return { tone: "g", text: `Задания дня выполнены ${s.tasks.length}/${s.tasks.length}`, more: 0 };
  const t = left[0];
- const state = t.service === "price_print" && t.pending ? `к печати ${t.pending}` : t.status === "in_progress" ? "выполняется" : "не начато";
+ const state = t.service === "price_print" && t.pending ? `к печати ${t.pending}` : t.service === "goods_receipt" && t.pending ? receiptLeft(t) : t.status === "in_progress" ? "выполняется" : "не начато";
  return { tone: "w", text: `${t.short_name || t.name} · ${state}`, more: left.length - 1 };
 }
 
@@ -99,9 +147,10 @@ export function taskList(s: MonitorStore) {
  const rank = (t: MonitorTask) => taskDone(t) ? 2 : t.status === "in_progress" ? 0 : 1;
  return [...s.tasks].sort((a, b) => rank(a) - rank(b) || a.start.localeCompare(b.start));
 }
-// The state of a task in the list: «Печать ценников» tells the tags left to print.
+// The state of a task in the list: «Печать ценников» tells the tags left to print, «Приёмка» — the receipts not accepted.
 export function taskState(t: MonitorTask): { tone: "g" | "w" | ""; text: string } {
  if (t.service === "price_print" && t.pending !== null) return t.pending ? { tone: "w", text: `к печати ${t.pending}` } : { tone: "g", text: "всё напечатано" };
+ if (t.service === "goods_receipt" && t.pending !== null) return t.pending ? { tone: "w", text: receiptLeft(t) } : { tone: "g", text: `принято ${t.total ?? ""}`.trim() + lateLabel(t, false) };
  if (t.status === "completed") return { tone: "g", text: "выполнено" };
  return t.status === "in_progress" ? { tone: "w", text: "выполняется" } : { tone: "", text: "не начато" };
 }
@@ -170,8 +219,8 @@ export function storeState(s: MonitorStore, now: string): StoreState {
  return { k: "open", label: "Открыт", sub: c !== null ? `до ${s.closes}` : `с ${opened}`, tone: "g" };
 }
 // The problems of a store today: not open after the time of opening, opened late (more than 5 minutes), open with
-// nobody in by the badge. The tasks not done are apart (the tasks of the day).
-export type StoreIssue = { kind: "late" | "late_open" | "seller"; tone: "c" | "w"; text: string };
+// nobody in by the badge, no ОРП of yesterday (it sold). The tasks not done are apart (the tasks of the day).
+export type StoreIssue = { kind: "late" | "late_open" | "seller" | "report"; tone: "c" | "w"; text: string };
 export function storeIssues(s: MonitorStore, now: string): StoreIssue[] {
  if (!now) return [];
  const st = storeState(s, now), out: StoreIssue[] = [];
@@ -179,6 +228,7 @@ export function storeIssues(s: MonitorStore, now: string): StoreIssue[] {
  if (st.k === "late") out.push({ kind: "late", tone: "c", text: st.label === "Не работал" ? "Магазин не работал" : "Магазин не открыт" });
  else if (!s.day_off && o !== null && op !== null && op - o > 5) out.push({ kind: "late_open", tone: "w", text: `Позднее открытие на ${span(op - o)}` });
  if (st.k === "open" && !(s.sellers ?? []).some(v => v.in && !v.out)) out.push({ kind: "seller", tone: "w", text: "Продавец не отметился" });
+ if (s.report === false) out.push({ kind: "report", tone: "w", text: "Нет ОРП за вчера" });
  return out;
 }
 // The opening of the network today: opened (a sign of work), expected to open (working day, not opening), late and
@@ -204,11 +254,13 @@ export function hourBars(h: StoreHours | null, s: MonitorStore) {
 }
 // The tasks of the day across the stores: by name — in how many stores, done in how many, the stores not done.
 export function taskBoard(stores: MonitorStore[]) {
- const byName = new Map<string, { name: string; short: string; stores: { store: MonitorStore; task: MonitorTask }[] }>();
+ const byName = new Map<string, { name: string; short: string; service: string; start: string; stores: { store: MonitorStore; task: MonitorTask }[] }>();
  for (const s of stores) for (const t of s.tasks) {
   const key = t.name || t.short_name;
-  const v = byName.get(key) ?? { name: t.name || t.short_name, short: t.short_name || t.name, stores: [] };
+  const v = byName.get(key) ?? { name: t.name || t.short_name, short: t.short_name || t.name, service: t.service, start: t.start, stores: [] };
   v.stores.push({ store: s, task: t });
+  // start — the earliest start of the task in the stores.
+  if (t.start && (!v.start || t.start < v.start)) v.start = t.start;
   byName.set(key, v);
  }
  return [...byName.values()].map(v => {

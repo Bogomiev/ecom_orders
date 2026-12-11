@@ -39,3 +39,17 @@ it("shows the office services on the home page to the users of a store who have 
  expect(showsOfficeServices(null)).toBe(false);
  expect([hasStoreAccess(user("user", [])), hasOfficeAccess(user("user", ["manager"])), hasStoreAccess(user("user", ["manager"]))]).toEqual([true, true, false]);
 });
+
+it("opens «Стопперы» to the marketing role (manager before) and keeps the store side of the store role", () => {
+ const withApps = (...roles: [string, string[]][]): User => ({ role: "user", roles: roles.map(([name, apps], id) => ({ id, name, apps })) });
+ expect(canManageStoppers(user("user", ["marketing"]))).toBe(true);
+ expect(isOfficeOnly(user("user", ["marketing"]))).toBe(true);
+ expect(hasStoreAccess(withApps(["store", ["store"]]))).toBe(true);
+ expect(isOfficeOnly(withApps(["marketing", ["stoppers"]], ["store", ["store"]]))).toBe(false);
+ // «Магазин» is not an office application: a store user stays on the home page and sees no office services.
+ expect(userApps(withApps(["store", ["store"]]))).toEqual([]);
+ expect(isOfficeOnly(withApps(["store", ["store"]]))).toBe(false);
+ // The role «Магазин» with the application taken away gives no store; with «Стопперы» the user is of the office only.
+ expect(hasStoreAccess(withApps(["store", []], ["marketing", ["stoppers"]]))).toBe(false);
+ expect(isOfficeOnly(withApps(["store", []], ["marketing", ["stoppers"]]))).toBe(true);
+});

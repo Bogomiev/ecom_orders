@@ -1,11 +1,40 @@
 import { describe, expect, it } from "vitest";
-import { hourBars, openedAt, openingSummary, sellerState, storeIssues, storeState, taskBoard, taskList, taskState, searchStores, belowPlan, done, filterStores, forDay, inScope, isFavorite, networkSummary, openTasks, pace, paceTone, sellersOf, sellerTimes, sortStores, taskLine, toggleFavorite, type MonitorSeller, type MonitorStore, type MonitorTask } from "./model";
+import { byPeople, peopleOf, UNSET, cardFacts, specialText, weekHours, hourBars, openedAt, openingSummary, sellerState, storeIssues, storeState, taskBoard, taskList, taskState, searchStores, belowPlan, done, filterStores, forDay, inScope, isFavorite, networkSummary, openTasks, pace, paceTone, sellersOf, sellerTimes, sortStores, taskLine, toggleFavorite, type MonitorSeller, type MonitorStore, type MonitorTask } from "./model";
 
 const channel = (sum: number, count = 0) => ({ sum, count, lines: count * 3 });
 const store = (patch: Partial<MonitorStore>): MonitorStore => ({ store_id: "s", code: "10001", name: "01_Рогожский", address: "", plan: 100_000, retail: channel(0), ecom: channel(0), last_receipt: "", pace: 0.5, tasks: [], ...patch });
 const task = (patch: Partial<MonitorTask>): MonitorTask => ({ name: "Инкассация", short_name: "Инкассация", service: "cash_collection", status: "new", start: "09:00", pending: null, ...patch });
 
 describe("store monitor", () => {
+ it("filters the stores by the territorial manager and the owner", () => {
+  const list = [store({ store_id: "a", tu: "Петров", owner: "СИД" }), store({ store_id: "b", tu: "Белова", owner: "СИД" }), store({ store_id: "c", tu: "Белова", owner: "ИП Чепец" }), store({ store_id: "d" })];
+  expect(peopleOf(list, "tu")).toEqual([["Белова", 2], ["Петров", 1], [UNSET, 1]]);
+  expect(peopleOf(list, "owner")).toEqual([["ИП Чепец", 1], ["СИД", 2], [UNSET, 1]]);
+  const ids = (tu: string, owner: string) => byPeople(list, tu, owner).map(s => s.store_id);
+  expect(ids("", "")).toEqual(["a", "b", "c", "d"]);
+  expect(ids("Белова", "")).toEqual(["b", "c"]);
+  expect(ids("Белова", "СИД")).toEqual(["b"]);
+  expect(ids(UNSET, "")).toEqual(["d"]);
+  expect(ids("", UNSET)).toEqual(["d"]);
+ });
+ it("gives the card of a store from the directory", () => {
+  const s = store({ status: "opening", status_date: "2026-12-20", format: "dobro", region: "Москва", tu: "Белова Анна", owner: "Партнёр", legal_entity: "ООО «Партнёр»", franchise: true, address: "Троицк",
+   hours: [["10:00", "22:00"], ["10:00", "22:00"], ["10:00", "22:00"], ["10:00", "22:00"], ["10:00", "22:00"], ["10:00", "23:00"], null],
+   special_days: [{ day: "2026-12-11", open: true, opens: "12:00", closes: "18:00", reason: "Инвентаризация" }, { day: "2026-12-31", open: false, opens: "", closes: "", reason: "" }] });
+  expect(cardFacts(s).map(f => `${f.label}: ${f.value}`)).toEqual(["Код: 10001", "Статус: Открывается 20.12.2026", "Формат: Доброфлот", "Регион: Москва", "ТУ: Белова Анна",
+   "Владелец: Партнёр · ООО «Партнёр» · франшиза", "Адрес: Троицк"]);
+  // 2026-12-09 is a Wednesday.
+  const week = weekHours(s, "2026-12-09");
+  expect(week.map(d => `${d.day} ${d.text}`)).toEqual(["Пн 10:00–22:00", "Вт 10:00–22:00", "Ср 10:00–22:00", "Чт 10:00–22:00", "Пт 10:00–22:00", "Сб 10:00–23:00", "Вс выходной"]);
+  expect(week.filter(d => d.today).map(d => d.day)).toEqual(["Ср"]);
+  expect(week[6].off).toBe(true);
+  expect(s.special_days!.map(specialText)).toEqual(["11.12.2026, пт — 12:00–18:00 · Инвентаризация", "31.12.2026, чт — закрыт"]);
+  // Not set: no facts but the code and the address, no hours; a working store with no date.
+  const bare = store({ status: "on" });
+  expect(cardFacts(bare).filter(f => f.value).map(f => f.label)).toEqual(["Код", "Статус"]);
+  expect(cardFacts(bare)[1].value).toBe("Работает");
+  expect(weekHours(bare, "2026-12-09")).toEqual([]);
+ });
  it("compares the sales with the plan and the usual pace", () => {
   const s = store({ retail: channel(40_000, 20), ecom: channel(5_000, 2) });
   expect(done(s)).toBe(0.45);
@@ -29,6 +58,15 @@ describe("store monitor", () => {
   expect(taskList(s).map(t => t.short_name)).toEqual(["Ценники", "Уценка", "Стопперы", "Инкассация"]);
   expect(taskList(s).map(taskState)).toEqual([{ tone: "w", text: "к печати 9" }, { tone: "w", text: "выполняется" }, { tone: "", text: "не начато" }, { tone: "g", text: "выполнено" }]);
   expect(taskState(task({ service: "price_print", status: "in_progress", pending: 0 }))).toEqual({ tone: "g", text: "всё напечатано" });
+  // «Приёмка»: the receipts shipped to the store not accepted out of all.
+  const receipt = (pending: number, status: MonitorTask["status"]) => task({ name: "Приёмка", short_name: "Приёмка", service: "goods_receipt", status, pending, total: 3 });
+  expect(taskState(receipt(2, "in_progress"))).toEqual({ tone: "w", text: "не принято 2 из 3" });
+  expect(taskState(receipt(0, "completed"))).toEqual({ tone: "g", text: "принято 3" });
+  expect(taskLine(store({ tasks: [receipt(3, "new")] })).text).toBe("Приёмка · не принято 3 из 3");
+  expect(taskLine(store({ tasks: [receipt(0, "completed")] })).tone).toBe("g");
+  // Of a past day: those accepted after the day are accepted, told as late.
+  expect(taskState({ ...receipt(0, "completed"), later: 2 })).toEqual({ tone: "g", text: "принято 3 · 2 позже" });
+  expect(taskState({ ...receipt(1, "in_progress"), later: 1 })).toEqual({ tone: "w", text: "не принято 1 из 3 · 1 принято позже" });
  });
  it("filters and sorts the stores", () => {
   const low = store({ store_id: "low", name: "Б", retail: channel(10_000) });
@@ -107,6 +145,10 @@ describe("the state of the stores", () => {
   expect(storeIssues(at({ first_receipt: "11:10" }), "12:00")).toEqual([{ kind: "late_open", tone: "w", text: "Позднее открытие на 1 ч 10 мин" }, { kind: "seller", tone: "w", text: "Продавец не отметился" }]);
   expect(storeIssues(at({ first_receipt: "10:03", sellers: [seller({ in: "09:50" })] }), "12:00")).toEqual([]);
   expect(storeIssues(at({}), "")).toEqual([]);
+  // No ОРП of yesterday for a store that sold yesterday; nothing when it is in or the store did not sell.
+  const working = { first_receipt: "10:03", sellers: [seller({ in: "09:50" })] };
+  expect(storeIssues(at({ ...working, report: false }), "12:00")).toEqual([{ kind: "report", tone: "w", text: "Нет ОРП за вчера" }]);
+  expect(storeIssues(at({ ...working, report: true }), "12:00")).toEqual([]);
   const stores = [at({ store_id: "a", first_receipt: "10:00" }), at({ store_id: "b" }), at({ store_id: "c", opens: "15:00" }), at({ store_id: "d", day_off: true })];
   expect(openingSummary(stores, "12:00")).toEqual({ opened: 1, expected: 3, late: 1, before: 1 });
   expect(filterStores(stores, "problems", "12:00").map(s => s.store_id)).toEqual(["a", "b"]);

@@ -119,6 +119,25 @@ button.mon-open:focus-visible{outline:2px solid var(--accent);outline-offset:2px
 .mon-sheet-b section{display:grid;gap:8px}
 .mon-sheet-b h4{margin:0;font-size:13px;font-weight:650;display:flex;align-items:center;gap:6px}
 .mon-ok{margin:0;font-size:12.5px;color:var(--muted)}
+.mon-facts{margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px 16px}
+.mon-facts>div{display:grid;gap:1px;min-width:0}
+.mon-facts dt{font-size:11.5px;color:var(--muted)}
+.mon-facts dd{margin:0;font-size:13px;overflow-wrap:anywhere}.mon-facts dd.dim{color:var(--muted)}
+.mon-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.mon-week>div{display:grid;gap:1px;padding:5px 4px;border:1px solid var(--line);border-radius:7px;text-align:center;min-width:0}
+.mon-week span{font-size:11px;color:var(--muted)}.mon-week b{font-size:12px;font-weight:600;white-space:nowrap}
+.mon-week .off b{color:var(--muted);font-weight:500}
+.mon-week .now{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.mon-sp{flex:1}.mon-pre{white-space:pre-line}
+.mon-card-edit{display:grid;gap:10px}.mon-card-edit .sd-fs{margin:0;padding:0;border:0;min-width:0;display:grid;gap:12px}
+.mon-card-edit .sd-seg button{border:0;border-radius:0;padding:8px 12px;font-size:13.5px;color:var(--muted);background:none;cursor:pointer}
+.mon-card-edit .sd-seg button+button{border-left:1px solid var(--border)}
+.mon-card-edit .sd-seg button.is-on{background:color-mix(in srgb,var(--blue) 14%,var(--panel));color:var(--blue);font-weight:600}
+.mon-card-edit button.sd-small{border:1px solid var(--border);background:var(--panel);padding:6px 10px;font-size:13px;font-weight:500;border-radius:8px;cursor:pointer}
+.mon-card-edit button.sd-small:disabled{opacity:.55;cursor:default}
+.mon-card-edit button.sd-x{border:0;background:none;font-size:20px;line-height:1;padding:4px 8px;color:var(--muted);cursor:pointer}
+.mon-specials{display:grid;gap:3px;font-size:12.5px}.mon-specials>span{font-size:11.5px;color:var(--muted)}
+@media (max-width:560px){.mon-week{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .mon-issues{display:grid;gap:6px}
 .mon-kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .mon-kpi>div{display:grid;gap:2px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;min-width:0}
@@ -133,13 +152,28 @@ button.mon-open:focus-visible{outline:2px solid var(--accent);outline-offset:2px
 .mon-legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11.5px;color:var(--muted)}
 .mon-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 .mon-legend i.fa{background:var(--accent)}.mon-legend i.pl{border:1px dashed var(--muted)}
-.mon-board{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;align-items:start}
-.mon-tb{display:grid;gap:8px;padding:12px 14px}
-.mon-tb-h{display:flex;align-items:center;gap:8px}.mon-tb-h b{flex:1;font-size:14px}
-.mon-tb-l{display:grid;max-height:280px;overflow:auto;border:1px solid var(--line);border-radius:8px}
-.mon-tb-r{display:flex;align-items:center;gap:8px;padding:7px 10px;border:0;border-top:1px solid var(--line);background:none;font:inherit;font-size:12.5px;color:inherit;text-align:left;cursor:pointer}
-.mon-tb-r:first-child{border-top:0}.mon-tb-r>span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mon-tb-r:hover{background:var(--panel-2)}
+.mon-board{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:12px;align-items:start}
+.mon-tb{display:grid;gap:10px;padding:14px;min-width:0}
+.mon-tb-h{display:flex;align-items:center;gap:10px;min-width:0}
+.mon-tb-ic{flex:none;width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+.mon-tb-ic svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mon-tb-t{flex:1;min-width:0;display:grid;gap:1px}.mon-tb-t b{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mon-tb-t small{font-size:12px;color:var(--muted)}
+.mon-tb-n{flex:none;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--warn)}.mon-tb-n i{font-style:normal;font-weight:500;color:var(--muted)}.mon-tb-n.g{color:var(--good)}
+.mon-tb .mon-bar{margin:0}
+.mon-tb-l{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.mon-tb-r{display:flex;align-items:center;gap:8px;min-width:0;width:100%;padding:8px 10px;border:0;border-top:1px solid var(--line);background:none;font:inherit;font-size:12.5px;color:inherit;text-align:left;cursor:pointer}
+.mon-tb-r:first-child{border-top:0}.mon-tb-r>span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mon-tb-r .mon-tk-s{flex:none}
+.mon-tb-r:hover{background:var(--panel-2)}.mon-tb-r:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.mon-tb-l .mon-tb-more{padding:8px 10px;border:0;border-top:1px solid var(--line);background:var(--panel-2);font:inherit;font-size:12.5px;font-weight:600;color:var(--accent);cursor:pointer}
+.mon-tb-ok{display:flex;align-items:center;gap:6px;color:var(--good)}
 .mon-mine{--good:#2e7a4e;--crit:#dc4444;--crit-soft:color-mix(in srgb,var(--crit) 12%,var(--panel))}
 @media(max-width:640px){.mon-kpi{grid-template-columns:1fr}}
 .mon-t .mon-stc{white-space:normal;max-width:100%;display:grid}.mon-t .mon-stc small{overflow-wrap:anywhere}
+/* The choice of the territorial manager and the owner (next to «Мои»). */
+.mon-pick{max-width:240px}
+.mon-pick.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+/* ОРП of yesterday: in (green) or missing (amber). */
+.mon-orp{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;line-height:1.5}
+.mon-orp.g{background:var(--good-soft);color:var(--good)}.mon-orp.w{background:var(--warn-soft);color:var(--warn)}
+.mon-t th.c,.mon-t td.c{text-align:center}

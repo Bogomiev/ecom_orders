@@ -1,0 +1,55 @@
+/* «АРМ ценообразователя»: the prices of 1C by the pricing models and the stores. */
+.pr-page{display:grid;gap:14px}
+.pr-bar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+.pr-q{flex:1 1 220px;max-width:320px}
+.pr-chips{display:flex;flex-wrap:wrap;gap:6px}
+.pr-fc{font:inherit;font-size:12.5px;display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.pr-fc:hover{border-color:var(--accent)}
+.pr-fc .n{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:600}
+.pr-fc.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}.pr-fc.on .n{color:inherit;opacity:.85}
+.pr-tw{max-height:calc(100vh - 300px)}
+.pr-t td{white-space:nowrap;vertical-align:top}
+.pr-t td.nm small{display:block}
+.pr-t .pr-wrap{white-space:normal;min-width:200px}
+.pr-t .up{color:var(--crit)}.pr-t .down{color:var(--good)}
+.pr-mx th.r{min-width:140px;white-space:normal;vertical-align:bottom}
+.pr-mx th small{display:block;font-weight:400;color:var(--muted)}
+.pr-mx td.nm{min-width:260px;max-width:420px;white-space:normal}
+.pr-stk{position:sticky;left:0;background:var(--panel);z-index:1}
+.pr-mx thead .pr-stk{z-index:3}
+.pr-cell{display:grid;justify-items:end;gap:1px}
+.pr-cell small{font-size:11.5px}
+.pr-cell .up{color:var(--crit)}.pr-cell .down{color:var(--good)}
+.pr-next{color:var(--accent)}
+.pr-promo{color:#7B2FB0;font-weight:600}
+.pr-new{display:inline-block;margin-left:6px;font-size:11px;color:var(--accent)}
+.pr-flag{margin-left:6px;font-size:11px}
+.pr-pager{display:flex;align-items:center;gap:8px;padding:10px 12px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+.pr-sub{display:block;font-size:12.5px;font-weight:400;color:var(--muted)}
+.pr-body{display:grid;gap:14px}
+.pr-hcols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.pr-hcols>div{display:grid;gap:6px;align-content:start}
+.pr-hist td{padding:4px 6px;font-size:12.5px}
+.pr-hist .up{color:var(--crit)}.pr-hist .down{color:var(--good)}
+.pr-models{display:grid;gap:10px;padding:14px}
+.pr-mlist{display:grid;gap:10px}
+.pr-mrow{display:grid;grid-template-columns:minmax(200px,1.2fr) minmax(200px,1.2fr) minmax(140px,.8fr) auto;gap:10px;align-items:end;padding:10px;border:1px solid var(--line);border-radius:10px}
+.pr-mmeta{display:grid;gap:2px;font-size:13px;padding-bottom:6px}
+@media (max-width:900px){.pr-mrow{grid-template-columns:1fr 1fr}.pr-hcols{grid-template-columns:1fr}}
+@media (max-width:640px){.pr-mrow{grid-template-columns:1fr}.pr-q{max-width:none}}
+/* The store columns of the matrix (added by hand, after their model). */
+.pr-add{max-width:280px}
+.pr-fc.pr-col{background:color-mix(in srgb,var(--accent) 10%,var(--panel));border-color:color-mix(in srgb,var(--accent) 35%,var(--line))}
+.pr-fc.pr-col span{color:var(--muted)}
+.pr-mx td.pr-scol{background:color-mix(in srgb,var(--accent) 5%,var(--panel))}
+/* The sticky header stays opaque: the rows scroll under it. */
+.pr-mx th.pr-scol{background:color-mix(in srgb,var(--accent) 8%,var(--panel-2))}
+.pr-own{color:#7B2FB0}
+/* The search of a store to add as a column. */
+.pr-ss{position:relative}
+.pr-ss .eq-inp{width:240px}
+.pr-ss-list{position:absolute;right:0;top:calc(100% + 4px);z-index:20;width:min(420px,80vw);max-height:340px;overflow:auto;margin:0;padding:4px;list-style:none;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.14)}
+.pr-ss-list li{display:grid;gap:2px;padding:7px 10px;border-radius:7px;cursor:pointer}
+.pr-ss-list li small{color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr-ss-list li.on{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.pr-ss-list li.pr-ss-none{cursor:default;color:var(--muted)}

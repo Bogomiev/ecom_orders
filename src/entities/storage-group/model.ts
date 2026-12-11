@@ -9,7 +9,13 @@ export type StorageGroupInput = Pick<StorageGroup, "name" | "note" | "icon" | "t
 export const groupAsInput = (g: StorageGroup, patch: Partial<StorageGroupInput> = {}): StorageGroupInput =>
  ({ name: g.name, note: g.note, icon: g.icon, temp_min: g.temp_min, temp_max: g.temp_max, default_type_id: g.default_type_id, type_ids: g.type_ids, ...patch });
 // active — the active assortment: stock above zero in at least one store.
-export type StorageProduct = { id: string; code: string; name: string; thermal_mode: boolean; active: boolean; storage_group_id: number | null };
+// A product with its storage group (null — none): its own one (own — set by hand, a group or none) or else the group of
+// the product hierarchy (hierarchy_group_id — of the nearest node above the product with one). hierarchy_id — the node of
+// the product hierarchy of 1C (null — not in it). An RMS before the hierarchy sends only the own group.
+export type StorageProduct = { id: string; code: string; name: string; thermal_mode: boolean; active: boolean; storage_group_id: number | null; own?: boolean; hierarchy_group_id?: number | null; hierarchy_id?: string | null };
+// A node of the product hierarchy of 1C (in the order of the tree) with the storage group it gives its products (null —
+// the group of the node above); parent_id null — a root; marked — marked for deletion in 1C.
+export type HierarchyNode = { id: string; parent_id: string | null; code: string; name: string; level: number; marked: boolean; storage_group_id: number | null };
 
 export const maxGroupNameLength = 60;
 export const maxGroupNoteLength = 200;
@@ -72,10 +78,12 @@ export function groupInput(draft: GroupDraft, groups: StorageGroup[], id: number
 
 // Group filter of the products tab: any group, one group or products without a group.
 export type GroupFilter = "all" | "none" | number;
-export type ProductFilter = { query: string; group: GroupFilter; activeOnly: boolean };
+// nodes — the products of these nodes of the hierarchy only (a node with the nodes below it).
+export type ProductFilter = { query: string; group: GroupFilter; activeOnly: boolean; nodes?: Set<string> | null };
 export function filterProducts(products: StorageProduct[], filter: ProductFilter) {
  const query = filter.query.trim().toLowerCase();
  return products.filter(p => (filter.group === "all" || (filter.group === "none" ? p.storage_group_id === null : p.storage_group_id === filter.group))
+  && (!filter.nodes || (p.hierarchy_id != null && filter.nodes.has(p.hierarchy_id)))
   && (!filter.activeOnly || p.active) && (!query || `${p.name} ${p.code}`.toLowerCase().includes(query)));
 }
 // Counts of the summary tiles: the active assortment, with and without a group.
@@ -88,3 +96,71 @@ export function plural(n: number, one: string, few: string, many: string) {
  const m = n % 10, h = n % 100;
  return m === 1 && h !== 11 ? one : m >= 2 && m <= 4 && (h < 10 || h >= 20) ? few : many;
 }
+
+// The product hierarchy: the nodes by id and the children of every node (null — the roots), in the order of the tree.
+export function hierarchyIndex(nodes: HierarchyNode[]) {
+ const byID = new Map(nodes.map(n => [n.id, n]));
+ const children = new Map<string | null, HierarchyNode[]>();
+ for (const n of nodes) { const key = n.parent_id !== null && byID.has(n.parent_id) ? n.parent_id : null; children.set(key, [...(children.get(key) ?? []), n]); }
+ return { byID, children };
+}
+export type HierarchyIndex = ReturnType<typeof hierarchyIndex>;
+const parentOf = (n: HierarchyNode, index: HierarchyIndex) => n.parent_id === null ? undefined : index.byID.get(n.parent_id);
+// The name of a node of 1C («001. ГОТОВАЯ ПРОДУКЦИЯ » — without the spaces around).
+export const nodeName = (n: Pick<HierarchyNode, "name" | "code">) => n.name.trim() || n.code;
+// The group a node takes from above (the nearest node above with a group; null — none).
+export function groupAbove(node: HierarchyNode, index: HierarchyIndex): number | null {
+ for (let p = parentOf(node, index), depth = 0; p && depth < 50; p = parentOf(p, index), depth++) if (p.storage_group_id !== null) return p.storage_group_id;
+ return null;
+}
+// The group a node gives its products: its own or the one from above.
+export const nodeGroup = (node: HierarchyNode, index: HierarchyIndex) => node.storage_group_id ?? groupAbove(node, index);
+// The node with the nodes below it.
+export function subtree(id: string, index: HierarchyIndex): Set<string> {
+ const out = new Set<string>(), stack = [id];
+ while (stack.length) { const v = stack.pop()!; if (out.has(v)) continue; out.add(v); for (const c of index.children.get(v) ?? []) stack.push(c.id); }
+ return out;
+}
+// The path of a node from the root: «Икра › Икра красная».
+export function nodePath(id: string | null | undefined, index: HierarchyIndex): string {
+ const names: string[] = [];
+ for (let n = id ? index.byID.get(id) : undefined; n && names.length < 50; n = parentOf(n, index)) names.unshift(nodeName(n));
+ return names.join(" › ");
+}
+// The figures of every node with the nodes below it: active — the products of the active assortment, manual — the
+// products whose group is set by hand and differs from the hierarchy, ungrouped — the active ones without a group.
+export type NodeStats = { active: number; manual: number; ungrouped: number };
+export function hierarchyStats(products: StorageProduct[], index: HierarchyIndex): Map<string, NodeStats> {
+ const out = new Map<string, NodeStats>();
+ for (const p of products) {
+  if (!p.hierarchy_id) continue;
+  const manual = !!p.own && p.storage_group_id !== (p.hierarchy_group_id ?? null);
+  for (let n = index.byID.get(p.hierarchy_id), depth = 0; n && depth < 50; n = parentOf(n, index), depth++) {
+   const v = out.get(n.id) ?? { active: 0, manual: 0, ungrouped: 0 };
+   if (p.active) v.active++;
+   if (manual) v.manual++;
+   if (p.active && p.storage_group_id === null) v.ungrouped++;
+   out.set(n.id, v);
+  }
+ }
+ return out;
+}
+// The rows of the tree: the roots and the children of the open nodes, with their depth.
+export type TreeRow = { node: HierarchyNode; depth: number; leaf: boolean };
+export function treeRows(index: HierarchyIndex, open: Set<string>): TreeRow[] {
+ const rows: TreeRow[] = [];
+ const walk = (parent: string | null, depth: number) => {
+  for (const n of index.children.get(parent) ?? []) {
+   const kids = index.children.get(n.id) ?? [];
+   rows.push({ node: n, depth, leaf: !kids.length });
+   if (kids.length && open.has(n.id) && depth < 50) walk(n.id, depth + 1);
+  }
+ };
+ walk(null, 0);
+ return rows;
+}
+// The nodes with nodes below them (for «Раскрыть все»).
+export const branchIDs = (index: HierarchyIndex) => [...index.children.keys()].filter((k): k is string => k !== null);
+// The choice of the group of a product: by the hierarchy, a group set by hand or none set by hand.
+export type ProductChoice = "inherit" | "none" | number;
+export const productChoice = (p: StorageProduct): ProductChoice => !p.own ? "inherit" : p.storage_group_id ?? "none";
