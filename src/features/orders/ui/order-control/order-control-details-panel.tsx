@@ -3,9 +3,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Order, OrderItem } from "@/entities/order";
 import type { Product } from "@/entities/product";
+import { decodeScannerKey } from "@/shared/lib/decode-scanner-key";
 import {
   applyBarcodeToOrder,
   createBarcodeIndex,
+  parseScannedCode,
   type ScanOrderErrorCode
 } from "../../model/scan-order";
 import {
@@ -93,7 +95,8 @@ export function OrderControlDetailsPanel({
   const scannerBufferRef = useRef({
     lastAt: 0,
     startedAt: 0,
-    value: ""
+    value: "",
+    decodedValue: ""
   });
   const submitBarcodeSearchRef = useRef<(value: string) => void>(() => undefined);
   const [barcodeSearch, setBarcodeSearch] = useState("");
@@ -161,7 +164,8 @@ export function OrderControlDetailsPanel({
       scannerBufferRef.current = {
         lastAt: 0,
         startedAt: 0,
-        value: ""
+        value: "",
+        decodedValue: ""
       };
     }
 
@@ -169,17 +173,18 @@ export function OrderControlDetailsPanel({
       const now = event.timeStamp;
       const buffer = scannerBufferRef.current;
 
-      if (isPrintableScannerKey(event)) {
+      const decodedKey = decodeScannerKey(event);
+      if (decodedKey !== undefined) {
         const shouldStartNewBuffer =
-          buffer.value.length === 0 ||
+          buffer.decodedValue.length === 0 ||
           now - buffer.lastAt > SCANNER_MAX_KEY_INTERVAL_MS;
+        const key = event.ctrlKey ? "" : event.key;
 
         scannerBufferRef.current = {
           lastAt: now,
           startedAt: shouldStartNewBuffer ? now : buffer.startedAt,
-          value: shouldStartNewBuffer
-            ? event.key
-            : `${buffer.value}${event.key}`
+          value: shouldStartNewBuffer ? key : buffer.value + key,
+          decodedValue: shouldStartNewBuffer ? decodedKey : buffer.decodedValue + decodedKey
         };
         return;
       }
@@ -194,10 +199,12 @@ export function OrderControlDetailsPanel({
         barcodeSearchInput !== null && document.activeElement === barcodeSearchInput
           ? barcodeSearchInput.value
           : "";
-      const barcode =
-        inputBarcode.length > bufferedBarcode.length
-          ? inputBarcode
-          : bufferedBarcode;
+      const useDecodedMark =
+        now - buffer.lastAt <= SCANNER_MAX_KEY_INTERVAL_MS &&
+        (inputBarcode === "" || inputBarcode.replaceAll("\x1d", "") === bufferedBarcode) &&
+        parseScannedCode(buffer.decodedValue).isMark;
+      const rawBarcode = inputBarcode.length > bufferedBarcode.length ? inputBarcode : bufferedBarcode;
+      const barcode = useDecodedMark ? buffer.decodedValue : rawBarcode;
       const elapsedMs = buffer.lastAt - buffer.startedAt;
       const maxElapsedMs = Math.max(
         250,
