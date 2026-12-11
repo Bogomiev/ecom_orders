@@ -64,6 +64,9 @@ describe("store monitor", () => {
   expect(taskState(receipt(0, "completed"))).toEqual({ tone: "g", text: "принято 3" });
   expect(taskLine(store({ tasks: [receipt(3, "new")] })).text).toBe("Приёмка · не принято 3 из 3");
   expect(taskLine(store({ tasks: [receipt(0, "completed")] })).tone).toBe("g");
+  // Of a past day: those accepted after the day are accepted, told as late.
+  expect(taskState({ ...receipt(0, "completed"), later: 2 })).toEqual({ tone: "g", text: "принято 3 · 2 позже" });
+  expect(taskState({ ...receipt(1, "in_progress"), later: 1 })).toEqual({ tone: "w", text: "не принято 1 из 3 · 1 принято позже" });
  });
  it("filters and sorts the stores", () => {
   const low = store({ store_id: "low", name: "Б", retail: channel(10_000) });
