@@ -1,7 +1,7 @@
 import { normalizeScannerLayout } from "./normalize-scanner-layout";
 
 export function formatScannedMark(value: string): string {
-  const normalized = normalizeScannerLayout(value);
+  const normalized = normalizeScannerLayout(value, { isMark: true });
 
   const header = normalized.match(/^\s*(?:\]d2)?\u001d*(?:\(01\)|01)(\d{14})(?:\(21\)|21)/);
   if (!header) return normalized;

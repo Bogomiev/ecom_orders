@@ -23,7 +23,7 @@ describe("return scans", () => {
 
   it("requires a mark and rejects equivalent formatted marks", () => {
     expect(() => addReturnScan([], catalog, markedCode)).toThrow("Отсканируйте марку");
-    const items = addReturnScan([], catalog, "(01)04640068520186(21)5cb/SG");
+    const items = addReturnScan([], catalog, "(01)04640068520186(21)5си.ЫП");
     expect(() => addReturnScan(items, catalog, "0104640068520186215cb/SG")).toThrow("уже отсканирована");
     expect(addReturnScan(items, catalog, "(01)04640068520186(21)6cb/SG")).toEqual([{
       product_id: "marked", amount: 2, marks: ["(01)04640068520186(21)5cb/SG", "(01)04640068520186(21)6cb/SG"]

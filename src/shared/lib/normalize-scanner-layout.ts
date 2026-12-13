@@ -10,7 +10,30 @@ const englishCharByRussianChar = new Map(
   ])
 );
 
-// Исправляем только русские буквы; спецсимволы и разделители сканера сохраняем.
-export function normalizeScannerLayout(value: string) {
-  return Array.from(value, (char) => englishCharByRussianChar.get(char) ?? char).join("");
+const englishMarkSymbolByRussianSymbol = new Map([
+  [".", "/"],
+  [",", "?"],
+  ['"', "@"],
+  ["№", "#"],
+  [";", "$"],
+  [":", "^"],
+  ["?", "&"],
+  ["/", "|"]
+]);
+
+export function normalizeScannerLayout(value: string, { isMark = false } = {}) {
+  let hasCyrillic = false;
+  let normalized = "";
+
+  for (const char of value) {
+    const englishChar = englishCharByRussianChar.get(char);
+    if (englishChar !== undefined || (isMark && /\p{Script=Cyrillic}/u.test(char))) {
+      hasCyrillic = true;
+    }
+    const englishSymbol = isMark ? englishMarkSymbolByRussianSymbol.get(char) : undefined;
+    normalized += englishChar ?? englishSymbol ?? char;
+  }
+
+  // Знаки меняются только при наличии кириллицы в исходной марке.
+  return hasCyrillic ? normalized : value;
 }

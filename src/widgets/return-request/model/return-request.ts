@@ -47,13 +47,15 @@ export function isMarked(product: Product | undefined) {
 }
 
 export function addReturnScan(items: ReturnItem[], index: Map<string, BarcodeIndexEntry>, raw: string): ReturnItem[] {
-  const barcode = normalizeScannerLayout(raw.replace(/^[\r\n\t ]+|[\r\n\t ]+$/g, ""));
-  const parsed = parseScannedCode(barcode);
+  const input = raw.replace(/^[\r\n\t ]+|[\r\n\t ]+$/g, "");
+  const parsedInput = parseScannedCode(input);
+  const barcode = parsedInput.isMark ? input : normalizeScannerLayout(input);
+  const parsed = barcode === input ? parsedInput : parseScannedCode(barcode);
   const match = findScannedProduct(index, barcode, parsed);
   if (!match) throw new Error("Товар по коду не найден");
 
   const marked = isMarked(match.product);
-  const mark = marked && parsed.isMark ? formatScannedMark(barcode) : "";
+  const mark = marked && parsed.isMark ? formatScannedMark(input) : "";
   if (marked && !/^\(01\)\d{14}\(21\).+/.test(mark)) {
     throw new Error(`Отсканируйте марку товара «${match.product.name}»`);
   }
