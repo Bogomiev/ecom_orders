@@ -32,6 +32,9 @@ export const storeChipLabels: Record<MarkdownStatus, string> = { pending: "На 
 // The store window of a kind: «Уценка», «Возврат» and «Списание» are the same window. A return or a write-off approved
 // is sent by the store (done): a return goes to 1C, a write-off is written off with its document; the sent ones stay
 // for a week (a return — until 1C gives the number of its document).
+// The kinds a store may not add batches to / send its approved batches of for now (their lists stay).
+export const addClosedKinds: readonly GoodsKind[] = ["return"];
+export const sendClosedKinds: readonly GoodsKind[] = ["return"];
 export type KindTexts = { title: string; tile: string; add: string; newTitle: string; empty: string; scanHint: string; duplicate: string; markTaken: string; sent: string;
  send: string; done: string; doneChip: string };
 export const kindTexts: Record<GoodsKind, KindTexts> = {
