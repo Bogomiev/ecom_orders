@@ -2,12 +2,12 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { loadFavoriteStores, loadStoreCard, loadStoreHours, loadStoreMonitor, saveFavoriteStores, saveStoreCard } from "@/entities/store-monitor/api";
+import { loadFavoriteStores, loadFranchiseHours, loadFranchiseMonitor, loadStoreCard, loadStoreHours, loadStoreMonitor, saveFavoriteStores, saveStoreCard } from "@/entities/store-monitor/api";
 import { cardPatch, fieldErrors, fieldsOf, type StoreCard, type StoreFields } from "@/entities/store-directory/model";
 import {
  cardFacts, specialText, weekHours, hourBars, minutesOf, openedAt, openingSummary, storeIssues, storeState, taskBoard, type StoreHours, type StoreState,
  belowPlan, byPeople, done, fact, filterStores, forDay, peopleOf, UNSET, sellerState, taskList, taskState, inScope, isFavorite, networkSummary, openTasks, pace, paceTone, searchStores, sellersOf, sellerTimes, sortStores, taskLine,
- toggleFavorite, type MonitorDay, type MonitorFilter, type MonitorLayout, type MonitorScope, type MonitorSort, type MonitorStore, type MonitorTask, type StoreMonitor,
+ toggleFavorite, type FranchiseMonitor, type MonitorDay, type MonitorFilter, type MonitorLayout, type MonitorScope, type MonitorSort, type MonitorStore, type MonitorTask, type StoreMonitor,
 } from "@/entities/store-monitor/model";
 import { millions, rubles, thousands } from "@/entities/sales-plan/model";
 import { Dialog } from "@/shared/ui/dialog";
@@ -27,6 +27,12 @@ export function MonitorPage() {
  return <ManagerShell active={tasks ? "storeTasks" : "monitor"} title={tasks ? "Задания магазинов" : "Мониторинг магазинов"}>{() => <Monitor section={tasks ? "tasks" : "monitor"} />}</ManagerShell>;
 }
 
+// «АРМ УФ»: the same monitoring of the stores of the owner (franchise) given to the user in the administration; the
+// card of a store is read only.
+export function FranchisePage() {
+ return <ManagerShell active="franchiseMonitor" title="Мониторинг магазинов">{() => <Monitor section="monitor" franchise />}</ManagerShell>;
+}
+
 // RMS takes the sales from 1C every 30 minutes; the page asks again every minute and on coming back to the window.
 const refreshEvery = 60_000;
 const layoutKey = "territory-layout", scopeKey = "territory-scope", tuKey = "territory-tu", ownerKey = "territory-owner";
@@ -42,9 +48,11 @@ const pct = (v: number | null) => v === null ? "—" : `${Math.round(v * 100)}%`
 const dayMonth = (date: string) => { const m = date.match(/^\d{4}-(\d{2})-(\d{2})$/); return m ? `${m[2]}.${m[1]}` : date; };
 const star = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" /></svg>;
 
-function Monitor({ section }: { section: "monitor" | "tasks" }) {
+function Monitor({ section, franchise = false }: { section: "monitor" | "tasks"; franchise?: boolean }) {
  const [day, setDay] = useState<MonitorDay>("today");
  const [data, setData] = useState<StoreMonitor | null>(null);
+ // «АРМ УФ»: the owner of the user ("" — none given) and whether it is known yet.
+ const [franchiseOwner, setFranchiseOwner] = useState<string | null>(null);
  const [error, setError] = useState("");
  const [filter, setFilter] = useState<MonitorFilter>("all");
  const [sort, setSort] = useState<MonitorSort>("pct");
@@ -67,7 +75,7 @@ function Monitor({ section }: { section: "monitor" | "tasks" }) {
 
  useEffect(() => {
   let active = true, asked = 0;
-  const load = () => { asked = Date.now(); loadStoreMonitor(day).then(v => { if (active) { setData(forDay(v)); setError(""); } }, (e: Error) => { if (active) setError(e.message); }); };
+  const load = () => { asked = Date.now(); (franchise ? loadFranchiseMonitor(day) : loadStoreMonitor(day)).then(v => { if (active) { setData(forDay(v)); setError(""); if (franchise) setFranchiseOwner((v as FranchiseMonitor).franchise_owner_id ? (v as FranchiseMonitor).franchise_owner : ""); } }, (e: Error) => { if (active) setError(e.message); }); };
   load();
   // Yesterday does not change: today and the month are asked again every minute and on coming back.
   const live = day !== "yesterday";
@@ -76,7 +84,7 @@ function Monitor({ section }: { section: "monitor" | "tasks" }) {
   document.addEventListener("visibilitychange", back);
   window.addEventListener("focus", back);
   return () => { active = false; clearInterval(timer); document.removeEventListener("visibilitychange", back); window.removeEventListener("focus", back); };
- }, [version, day]);
+ }, [version, day, franchise]);
  useEffect(() => {
   let active = true;
   loadFavoriteStores().then(v => { if (active) setFavorites(v.stores); }, (e: Error) => { if (active) { setFavorites([]); setError(e.message); } });
@@ -94,7 +102,7 @@ function Monitor({ section }: { section: "monitor" | "tasks" }) {
  function chooseScope(v: MonitorScope) { setScope(v); if (v === "mine" && favorites !== null && !favorites.length) setPicking(true); }
 
  const all = data?.stores ?? [];
- const tus = peopleOf(all, "tu"), owners = peopleOf(all, "owner");
+ const tus = peopleOf(all, "tu"), owners = franchise ? [] : peopleOf(all, "owner");
  // A choice no store has any more (the directory changed) shows all of them.
  const tu = tus.some(([v]) => v === tuPick) ? tuPick : "", owner = owners.some(([v]) => v === ownerPick) ? ownerPick : "";
  const stores = byPeople(inScope(all, scope, mine), tu, owner);
@@ -125,12 +133,13 @@ function Monitor({ section }: { section: "monitor" | "tasks" }) {
    <p><b>Статус магазина</b> (сегодня) — по режиму работы из справочника магазинов (особый день его перекрывает) и первым признакам работы: первому чеку или первому скану бейджа. «Не открыт» — время открытия прошло, а признаков работы нет. <b>Проблемы</b>: магазин не открыт, позднее открытие (больше 5 минут), магазин открыт, а продавец не отметился.</p>
    <p><b>Карточка магазина</b> — по нажатию на название: режим, регион и ТУ, проблемы, продажи по часам против плана часа (план дня × обычная доля часа за четыре недели), продавцы и задания. <b>Задания магазинов</b> — в меню слева: каждое задание дня по всем магазинам.</p>
    <p>Инцидентов со статусами «в работе / закрыт», графиков смен и связи с кассой пока нет: эти данные ещё не приходят в систему.</p>
-  </Help></h1><p>{data ? `${month ? `С ${dayMonth(data.from ?? data.date)} по ${dayMonth(data.date)}` : `${today ? "Сегодня" : "Вчера"}, ${dayMonth(data.date)}`} · ${stores.length} ${plural(stores.length, "магазин", "магазина", "магазинов")}${today || month ? ` · данные на ${data.now}` : " · итог дня"}` : "Загрузка…"}</p></div>
+  </Help></h1><p>{franchise && franchiseOwner ? `Франшиза «${franchiseOwner}» · ` : ""}{data ? `${month ? `С ${dayMonth(data.from ?? data.date)} по ${dayMonth(data.date)}` : `${today ? "Сегодня" : "Вчера"}, ${dayMonth(data.date)}`} · ${stores.length} ${plural(stores.length, "магазин", "магазина", "магазинов")}${today || month ? ` · данные на ${data.now}` : " · итог дня"}` : "Загрузка…"}</p></div>
    <span className="sp" />
    <div className="eq-seg" role="radiogroup" aria-label="День">{([["today", "Сегодня"], ["yesterday", "Вчера"], ...(section === "tasks" ? [] : [["month", "С начала месяца"]])] as [MonitorDay, string][]).map(([k, l]) =>
     <button key={k} type="button" role="radio" aria-checked={day === k} className={day === k ? "on" : ""} onClick={() => { setDay(k); setData(null); if (k === "month" && filter === "tasks") setFilter("all"); }}>{l}</button>)}</div>
    <button type="button" className="eq-btn" onClick={() => setVersion(v => v + 1)}>Обновить</button></div>
   {error && <p role="alert" className="eq-error">{error}</p>}
+  {franchise && franchiseOwner === "" && <p role="alert" className="eq-error">Вам не назначен владелец франшизы — попросите администратора указать его в карточке пользователя («Владелец (франшиза)»).</p>}
   <div className="mon-scope">
    <div className="eq-seg" role="radiogroup" aria-label="Какие магазины показывать">
     <button type="button" role="radio" aria-checked={scope === "all"} className={scope === "all" ? "on" : ""} onClick={() => chooseScope("all")}>Все магазины<span className="mon-c">{all.length || ""}</span></button>
@@ -177,7 +186,7 @@ function Monitor({ section }: { section: "monitor" | "tasks" }) {
     ? <div className="mon-cards">{list.map(s => <StoreCard key={s.store_id} s={s} now={data.now} today={today} month={month} onOpen={() => setSheetId(s.store_id)} favorite={isFavorite(mine, s.store_id)} onPin={() => pin(s.store_id)} onTasks={() => setTasksOf(s)} onSellers={() => setSellersAt(s)} />)}</div>
     : <StoreTable list={list} now={now} today={today} month={month} favorites={mine} onOpen={setSheetId} onPin={pin} onTasks={setTasksOf} onSellers={setSellersAt} />}
   </>}
-  {sheet && data && <StoreSheet s={sheet} now={now} date={data.date} today={today} month={month} day={period} favorite={isFavorite(mine, sheet.store_id)} onPin={() => pin(sheet.store_id)} onClose={() => setSheetId(null)} onChanged={() => setVersion(v => v + 1)} />}
+  {sheet && data && <StoreSheet franchise={franchise} s={sheet} now={now} date={data.date} today={today} month={month} day={period} favorite={isFavorite(mine, sheet.store_id)} onPin={() => pin(sheet.store_id)} onClose={() => setSheetId(null)} onChanged={() => setVersion(v => v + 1)} />}
   {tasksOf && <TasksDialog s={tasksOf} today={today} onClose={() => setTasksOf(null)} />}
   {sellersAt && <SellersDialog s={sellersAt} today={today} onClose={() => setSellersAt(null)} />}
   {picking && data && <MineDialog stores={all} favorites={mine} onClose={() => setPicking(false)} onSave={next => { saveFavorites(next); setPicking(false); if (next.length) setScope("mine"); }} />}
@@ -331,16 +340,16 @@ function MineDialog({ stores, favorites, onClose, onSave }: { stores: MonitorSto
 // The card of a store (from the prototype's sheet): the hours of the day, the card from the stores directory (the code,
 // the status, the format, the region, the manager, the owner, the address, the hours of the week, the special days), the
 // problems of today, the sales with the hours against the plan of the hour, the sellers and the tasks of the day.
-function StoreSheet({ s, now, date, today, month, day, favorite, onPin, onClose, onChanged }: { s: MonitorStore; now: string; date: string; today: boolean; month: boolean; day: MonitorDay; favorite: boolean; onPin: () => void; onClose: () => void; onChanged: () => void }) {
+function StoreSheet({ franchise, s, now, date, today, month, day, favorite, onPin, onClose, onChanged }: { franchise: boolean; s: MonitorStore; now: string; date: string; today: boolean; month: boolean; day: MonitorDay; favorite: boolean; onPin: () => void; onClose: () => void; onChanged: () => void }) {
  const [editing, setEditing] = useState(false);
  const [hours, setHours] = useState<StoreHours | null>(null);
  const [error, setError] = useState("");
  const hoursDay = day === "yesterday" ? "yesterday" : "today";
  useEffect(() => {
   let active = true;
-  loadStoreHours(s.store_id, hoursDay).then(v => { if (active) { setHours(v); setError(""); } }, (e: Error) => { if (active) setError(e.message); });
+  (franchise ? loadFranchiseHours : loadStoreHours)(s.store_id, hoursDay).then(v => { if (active) { setHours(v); setError(""); } }, (e: Error) => { if (active) setError(e.message); });
   return () => { active = false; };
- }, [s.store_id, hoursDay, s.retail.sum]);
+ }, [franchise, s.store_id, hoursDay, s.retail.sum]);
  const st = today ? storeState(s, now) : null, issues = storeIssues(s, now), d = done(s), tone = paceTone(pace(s));
  // The hours are of the day (in the month — of today): the plan of the hour from the plan of the day.
  const daily = month ? { ...s, plan: null } : s;
@@ -353,7 +362,7 @@ function StoreSheet({ s, now, date, today, month, day, favorite, onPin, onClose,
   <p className="mon-mine-p">{[`режим ${today ? "сегодня" : day === "yesterday" ? "вчера" : "дня"} ${hoursText(s)}${s.special ? ` (${s.special})` : ""}`, today && opened ? `открыт в ${opened}` : ""].filter(Boolean).join(" · ")}</p>
   <div className="mon-sheet-b">
    {editing ? <CardEditor store={s.store_id} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); onChanged(); }} /> :
-   <section><h4>Карточка магазина<span className="mon-sp" /><button type="button" className="eq-btn" onClick={() => setEditing(true)}>Изменить</button></h4>
+   <section><h4>Карточка магазина<span className="mon-sp" />{!franchise && <button type="button" className="eq-btn" onClick={() => setEditing(true)}>Изменить</button>}</h4>
     <dl className="mon-facts">{cardFacts(s).map(f => <div key={f.label}><dt>{f.label}</dt><dd className={f.value ? "" : "dim"}>{f.value || "не задано"}</dd></div>)}</dl>
     {week.length ? <div className="mon-week" role="list" aria-label="Режим работы">{week.map(w => <div key={w.day} role="listitem" className={`${w.off ? "off" : ""}${w.today ? " now" : ""}`} aria-current={w.today ? "date" : undefined}><span>{w.day}</span><b>{w.text}</b></div>)}</div>
      : <p className="mon-ok">Режим работы не задан</p>}

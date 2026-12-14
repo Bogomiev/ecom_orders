@@ -4,6 +4,8 @@ import { authenticatedFetch } from "@/shared/api/auth";
 import { OFFICE_APP_NAMES, OFFICE_APPS, STORE_APP, type OfficeApp } from "@/shared/lib/permissions";
 import { AdminDialog as Dialog, RefreshButton, SaveActions, shouldCloseAfterSave } from "./admin-controls";
 import { OfficeAppIcon } from "./manager-shell";
+import { loadOwners } from "@/entities/store-directory/api";
+import type { StoreOwner } from "@/entities/store-directory/model";
 
 // A role: name — its code (the site and RMS know it by the code); title, description — for people; apps — the
 // office applications it opens (the administration is for the admins, not given by a role).
@@ -11,7 +13,7 @@ type Role = { id: number; name: string; title?: string; description?: string; ap
 type StoreFlags = { seller_selection_available: boolean; store_selection_available: boolean; store_selection_required: boolean };
 // A position: name — its code (RMS knows the admin position by it), title — for people.
 type Position = Role & StoreFlags & { roles: Role[] };
-type User = Role & StoreFlags & { user_token: string; isAdmin: boolean; position: number | null; position_name: string | null; login_blocked_until: string | null; roles?: Role[] };
+type User = Role & StoreFlags & { user_token: string; isAdmin: boolean; position: number | null; position_name: string | null; login_blocked_until: string | null; roles?: Role[]; owner_id?: number | null };
 type Kind = "roles" | "positions" | "users";
 type Entry = Role | Position | User;
 // The codes the site and RMS act on: the administration, the services of the store («Магазин»), the cash collection,
@@ -107,6 +109,15 @@ function PersonnelEditor({kind,entry:initialEntry,roles,positions,onClose,onSave
  const [position,setPosition]=useState<number | null>(u?.position ?? null);
  const selectedPosition=positions.find(p=>p.id===position);
  const [blocked,setBlocked]=useState(localDate(u?.login_blocked_until));
+ // «АРМ УФ»: the owner (franchise) the user manages — chosen from the franchise owners of the stores directory.
+ const [owner,setOwner]=useState<number | null>(u?.owner_id ?? null);
+ const [owners,setOwners]=useState<StoreOwner[] | null>(null);
+ useEffect(()=>{
+  if(kind!=="users")return;
+  let active=true;
+  loadOwners().then(v=>{if(active)setOwners(v);},()=>{if(active)setOwners([]);});
+  return ()=>{active=false;};
+ },[kind]);
  const [selected,setSelected]=useState<number[]>((entry as Position | undefined)?.roles?.map(r=>r.id) ?? []);
  const [password,setPassword]=useState("");
  const role=entry as Role | undefined;
@@ -132,7 +143,7 @@ function PersonnelEditor({kind,entry:initialEntry,roles,positions,onClose,onSave
    const adminRole=roles.find(r=>r.name==="admin");
    const roleIDs=adminRole && selected.includes(adminRole.id) ? [adminRole.id] : selected;
    if(kind==="users" && !entry && !password)throw new Error("Установите ПИН-код нового пользователя");
-   const body=kind==="roles" ? {name:name.trim(),title:roleName,description,apps:ROLE_APPS.filter(a=>apps.includes(a))} : kind==="positions" ? {name:name.trim(),title:positionTitle.trim(),role_ids:roleIDs,seller_selection_available:sellerAvailable,store_selection_available:storeAvailable,store_selection_required:storeRequired} : {name,user_token:token,is_admin:admin,position,login_blocked_until:blocked ? new Date(blocked).toISOString() : null,...(password ? {password} : {})};
+   const body=kind==="roles" ? {name:name.trim(),title:roleName,description,apps:ROLE_APPS.filter(a=>apps.includes(a))} : kind==="positions" ? {name:name.trim(),title:positionTitle.trim(),role_ids:roleIDs,seller_selection_available:sellerAvailable,store_selection_available:storeAvailable,store_selection_required:storeRequired} : {name,user_token:token,is_admin:admin,position,login_blocked_until:blocked ? new Date(blocked).toISOString() : null,owner_id:owner,...(password ? {password} : {})};
    const saved=await request<Entry>(`${kind}${entry ? `/${entry.id}` : ""}`,entry ? "PUT" : "POST",body);
    setEntry(saved);setPassword("");onSaved(close);
   }catch(e){setError((e as Error).message);}finally{setBusy(false);}
@@ -156,7 +167,7 @@ function PersonnelEditor({kind,entry:initialEntry,roles,positions,onClose,onSave
  </> : <label>Имя<input required maxLength={255} value={name} onChange={e=>setName(e.target.value)} /></label>}
  {kind==="positions" && <><label><input type="checkbox" checked={sellerAvailable} onChange={e=>setSellerAvailable(e.target.checked)} />Доступен выбор продавца</label><label><input type="checkbox" checked={storeAvailable} onChange={e=>{setStoreAvailable(e.target.checked);if(!e.target.checked)setStoreRequired(false);}} />Доступен выбор магазина</label><label><input type="checkbox" checked={storeRequired} onChange={e=>{setStoreRequired(e.target.checked);if(e.target.checked)setStoreAvailable(true);}} />Выбор магазина обязателен</label></>}
  {kind==="positions" && <div><p>Роли</p>{roles.map(r=><label key={r.id}><input type="checkbox" checked={selected.includes(r.id)} onChange={e=>setSelected(e.target.checked ? r.name==="admin" ? [r.id] : [...selected.filter(id=>roles.find(v=>v.id===id)?.name!=="admin"),r.id] : selected.filter(id=>id!==r.id))} />{roleLabel(r)}<RoleApps role={r} short /></label>)}</div>}
- {kind==="users" && <><label>Токен<input required maxLength={255} autoComplete="off" value={token} onChange={e=>setToken(e.target.value)} /></label><label><input type="checkbox" checked={admin} onChange={e=>changeAdmin(e.target.checked)} />Админ</label><label>Должность<select value={position ?? ""} onChange={e=>{const id=e.target.value ? Number(e.target.value) : null;setPosition(id);setAdmin(positions.find(p=>p.id===id)?.name==="admin");}}><option value="">Не назначена</option>{positions.map(p=><option key={p.id} value={p.id}>{titleOf(p)}</option>)}</select></label><p>Роли: {positions.find(p=>p.id===position)?.roles.map(r=>roleLabel(roles.find(v=>v.id===r.id) ?? r)).join(", ") || "—"}</p><label><input type="checkbox" checked={selectedPosition?.seller_selection_available ?? false} disabled />Доступен выбор продавца</label><label><input type="checkbox" checked={selectedPosition?.store_selection_available ?? false} disabled />Доступен выбор магазина</label><label><input type="checkbox" checked={selectedPosition?.store_selection_required ?? false} disabled />Выбор магазина обязателен</label><label>Заблокирован до<input type="datetime-local" value={blocked} onChange={e=>setBlocked(e.target.value)} /></label><button type="button" onClick={()=>setPasswordOpen(true)}>Установить ПИН-код</button>{password && <p>Новый ПИН-код будет установлен при сохранении.</p>}</>}
+ {kind==="users" && <><label>Токен<input required maxLength={255} autoComplete="off" value={token} onChange={e=>setToken(e.target.value)} /></label><label><input type="checkbox" checked={admin} onChange={e=>changeAdmin(e.target.checked)} />Админ</label><label>Должность<select value={position ?? ""} onChange={e=>{const id=e.target.value ? Number(e.target.value) : null;setPosition(id);setAdmin(positions.find(p=>p.id===id)?.name==="admin");}}><option value="">Не назначена</option>{positions.map(p=><option key={p.id} value={p.id}>{titleOf(p)}</option>)}</select></label><p>Роли: {positions.find(p=>p.id===position)?.roles.map(r=>roleLabel(roles.find(v=>v.id===r.id) ?? r)).join(", ") || "—"}</p><label><input type="checkbox" checked={selectedPosition?.seller_selection_available ?? false} disabled />Доступен выбор продавца</label><label><input type="checkbox" checked={selectedPosition?.store_selection_available ?? false} disabled />Доступен выбор магазина</label><label><input type="checkbox" checked={selectedPosition?.store_selection_required ?? false} disabled />Выбор магазина обязателен</label><label>Владелец (франшиза)<select value={owner ?? ""} disabled={owners===null} onChange={e=>setOwner(e.target.value ? Number(e.target.value) : null)}><option value="">{owners===null ? "Загрузка…" : "Не назначен"}</option>{(owners ?? []).filter(o=>o.franchise || o.id===owner).map(o=><option key={o.id} value={o.id}>{o.name}{o.franchise ? "" : " (не франшиза)"}</option>)}</select><small>Чьи магазины пользователь видит в «АРМ УФ» — доступ к приложению даёт роль должности. Владельцев ведут в «Магазины» → «Владельцы».</small></label><label>Заблокирован до<input type="datetime-local" value={blocked} onChange={e=>setBlocked(e.target.value)} /></label><button type="button" onClick={()=>setPasswordOpen(true)}>Установить ПИН-код</button>{password && <p>Новый ПИН-код будет установлен при сохранении.</p>}</>}
  {error && <p role="alert" className="admin-error">{error}</p>}</fieldset></form></Dialog>
  {passwordOpen && <PasswordDialog onClose={()=>setPasswordOpen(false)} onSet={value=>{setPassword(value);setPasswordOpen(false);}} />}</>;
 }

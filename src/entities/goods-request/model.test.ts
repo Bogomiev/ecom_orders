@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
- ageLabel, approvalMessage, decisionError, isAuto, isLate, isUnchecked, matchesFilter, matchesSearch, minutesSince, requestSum, revokeWarning, sortRequests, whenLabel,
- type GoodsRequest,
+ ageLabel, approvalMessage, decisionError, isAuto, isLate, isUnchecked, matchesFilter, returnMatchesFilter, returnFailed, matchesReturnSearch, matchesSearch, minutesSince, queueTone, requestSum,
+ revokeWarning, sortRequests, whenLabel,
+ type GoodsRequest, type StoreReturn,
 } from "./model";
 
 const row = (patch: Partial<GoodsRequest>): GoodsRequest => ({
@@ -62,5 +63,31 @@ describe("goods requests", () => {
  it("tells what cancelling the approval does", () => {
   expect(revokeWarning({ kind: "markdown", status_by: "" })).toMatch(/^Отменить автосогласование?.*Скидка снимется.*больше не согласуется/);
   expect(revokeWarning({ kind: "return", status_by: "Ковалёва" })).toBe("Отменить согласование? Заявка вернётся в «На согласовании». Магазин увидит, что заявка снова ждёт решения.");
+ });
+});
+
+describe("store returns", () => {
+ const ret = (patch: Partial<StoreReturn>): StoreReturn => ({ id: "r1", date: "2026-12-10T10:00:00", number: "", status: "NEW", store_id: "s", store_code: "001", store_name: "Первая",
+  manager: "Соколов", seller: "Иванова", lines: 1, units: 1, marks: 0, product: "Икра", queue: "pending", attempts: 0, max_attempts: 10, error: "", queued_at: "2026-12-10T10:00:00", ...patch });
+ it("puts the returns into the lists of the requests and finds the failed sendings", () => {
+  expect(returnMatchesFilter(ret({}), "pending")).toBe(true);
+  expect(returnMatchesFilter(ret({ status: "SENT" }), "pending")).toBe(true);
+  expect(returnMatchesFilter(ret({ status: "COMPLETED" }), "pending")).toBe(false);
+  expect(returnMatchesFilter(ret({ status: "COMPLETED" }), "done")).toBe(true);
+  expect(returnMatchesFilter(ret({ status: "CANCELLED" }), "cancelled")).toBe(true);
+  expect(returnMatchesFilter(ret({}), "approved")).toBe(false);
+  expect(returnMatchesFilter(ret({}), "unchecked")).toBe(false);
+  expect(returnMatchesFilter(ret({ status: "CANCELLED" }), "all")).toBe(true);
+  expect(returnFailed(ret({ queue: "failed", error: "1С недоступна" }))).toBe(true);
+  expect(returnFailed(ret({ error: "таймаут" }))).toBe(true);
+  expect(returnFailed(ret({ queue: "done", error: "таймаут" }))).toBe(false);
+  expect(queueTone(ret({ queue: "failed" }))).toBe("c");
+  expect(queueTone(ret({ error: "таймаут" }))).toBe("w");
+ });
+ it("finds a return by the number of 1C or the store", () => {
+  expect(matchesReturnSearch(ret({ number: "00042" }), "0004")).toBe(true);
+  expect(matchesReturnSearch(ret({}), "перв")).toBe(true);
+  expect(matchesReturnSearch(ret({}), "икра")).toBe(true);
+  expect(matchesReturnSearch(ret({}), "вторая")).toBe(false);
  });
 });

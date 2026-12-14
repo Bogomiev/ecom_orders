@@ -3,7 +3,8 @@ import { plural, type Markdown } from "../markdown/model";
 // The requests of the stores in «АРМ товароведа» (from the «Уценки, возвраты, списания» prototype): markdowns,
 // returns and write-offs, kept by RMS in the markdowns table (a batch of a product in a store with its photos). The
 // office approves a request (a markdown — with a discount) or rejects it with a message to the store. A markdown nobody
-// decided is approved by RMS automatically (status_by empty): the office checks it once. Moments are
+// decided is approved by RMS automatically (status_by empty): the office checks it once. The store may withdraw its
+// request before the decision (cancelled): nothing is to be decided then. Moments are
 // YYYY-MM-DDTHH:MM:SS in the timezone of RMS (the same as the office's).
 export type GoodsRequest = Markdown;
 export type RequestKind = Markdown["kind"];
@@ -41,10 +42,10 @@ export function revokeWarning(r: Pick<GoodsRequest, "kind" | "status_by">) {
 }
 
 // The lists of the screen: by status; «unchecked» — the markdowns approved automatically and not checked yet.
-export type RequestFilter = "pending" | "unchecked" | "approved" | "rejected" | "done" | "all";
+export type RequestFilter = "pending" | "unchecked" | "approved" | "rejected" | "done" | "cancelled" | "all";
 export const requestFilters: [RequestFilter, string][] = [
  ["pending", "На согласовании"], ["unchecked", "Автосогласованы · не проверены"], ["approved", "Согласованы"],
- ["rejected", "Отклонены"], ["done", "Завершены"], ["all", "Все"],
+ ["rejected", "Отклонены"], ["done", "Завершены"], ["cancelled", "Отозваны магазином"], ["all", "Все"],
 ];
 export const isAuto = (r: Pick<GoodsRequest, "status" | "status_by">) => (r.status === "approved" || r.status === "done") && !r.status_by;
 export const isUnchecked = (r: Pick<GoodsRequest, "status" | "status_by" | "checked_at">) => r.status === "approved" && !r.status_by && !r.checked_at;
@@ -90,7 +91,7 @@ export function requestSum(r: Pick<GoodsRequest, "price" | "quantity">) {
 // The search: the product, its code, the number of the request, the store, the reason.
 export function matchesSearch(r: GoodsRequest, query: string) {
  const q = query.trim().toLowerCase();
- return !q || [r.name, r.code, r.barcode, String(r.id), r.store_code, r.store_name, r.reason, r.comment].some(v => v.toLowerCase().includes(q));
+ return !q || [r.name, r.code, r.barcode, String(r.id), r.store_code, r.store_name, r.reason, r.comment, r.document ?? ""].some(v => v.toLowerCase().includes(q));
 }
 // The order of a list: the pending ones oldest first (the most overdue on top), the others newest decision first.
 export function sortRequests(rows: GoodsRequest[], filter: RequestFilter) {
@@ -107,3 +108,31 @@ export function decisionError(kind: RequestKind, approve: boolean, discount: num
 }
 // The message sent with an approval: the one typed or the template of the kind.
 export const approvalMessage = (kind: RequestKind, message: string) => message.trim() || approvalTemplates[kind];
+
+// The return requests of the stores: a flow of its own — the store sends a return to RMS, RMS keeps it and sends it to
+// 1C through its queue (with the marking codes of marked goods). The office only watches it here. date and queued_at
+// are moments of RMS; number — the number 1C gave ("" — none yet); queue — the last sending to 1C ("" — none).
+export type ReturnQueue = "" | "pending" | "processing" | "done" | "failed";
+export type StoreReturnLine = { line: number; product_id: string; code: string; name: string; amount: number; marks: string[] };
+export type StoreReturn = {
+ id: string; date: string; number: string; status: string; store_id: string; store_code: string; store_name: string; manager: string; seller: string;
+ lines: number; units: number; marks: number; product: string; queue: ReturnQueue; attempts: number; max_attempts: number; error: string; queued_at: string; items?: StoreReturnLine[];
+};
+export const returnStatusNames: Record<string, string> = { NEW: "Создана", SENT: "Отправлена в 1С", PROCESSED: "Обработана в 1С", CANCELLED: "Отменена", COMPLETED: "Завершена" };
+export const queueNames: Record<ReturnQueue, string> = { "": "не отправлялась", pending: "ждёт отправки", processing: "отправляется", done: "отправлена", failed: "ошибка отправки" };
+// The tone of the sending: failed — red, waiting with errors — amber, sent — green.
+export function queueTone(r: Pick<StoreReturn, "queue" | "error">) {
+ return r.queue === "failed" ? "c" : r.queue === "done" ? "g" : r.error ? "w" : "";
+}
+// A return in the lists of the requests (the office decides nothing on it): an active one is with those «На
+// согласовании», a completed one with «Завершены», one the store cancelled with «Отозваны магазином».
+export const isActiveReturn = (r: Pick<StoreReturn, "status">) => r.status !== "CANCELLED" && r.status !== "COMPLETED";
+export function returnMatchesFilter(r: Pick<StoreReturn, "status">, filter: RequestFilter) {
+ return filter === "all" || (filter === "pending" ? isActiveReturn(r) : filter === "done" ? r.status === "COMPLETED" : filter === "cancelled" && r.status === "CANCELLED");
+}
+// A sending to 1C to look at: failed, or with an error and not sent yet.
+export const returnFailed = (r: Pick<StoreReturn, "queue" | "error">) => r.queue === "failed" || (r.queue !== "done" && Boolean(r.error));
+export function matchesReturnSearch(r: StoreReturn, query: string) {
+ const q = query.trim().toLowerCase();
+ return !q || [r.number, r.product, r.store_code, r.store_name, r.manager, r.seller, r.id].some(v => v.toLowerCase().includes(q));
+}

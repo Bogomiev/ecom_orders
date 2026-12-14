@@ -69,6 +69,11 @@ it.each<[Method, string, string]>([
   ["POST", "markdowns", "/markdowns/"],
   ["GET", "markdowns/product?store_id=s&barcode=2210234012344", "/markdowns/product?store_id=s&barcode=2210234012344"],
   ["PUT", "markdowns/7/finish", "/markdowns/7/finish"],
+  ["PUT", "markdowns/7/withdraw", "/markdowns/7/withdraw"],
+  ["PUT", "markdowns/7/document", "/markdowns/7/document"],
+  ["POST", "markdowns/send", "/markdowns/send"],
+  ["GET", "franchise/stores?day=today", "/franchise/stores/?day=today"],
+  ["GET", "franchise/stores/921ce2aa-913c-11ee-8d9f-00155d1a6906/hours?day=today", "/franchise/stores/921ce2aa-913c-11ee-8d9f-00155d1a6906/hours?day=today"],
   ["POST", "markdowns/7/photos", "/markdowns/7/photos"],
   ["GET", "markdowns/photos/018e166f-4220-11f1-95f7-00155d1a2b22", "/markdowns/photos/018e166f-4220-11f1-95f7-00155d1a2b22"],
   ["GET", "goods_requests", "/goods_requests/"],
@@ -76,6 +81,8 @@ it.each<[Method, string, string]>([
   ["PUT", "goods_requests/7/reject", "/goods_requests/7/reject"],
   ["PUT", "goods_requests/7/check", "/goods_requests/7/check"],
   ["PUT", "goods_requests/7/revoke", "/goods_requests/7/revoke"],
+  ["GET", "goods_requests/returns", "/goods_requests/returns"],
+  ["GET", "goods_requests/returns/018e166f-4220-11f1-95f7-00155d1a2b22", "/goods_requests/returns/018e166f-4220-11f1-95f7-00155d1a2b22"],
   ["GET", "pricing/models", "/pricing/models"],
   ["PUT", "pricing/models/921ce2aa-913c-11ee-8d9f-00155d1a6906", "/pricing/models/921ce2aa-913c-11ee-8d9f-00155d1a6906"],
   ["GET", "pricing/stores", "/pricing/stores"],
@@ -113,7 +120,7 @@ it.each<[Method, string, string]>([
   await call(method, path);
   expect(proxyRMS).toHaveBeenCalledWith(expect.any(Request), target);
 });
-it.each<[Method, string]>([["PUT", "stoppers"], ["GET", "stoppers/3"], ["DELETE", "stoppers/positions"], ["PUT", "stoppers/0"], ["GET", "stoppers/positions/period"], ["PUT", "stoppers/products"], ["PUT", "stoppers/storage_modes"], ["PUT", "storage_groups"], ["GET", "storage_groups/2"], ["POST", "storage_groups/products"], ["DELETE", "storage_groups/0"], ["PUT", "equipment_types"], ["GET", "equipment_types/4"], ["POST", "equipment_types/4"], ["PUT", "equipment_models"], ["GET", "equipment_models/12"], ["PUT", "store_equipment"], ["PUT", "markdowns"], ["GET", "markdowns/office"], ["PUT", "markdowns/7/answer"], ["GET", "markdowns/7"], ["POST", "markdowns/7/finish"], ["GET", "markdowns/photos/x"], ["POST", "goods_requests"], ["GET", "goods_requests/7"], ["PUT", "goods_requests/7/cancel"], ["PUT", "pricing/prices"], ["PUT", "pricing/models/x"], ["GET", "pricing/models/921ce2aa-913c-11ee-8d9f-00155d1a6906"], ["DELETE", "pricing/stores"], ["GET", "goods_requests/7/approve"], ["PUT", "goods_requests/0/check"], ["DELETE", "markdowns/7/photos"], ["POST", "store_equipment/stores"], ["GET", "store_equipment/5"], ["DELETE", "store_equipment/0"], ["GET", "promotions"], ["POST", "tasks/types"], ["GET", "tasks/manual"], ["PUT", "tasks/0/stoppers/check"], ["POST", "tasks/7/stoppers"], ["DELETE", "tasks/7/price_tags"], ["GET", "tasks/7/price_tags/12"], ["DELETE", "tasks/7/price_tags/printed"], ["PUT", "tasks/7/price_tags/0"], ["POST", "tasks/7/price_tags/products"], ["PUT", "tasks/price_tags/product"], ["POST", "sales_plans"], ["DELETE", "sales_plans/plan"], ["GET", "sales_plans/import"], ["PUT", "sales_plans/2026"], ["GET", "sales"], ["POST", "sales/store"]])("rejects %s %s before contacting RMS", async (method, path) => {
+it.each<[Method, string]>([["PUT", "stoppers"], ["GET", "stoppers/3"], ["DELETE", "stoppers/positions"], ["PUT", "stoppers/0"], ["GET", "stoppers/positions/period"], ["PUT", "stoppers/products"], ["PUT", "stoppers/storage_modes"], ["PUT", "storage_groups"], ["GET", "storage_groups/2"], ["POST", "storage_groups/products"], ["DELETE", "storage_groups/0"], ["PUT", "equipment_types"], ["GET", "equipment_types/4"], ["POST", "equipment_types/4"], ["PUT", "equipment_models"], ["GET", "equipment_models/12"], ["PUT", "store_equipment"], ["PUT", "markdowns"], ["GET", "markdowns/office"], ["PUT", "markdowns/7/answer"], ["GET", "markdowns/7"], ["POST", "markdowns/7/finish"], ["GET", "markdowns/photos/x"], ["POST", "goods_requests"], ["GET", "goods_requests/7"], ["PUT", "goods_requests/7/cancel"], ["GET", "markdowns/7/withdraw"], ["GET", "markdowns/send"], ["PUT", "franchise/stores/921ce2aa-913c-11ee-8d9f-00155d1a6906/card"], ["GET", "franchise/stores/7/hours"], ["POST", "markdowns/7/document"], ["PUT", "goods_requests/returns"], ["GET", "goods_requests/returns/7"], ["PUT", "pricing/prices"], ["PUT", "pricing/models/x"], ["GET", "pricing/models/921ce2aa-913c-11ee-8d9f-00155d1a6906"], ["DELETE", "pricing/stores"], ["GET", "goods_requests/7/approve"], ["PUT", "goods_requests/0/check"], ["DELETE", "markdowns/7/photos"], ["POST", "store_equipment/stores"], ["GET", "store_equipment/5"], ["DELETE", "store_equipment/0"], ["GET", "promotions"], ["POST", "tasks/types"], ["GET", "tasks/manual"], ["PUT", "tasks/0/stoppers/check"], ["POST", "tasks/7/stoppers"], ["DELETE", "tasks/7/price_tags"], ["GET", "tasks/7/price_tags/12"], ["DELETE", "tasks/7/price_tags/printed"], ["PUT", "tasks/7/price_tags/0"], ["POST", "tasks/7/price_tags/products"], ["PUT", "tasks/price_tags/product"], ["POST", "sales_plans"], ["DELETE", "sales_plans/plan"], ["GET", "sales_plans/import"], ["PUT", "sales_plans/2026"], ["GET", "sales"], ["POST", "sales/store"]])("rejects %s %s before contacting RMS", async (method, path) => {
   const response = await call(method, path);
   expect(response.status).toBe(404);
   expect(requireSession).not.toHaveBeenCalled();

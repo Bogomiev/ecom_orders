@@ -2,12 +2,12 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { markdownPhotoURL } from "@/entities/markdown/api";
-import { daysBetween, daysLeftLabel, formatDate, statusLabels, type Markdown, type MarkdownStatus } from "@/entities/markdown/model";
+import { daysBetween, daysLeftLabel, formatDate, kindStatusLabel, type GoodsKind, type Markdown, type MarkdownStatus } from "@/entities/markdown/model";
 import { Dialog } from "@/shared/ui/dialog";
 import "./markdown.css";
 
-export function StatusPill({ status }: { status: MarkdownStatus }) {
- return <span className={`md-status md-s-${status}`}><span className="dot" />{statusLabels[status]}</span>;
+export function StatusPill({ status, kind }: { status: MarkdownStatus; kind?: GoodsKind }) {
+ return <span className={`md-status md-s-${status}`}><span className="dot" />{kindStatusLabel(status, kind)}</span>;
 }
 // «Годен до» with the days left; 3 days or less in red.
 export function ExpiryCell({ v, today, short }: { v: Pick<Markdown, "expires">; today: string; short?: boolean }) {
