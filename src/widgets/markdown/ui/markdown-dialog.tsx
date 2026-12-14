@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { addMarkdownPhoto, finishMarkdown, loadStoreMarkdowns, setMarkdownDocument, withdrawMarkdown } from "@/entities/markdown/api";
-import { arrangeMarkdowns, codeLabel, displayName, documentLabel, shortCode, defaultView, discountedPrice, formatDate, formatMoney, formatPrice, formatQuantity, kindChipLabel, kindTexts, localToday, shelfLabel, shortMark, daysLeftLabel, daysBetween, statusCounts, storeStatusOrder, type GoodsKind, type Markdown, type MarkdownStatus, type MarkdownView } from "@/entities/markdown/model";
+import { addClosedKinds, arrangeMarkdowns, sendClosedKinds, codeLabel, displayName, documentLabel, shortCode, defaultView, discountedPrice, formatDate, formatMoney, formatPrice, formatQuantity, kindChipLabel, kindTexts, localToday, shelfLabel, shortMark, daysLeftLabel, daysBetween, statusCounts, storeStatusOrder, type GoodsKind, type Markdown, type MarkdownStatus, type MarkdownView } from "@/entities/markdown/model";
 import { isTouchDevice, preparePhoto } from "@/entities/markdown/photo";
 import { Dialog } from "@/shared/ui/dialog";
 import { MarkdownForm } from "./markdown-form";
@@ -96,8 +96,8 @@ export function MarkdownDialog({ storeId, kind = "markdown", onClose, onChanged 
       <button type="button" className={view.group === "status" ? "on" : ""} aria-pressed={view.group === "status"} onClick={() => saveView({ ...view, group: "status" })}>По статусам</button>
       <button type="button" className={view.group === "product" ? "on" : ""} aria-pressed={view.group === "product"} onClick={() => saveView({ ...view, group: "product" })}>По товарам</button>
      </div>
-     <button type="button" className="md-btn add" onClick={() => setMode("new")}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>{texts.add}</button>
-     {kind !== "markdown" && <button type="button" className="md-btn pri" disabled={!counts.approved} title={counts.approved ? undefined : "Пока нет согласованных партий"} onClick={() => setMode("send")}>{texts.send}{counts.approved ? ` · ${counts.approved}` : ""}</button>}
+     <button type="button" className="md-btn add" disabled={addClosedKinds.includes(kind)} title={addClosedKinds.includes(kind) ? "Добавление товара на возврат пока недоступно" : undefined} onClick={() => setMode("new")}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>{texts.add}</button>
+     {kind !== "markdown" && <button type="button" className="md-btn pri" disabled={!counts.approved || sendClosedKinds.includes(kind)} title={sendClosedKinds.includes(kind) ? "Отправка возврата в 1С пока недоступна" : counts.approved ? undefined : "Пока нет согласованных партий"} onClick={() => setMode("send")}>{texts.send}{counts.approved ? ` · ${counts.approved}` : ""}</button>}
      </div>
     </div>
     <div className="md-body">
