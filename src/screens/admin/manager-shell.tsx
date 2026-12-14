@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { getCurrentUser } from "@/shared/api/auth";
-import { hasStoreAccess, type OfficeApp } from "@/shared/lib/permissions";
+import { HIDDEN_APPS, hasStoreAccess, type OfficeApp } from "@/shared/lib/permissions";
 import { usePageNotifications } from "@/shared/lib/use-page-notifications";
 import { useTheme } from "@/shared/lib/use-theme";
 import { PageNotificationStack } from "@/shared/ui/page-notification";
@@ -106,7 +106,7 @@ const services: Service[] = [
 ];
 // The services the user opens: all for admins, the applications of the roles for the staff.
 function officeServices(access: ReturnType<typeof useManagerAccess>) {
- return services.filter(s => serviceOpen(s, access.state, access.apps));
+ return services.filter(s => !(s.app && HIDDEN_APPS.includes(s.app)) && serviceOpen(s, access.state, access.apps));
 }
 
 // The last service the user opened: the button of the services on the home page opens it again.
