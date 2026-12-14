@@ -3,9 +3,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Order, OrderItem } from "@/entities/order";
 import type { Product } from "@/entities/product";
+import { decodeScannerKey } from "@/shared/lib/decode-scanner-key";
 import {
   applyBarcodeToOrder,
   createBarcodeIndex,
+  parseScannedCode,
   type ScanOrderErrorCode
 } from "../../model/scan-order";
 import {
@@ -18,6 +20,17 @@ import {
 
 const SCANNER_MAX_KEY_INTERVAL_MS = 80;
 const SCANNER_MIN_BARCODE_LENGTH = 6;
+const EMPTY_SCANNER_BUFFER = { lastAt: 0, startedAt: 0, value: "", decodedValue: "" };
+
+function resolveScannedMark(
+  input: string,
+  buffer: typeof EMPTY_SCANNER_BUFFER
+) {
+  const isMatchingInput = input.replaceAll("\x1d", "") === buffer.value;
+  return isMatchingInput && parseScannedCode(buffer.decodedValue).isMark
+    ? buffer.decodedValue
+    : undefined;
+}
 
 function isPrintableScannerKey(event: KeyboardEvent) {
   return (
@@ -90,11 +103,7 @@ export function OrderControlDetailsPanel({
   products
 }: OrderControlDetailsPanelProps) {
   const barcodeSearchInputRef = useRef<HTMLInputElement>(null);
-  const scannerBufferRef = useRef({
-    lastAt: 0,
-    startedAt: 0,
-    value: ""
-  });
+  const scannerBufferRef = useRef(EMPTY_SCANNER_BUFFER);
   const submitBarcodeSearchRef = useRef<(value: string) => void>(() => undefined);
   const [barcodeSearch, setBarcodeSearch] = useState("");
   const [productIdPendingClear, setProductIdPendingClear] = useState<string | null>(
@@ -157,29 +166,22 @@ export function OrderControlDetailsPanel({
   }, []);
 
   useEffect(() => {
-    function resetScannerBuffer() {
-      scannerBufferRef.current = {
-        lastAt: 0,
-        startedAt: 0,
-        value: ""
-      };
-    }
-
     function captureScannerInput(event: KeyboardEvent) {
       const now = event.timeStamp;
       const buffer = scannerBufferRef.current;
 
-      if (isPrintableScannerKey(event)) {
+      const decodedKey = decodeScannerKey(event);
+      if (decodedKey !== undefined) {
         const shouldStartNewBuffer =
-          buffer.value.length === 0 ||
+          buffer.decodedValue.length === 0 ||
           now - buffer.lastAt > SCANNER_MAX_KEY_INTERVAL_MS;
+        const key = event.ctrlKey ? "" : event.key;
 
         scannerBufferRef.current = {
           lastAt: now,
           startedAt: shouldStartNewBuffer ? now : buffer.startedAt,
-          value: shouldStartNewBuffer
-            ? event.key
-            : `${buffer.value}${event.key}`
+          value: shouldStartNewBuffer ? key : buffer.value + key,
+          decodedValue: shouldStartNewBuffer ? decodedKey : buffer.decodedValue + decodedKey
         };
         return;
       }
@@ -194,19 +196,15 @@ export function OrderControlDetailsPanel({
         barcodeSearchInput !== null && document.activeElement === barcodeSearchInput
           ? barcodeSearchInput.value
           : "";
-      const barcode =
-        inputBarcode.length > bufferedBarcode.length
-          ? inputBarcode
-          : bufferedBarcode;
+      const rawBarcode = inputBarcode.length > bufferedBarcode.length ? inputBarcode : bufferedBarcode;
+      const submittedBarcode = resolveScannedMark(inputBarcode || rawBarcode, buffer) ?? rawBarcode;
       const elapsedMs = buffer.lastAt - buffer.startedAt;
       const maxElapsedMs = Math.max(
         250,
-        barcode.length * SCANNER_MAX_KEY_INTERVAL_MS
+        submittedBarcode.length * SCANNER_MAX_KEY_INTERVAL_MS
       );
       const isScannerInput =
-        barcode.length >= SCANNER_MIN_BARCODE_LENGTH && elapsedMs <= maxElapsedMs;
-
-      resetScannerBuffer();
+        submittedBarcode.length >= SCANNER_MIN_BARCODE_LENGTH && elapsedMs <= maxElapsedMs;
 
       if (!isScannerInput) {
         return;
@@ -215,7 +213,7 @@ export function OrderControlDetailsPanel({
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation();
-      submitBarcodeSearchRef.current(barcode);
+      submitBarcodeSearchRef.current(submittedBarcode);
     }
 
     window.addEventListener("keydown", captureScannerInput, {
@@ -285,7 +283,9 @@ export function OrderControlDetailsPanel({
   }
 
   function submitBarcodeSearch(value: string) {
-    handleScannedBarcode(value);
+    const barcode = resolveScannedMark(value, scannerBufferRef.current) ?? value;
+    scannerBufferRef.current = EMPTY_SCANNER_BUFFER;
+    handleScannedBarcode(barcode);
     setBarcodeSearch("");
     window.dispatchEvent(new Event(BARCODE_SCANNER_CAPTURE_EVENT));
     barcodeSearchInputRef.current?.focus();
@@ -343,6 +343,7 @@ export function OrderControlDetailsPanel({
           type="search"
           value={barcodeSearch}
           onChange={(event) => setBarcodeSearch(event.target.value)}
+          onPaste={() => { scannerBufferRef.current = EMPTY_SCANNER_BUFFER; }}
           onFocus={(event) => event.target.select()}
           onKeyDown={(event) => {
             if (event.key === "Enter") {

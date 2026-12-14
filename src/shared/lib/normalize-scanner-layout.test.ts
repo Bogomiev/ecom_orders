@@ -13,4 +13,10 @@ describe("normalizeScannerLayout", () => {
     expect(normalizeScannerLayout(symbols)).toBe(symbols);
     expect(normalizeScannerLayout(`й${symbols}Ц`)).toBe(`q${symbols}W`);
   });
+
+  it("в марке заменяет знаки при наличии кириллицы в любом месте", () => {
+    expect(normalizeScannerLayout(".ц.ю\x1d.", { isMark: true })).toBe("/w/.\x1d/");
+    expect(normalizeScannerLayout('.,"№;:?/цбюЖЭ', { isMark: true })).toBe('/?@#$^&|w,.:"');
+    expect(normalizeScannerLayout('A.,"№;:?/B', { isMark: true })).toBe('A.,"№;:?/B');
+  });
 });

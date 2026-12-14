@@ -170,3 +170,22 @@
  .md-send{flex:1}.md-send .md-btn{width:100%}
  .md-why{padding:0 12px 10px;text-align:left}
 }
+/* Withdrawn by the store (cancelled): like a finished one. */
+.md-c-cancelled b{color:var(--md-ink-3)}.md-c-cancelled.on{background:var(--md-ink-2);border-color:var(--md-ink-2);color:var(--panel)}.md-c-cancelled.on b{color:var(--panel)}
+.md-s-cancelled{background:var(--panel);color:var(--md-ink-3);border:1px dashed var(--md-line-strong)}
+.md-line.is-cancelled{opacity:.6}
+/* The marking codes of a marked product: one per unit. */
+.md-marks{display:flex;flex-direction:column;gap:4px;max-height:180px;overflow:auto;padding:0;margin:0;list-style:none}
+.md-marks li{display:flex;align-items:center;gap:8px;padding:4px 8px;border:1px solid var(--md-line);border-radius:6px;font:12px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--md-ink-2);word-break:break-all}
+.md-marks li span{flex:1}
+.md-marks button{flex:none;width:22px;height:22px;padding:0;border:0;border-radius:50%;background:var(--md-crit-soft);color:var(--md-crit);font-size:15px;font-weight:700;line-height:1;cursor:pointer}
+.md-mark-tag{display:inline-block;margin-left:6px;padding:0 6px;border-radius:4px;background:var(--md-warn-soft);color:var(--md-warn);font-size:11px;font-weight:600;vertical-align:middle}
+.md-crit{color:var(--md-crit)}
+/* «Вернуть товар» / «Списать товар»: the approved batches with a mark each. */
+.md-send-table{margin-bottom:12px}
+.md-send-table .md-row{grid-template-columns:28px minmax(0,1fr) 90px 104px 104px}
+.md-send-table .md-line{cursor:pointer}
+.md-pick{display:grid;place-items:center}.md-pick input{width:16px;height:16px;margin:0;accent-color:var(--md-accent);cursor:pointer}
+.md-line.is-off{opacity:.55}
+.md-doc{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.md-doc input{flex:1;min-width:180px}
+@media (max-width:760px){.md-send-table .md-row{grid-template-columns:28px minmax(0,1fr) auto}.md-send-table .md-row>.num{display:none}}

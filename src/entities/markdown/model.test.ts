@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arrangeMarkdowns, batchErrors, batchInput, codeLabel, daysLeftLabel, defaultView, discountedPrice, emptyBatch, formatQuantity, parseQuantity, relink, shelfLabel, statusCounts, type BatchDraft, type Markdown } from "./model";
+import { arrangeMarkdowns, batchErrors, batchInput, codeLabel, documentLabel, kindStatusLabel, daysLeftLabel, defaultView, discountedPrice, emptyBatch, formatQuantity, parseQuantity, relink, scannedMark, shelfLabel, shortMark, statusCounts, type BatchDraft, type Markdown } from "./model";
 
 const row = (patch: Partial<Markdown>): Markdown => ({
  id: 1, store_id: "s", store_code: "001", store_name: "Первая", product_id: "p1", code: "ЦБ-1", name: "Форель", barcode: "4607001000011", is_weight: false, price: "549.00",
@@ -48,6 +48,26 @@ describe("markdown form", () => {
   const list = [row({ produced: "2026-11-10", status: "approved" })];
   expect(batchErrors(ok, product, { ...opts, list }).wrong).toEqual(["Эта партия уже на уценке (статус: Согласована)"]);
   expect(batchErrors(ok, product, { ...opts, list: [row({ produced: "2026-11-10", status: "done" })] }).ok).toBe(true);
+  expect(batchErrors(ok, product, { ...opts, list: [row({ produced: "2026-11-10", status: "cancelled" })] }).ok).toBe(true);
+ });
+ it("takes the same product with another expiry date as another batch", () => {
+  expect(batchErrors(ok, product, { ...opts, list: [row({ produced: "2026-11-10", expires: "2026-12-05", status: "pending" })] }).ok).toBe(true);
+  expect(batchErrors(ok, product, { ...opts, list: [row({ produced: "2026-11-09", expires: "2026-12-01", status: "pending" })] }).ok).toBe(true);
+ });
+ it("counts a marked product by its marking codes, a code in one active request only", () => {
+  const marked = { id: "p1", is_weight: false, marked: true };
+  const a = "(01)04607001000011(21)AAA111(93)abcd", b = "(01)04607001000011(21)BBB222(93)efgh";
+  expect(batchErrors({ ...ok, quantity: "" }, marked, opts).missing).toEqual(["марки"]);
+  expect(batchErrors({ ...ok, marks: [a, b], quantity: "2" }, marked, opts).ok).toBe(true);
+  expect(batchErrors({ ...ok, marks: [a] }, marked, { ...opts, list: [row({ produced: "2026-11-01", marks: [a] })] }).wrong).toEqual(["Марка уже в другой заявке на уценку: 1 шт"]);
+  expect(batchErrors({ ...ok, marks: [a] }, marked, { ...opts, list: [row({ produced: "2026-11-01", marks: [a], status: "cancelled" })] }).ok).toBe(true);
+  expect(batchInput({ ...ok, marks: [a, b], quantity: "7" }, marked, "s")).toMatchObject({ quantity: 2, marks: [a, b] });
+  expect(batchInput({ ...ok, marks: [a] }, product, "s")).toMatchObject({ quantity: 3, marks: [] });
+ });
+ it("reads a scanned marking code and the barcodes of its product", () => {
+  expect(scannedMark("0104607001000011215AbC12\u001d93dGVz")).toEqual({ mark: "(01)04607001000011(21)5AbC12(93)dGVz", barcodes: ["4607001000011", "04607001000011"] });
+  expect(scannedMark("4607001000011")).toBeNull();
+  expect(shortMark("(01)04607001000011(21)5AbC12(93)dGVz")).toBe("04607001000011 · 5AbC12");
  });
  it("takes whole pieces and kg with 3 decimals", () => {
   expect(parseQuantity("3", false)).toBe(3);
@@ -55,7 +75,7 @@ describe("markdown form", () => {
   expect(parseQuantity("1,2456", true)).toBe(1.246);
   expect(parseQuantity("0", true)).toBeNull();
   expect(batchErrors({ ...ok, quantity: "1,5" }, product, opts).wrong).toEqual(["Количество — целое число больше нуля"]);
-  expect(batchInput({ ...ok, quantity: "1,245", shelf: "21", unit: "сут" }, { id: "p2", is_weight: true }, "s")).toEqual({ store_id: "s", product_id: "p2", quantity: 1.245, produced: "2026-11-10", expires: "2026-12-01", shelf_life: "21 сут", comment: "Помята упаковка" });
+  expect(batchInput({ ...ok, quantity: "1,245", shelf: "21", unit: "сут" }, { id: "p2", is_weight: true }, "s")).toEqual({ store_id: "s", product_id: "p2", quantity: 1.245, produced: "2026-11-10", expires: "2026-12-01", shelf_life: "21 сут", comment: "Помята упаковка", marks: [] });
  });
 });
 
@@ -75,7 +95,7 @@ describe("markdown list", () => {
  });
  it("filters and counts by status", () => {
   expect(arrangeMarkdowns(list, "pending", defaultView).map(v => v.id)).toEqual([3, 2]);
-  expect(statusCounts(list)).toEqual({ pending: 2, approved: 1, rejected: 0, done: 1 });
+  expect(statusCounts(list)).toEqual({ pending: 2, approved: 1, rejected: 0, done: 1, cancelled: 0 });
  });
 });
 
@@ -97,5 +117,34 @@ describe("markdown labels", () => {
   expect(daysLeftLabel("2026-11-28", "2026-11-29")).toBe("истёк");
   expect(shelfLabel({ shelf_life: "", produced: "2026-11-10", expires: "2027-05-10" })).toBe("6 мес");
   expect(shelfLabel({ shelf_life: "15 сут", produced: "", expires: "" })).toBe("15 сут");
+ });
+});
+
+describe("returns and write-offs", () => {
+ const product = { id: "p1", is_weight: false };
+ const ok: BatchDraft = { ...emptyBatch(), produced: "2026-11-10", expires: "2026-11-20", quantity: "3", comment: "Брак" };
+ const opts = { today: "2026-11-29", list: [], photos: 0, mobile: false };
+ it("sends an expired batch for a return or a write-off, not for a markdown", () => {
+  expect(batchErrors(ok, product, opts).wrong).toContain("Срок истёк — это списание, а не уценка");
+  expect(batchErrors(ok, product, { ...opts, kind: "return" }).ok).toBe(true);
+  expect(batchErrors(ok, product, { ...opts, kind: "writeoff" }).ok).toBe(true);
+  const list = [{ product_id: "p1", produced: "2026-11-10", expires: "2026-11-20", status: "pending" as const, marks: [] }];
+  expect(batchErrors(ok, product, { ...opts, kind: "return", list }).wrong).toEqual(["Эта партия уже на возврате (статус: На согласовании)"]);
+  expect(batchInput(ok, product, "s", "writeoff")).toMatchObject({ kind: "writeoff", store_id: "s" });
+  expect(batchInput(ok, product, "s")).not.toHaveProperty("kind");
+ });
+ it("tells the document of a sent return or write-off", () => {
+  const sent = { kind: "return" as const, status: "done" as const, return_request_id: "r1", document: "", return_queue: "pending", return_status: "NEW" };
+  expect(kindStatusLabel("done", "return")).toBe("Отправлена в 1С");
+  expect(kindStatusLabel("done", "writeoff")).toBe("Списана");
+  expect(kindStatusLabel("done")).toBe("Завершена");
+  expect(documentLabel(sent)).toBe("Отправляется в 1С…");
+  expect(documentLabel({ ...sent, return_queue: "failed" })).toBe("Ошибка отправки в 1С — RMS повторит позже");
+  expect(documentLabel({ ...sent, return_queue: "done" })).toBe("Принят 1С — ждём номер документа");
+  expect(documentLabel({ ...sent, return_queue: "done", document: "00077", return_status: "COMPLETED" })).toBe("Документ 1С № 00077 · завершён");
+  expect(documentLabel({ ...sent, return_request_id: "" })).toBe("Завершена без отправки в 1С");
+  expect(documentLabel({ kind: "writeoff", status: "done", document: "АКТ-1" })).toBe("Документ списания: АКТ-1");
+  expect(documentLabel({ kind: "writeoff", status: "done", document: "" })).toBe("Реквизит документа не указан");
+  expect(documentLabel({ kind: "markdown", status: "done" })).toBe("");
  });
 });

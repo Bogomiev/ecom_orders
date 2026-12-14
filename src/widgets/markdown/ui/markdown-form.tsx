@@ -2,17 +2,18 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { addMarkdownPhoto, createMarkdown, findMarkdownProduct } from "@/entities/markdown/api";
-import { batchErrors, batchInput, codeLabel, displayName, daysBetween, daysLeftLabel, emptyBatch, formatPrice, formatQuantity, formatQuantityInput, maxComment, parseDate, parseQuantity, relink, type BatchDraft, type Markdown, type MarkdownProduct, type ShelfUnit } from "@/entities/markdown/model";
+import { batchErrors, batchInput, codeLabel, displayName, daysBetween, daysLeftLabel, emptyBatch, formatPrice, formatQuantity, formatQuantityInput, kindTexts, maxComment, parseDate, parseQuantity, relink, scannedMark, shortMark, type BatchDraft, type GoodsKind, type Markdown, type MarkdownProduct, type ShelfUnit } from "@/entities/markdown/model";
 import { preparePhoto } from "@/entities/markdown/photo";
 import { PhotoPicker } from "./markdown-ui";
 
 type Photo = { file: File; url: string };
 
-// «Добавить товар на уценку»: one product and one batch. The first scan picks the product, the next scans of the same
-// product add a piece (or the weight of a weighed barcode); another product is an error. Sending creates the position,
-// then uploads its photos.
-export function MarkdownForm({ storeId, list, today, mobile, onSent, onCancel, onToast }: {
- storeId: string; list: Markdown[]; today: string; mobile: boolean; onSent: (created: Markdown, photoError: string) => void; onCancel: () => void; onToast: (text: string) => void;
+// «Добавить товар на уценку» (на возврат, на списание — the same form of the kind): one product and one batch. The first scan picks the product, the next scans of the same
+// product add a piece (or the weight of a weighed barcode); another product is an error. A marked product (Честный ЗНАК)
+// is counted by the marking codes (DataMatrix) of its units: one scan — one unit, a code only once and not one already
+// in an active request. Sending creates the position, then uploads its photos.
+export function MarkdownForm({ storeId, kind = "markdown", list, today, mobile, onSent, onCancel, onToast }: {
+ storeId: string; kind?: GoodsKind; list: Markdown[]; today: string; mobile: boolean; onSent: (created: Markdown, photoError: string) => void; onCancel: () => void; onToast: (text: string) => void;
 }) {
  const [scan, setScan] = useState("");
  const [scanError, setScanError] = useState(false);
@@ -28,21 +29,45 @@ export function MarkdownForm({ storeId, list, today, mobile, onSent, onCancel, o
  useEffect(() => () => photosRef.current.forEach(p => URL.revokeObjectURL(p.url)), []);
  useEffect(() => { scanRef.current?.focus(); }, []);
 
- const check = useMemo(() => product ? batchErrors(draft, product, { today, list, photos: photos.length, mobile }) : null, [draft, product, today, list, photos.length, mobile]);
+ const check = useMemo(() => product ? batchErrors(draft, product, { today, list, photos: photos.length, mobile, kind }) : null, [draft, product, today, list, photos.length, mobile, kind]);
  const update = (patch: Partial<BatchDraft>, changed?: "produced" | "shelf" | "unit" | "expires") => setDraft(d => changed ? relink({ ...d, ...patch }, changed) : { ...d, ...patch });
 
  function scanFailed(text: string) { setScanError(true); onToast(text); setTimeout(() => setScanError(false), 900); }
+ const notFound = (text: string) => /not found|не найден/i.test(text) || text === "Ошибка RMS";
+ // A marking code finds its product by the GTIN in it (as EAN-13 first).
+ async function lookup(code: string) {
+  const mark = scannedMark(code);
+  if (!mark) return { found: await findMarkdownProduct(storeId, code), mark: "" };
+  let last: unknown;
+  for (const barcode of mark.barcodes) {
+   try { return { found: await findMarkdownProduct(storeId, barcode), mark: mark.mark }; }
+   catch (e) { last = e; if (!notFound((e as Error).message)) break; }
+  }
+  throw last;
+ }
+ const takenMark = (mark: string) => list.some(v => (v.status === "pending" || v.status === "approved") && v.marks?.includes(mark));
+ function addMark(mark: string, marks: string[]) {
+  if (marks.includes(mark)) { scanFailed("Эта марка уже отсканирована."); return; }
+  if (takenMark(mark)) { scanFailed(`${kindTexts[kind].markTaken}.`); return; }
+  const next = [...marks, mark];
+  setDraft(d => ({ ...d, marks: next, quantity: String(next.length) }));
+  if (marks.length) onToast(`Марок: ${next.length}`);
+ }
+ function removeMark(mark: string) { setDraft(d => { const marks = d.marks.filter(m => m !== mark); return { ...d, marks, quantity: marks.length ? String(marks.length) : "" }; }); }
  async function addByCode(code: string) {
   code = code.trim();
   if (!code || busy) return;
   setScan(""); setBusy("scan"); setError("");
   try {
-   const found = await findMarkdownProduct(storeId, code);
+   const { found, mark } = await lookup(code);
    if (!product) {
     setProduct(found);
-    setDraft(d => ({ ...d, quantity: found.quantity > 0 ? formatQuantityInput(found.quantity, found.is_weight) : "" }));
+    if (found.marked) { setDraft(d => ({ ...d, quantity: "", marks: [] })); if (mark) addMark(mark, []); else onToast("Товар маркированный — отсканируйте код маркировки (DataMatrix) каждой единицы."); }
+    else setDraft(d => ({ ...d, quantity: found.quantity > 0 ? formatQuantityInput(found.quantity, found.is_weight) : "" }));
    } else if (found.id !== product.id) {
     scanFailed(`В форме уже выбран «${displayName(product.name)}». Сканируйте только его — или очистите форму.`);
+   } else if (product.marked) {
+    if (mark) addMark(mark, draft.marks); else scanFailed("Товар маркированный — сканируйте код маркировки (DataMatrix), а не штрихкод.");
    } else {
     const add = found.quantity || (product.is_weight ? 0 : 1);
     const next = Math.round(((parseQuantity(draft.quantity, product.is_weight) ?? 0) + add) * 1000) / 1000;
@@ -50,7 +75,7 @@ export function MarkdownForm({ storeId, list, today, mobile, onSent, onCancel, o
    }
   } catch (e) {
    const text = (e as Error).message;
-   scanFailed(/not found|не найден/i.test(text) || text === "Ошибка RMS" ? "Товар не найден. Проверьте штрихкод." : text);
+   scanFailed(notFound(text) ? "Товар не найден. Проверьте штрихкод." : text);
   } finally { setBusy(""); scanRef.current?.focus(); }
  }
  function clear() {
@@ -66,8 +91,8 @@ export function MarkdownForm({ storeId, list, today, mobile, onSent, onCancel, o
   if (!product || !check?.ok || busy) { onToast("Заполните выделенные поля"); return; }
   setBusy("send"); setError("");
   let created: Markdown;
-  try { created = await createMarkdown(batchInput(draft, product, storeId)); }
-  catch (e) { setError((e as Error).message.startsWith("Запись используется") ? "Эта партия уже на уценке." : (e as Error).message); setBusy(""); return; }
+  try { created = await createMarkdown(batchInput(draft, product, storeId, kind)); }
+  catch (e) { setError((e as Error).message.startsWith("Запись используется") ? "Эта партия или марка уже в другой заявке — обновите список." : (e as Error).message); setBusy(""); return; }
   let photoError = "";
   for (const [i, p] of photos.entries()) {
    setBusy(`photo ${i + 1}`);
@@ -87,13 +112,13 @@ export function MarkdownForm({ storeId, list, today, mobile, onSent, onCancel, o
   <div className="md-body">
    <label className={`md-scan${scanError ? " err" : ""}`}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v14M7 5v14M11 5v14M15 5v14M19 5v14" /></svg>
-    <input ref={scanRef} value={scan} disabled={busy === "send"} placeholder={!product ? "Отсканируйте штрихкод товара…" : product.is_weight ? "Сканируйте этот же товар — вес прибавится…" : "Сканируйте этот же товар — количество прибавится…"} aria-label="Штрихкод товара"
+    <input ref={scanRef} value={scan} disabled={busy === "send"} placeholder={!product ? "Отсканируйте штрихкод товара…" : product.marked ? "Сканируйте код маркировки каждой единицы…" : product.is_weight ? "Сканируйте этот же товар — вес прибавится…" : "Сканируйте этот же товар — количество прибавится…"} aria-label="Штрихкод товара"
      onChange={e => setScan(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); void addByCode(scan); } }} />
     {busy === "scan" && <span className="md-dim">поиск…</span>}
    </label>
-   {!product ? <div className="md-empty">Отсканируйте товар, который нужно уценить.<br />Дальше сканируйте только этот же товар — количество прибавится, у весового прибавится вес.</div>
+   {!product ? <div className="md-empty">{kindTexts[kind].scanHint}<br />Дальше сканируйте только этот же товар — количество прибавится, у весового прибавится вес.<br />У маркированного товара сканируйте код маркировки (DataMatrix) каждой единицы.</div>
     : <div className="md-card">
-     <div className="md-card-top"><div><div className="md-name">{displayName(product.name)}</div><div className="md-code">{codeLabel(product)}</div></div>
+     <div className="md-card-top"><div><div className="md-name">{displayName(product.name)}{product.marked && <span className="md-mark-tag">маркировка</span>}</div><div className="md-code">{codeLabel(product)}</div></div>
       <div className="md-price">{formatPrice(product.price, product.is_weight)}<small>текущая цена</small></div>
       <button type="button" className="md-x" aria-label="Очистить форму" title="Очистить форму — выбрать другой товар" disabled={busy === "send"} onClick={clear}>×</button></div>
      <div className="md-fields">
@@ -101,12 +126,16 @@ export function MarkdownForm({ storeId, list, today, mobile, onSent, onCancel, o
       <label className="md-field"><span>Срок годности{autoTag("shelf")}</span><div className="md-shelf"><input inputMode="numeric" placeholder="—" value={draft.shelf} onChange={e => { const n = parseInt(e.target.value.replace(/\D/g, ""), 10); update({ shelf: n > 0 ? String(n) : "" }, "shelf"); }} />
        <select aria-label="Единица срока" value={draft.unit} onChange={e => update({ unit: e.target.value as ShelfUnit }, "unit")}><option>сут</option><option>мес</option></select></div></label>
       <label className="md-field"><span>Годен до{autoTag("expires")}</span><input type="date" value={draft.expires} className={missing.includes("годен до") || check?.wrong.some(w => w.startsWith("«Годен до»") || w.startsWith("Срок истёк")) ? "err" : ""} onChange={e => update({ expires: e.target.value }, "expires")} /></label>
-      <label className="md-field md-qty"><span>{product.is_weight ? "Вес, кг" : "Количество, шт"}</span><div className="md-qty-box">
+      {product.marked ? <div className="md-field md-qty"><span>Количество, шт</span><div className="md-qty-box"><b className={`num${missing.includes("марки") ? " md-crit" : ""}`}>{draft.marks.length} — по маркам</b></div></div>
+      : <label className="md-field md-qty"><span>{product.is_weight ? "Вес, кг" : "Количество, шт"}</span><div className="md-qty-box">
        {!product.is_weight && <button type="button" className="md-mini" aria-label="Меньше" onClick={() => update({ quantity: String(Math.max(1, (parseQuantity(draft.quantity, false) ?? 1) - 1)) })}>−</button>}
        <input inputMode={product.is_weight ? "decimal" : "numeric"} value={draft.quantity} className={missing.includes("вес") || missing.includes("количество") || check?.wrong.some(w => w.startsWith("Вес") || w.startsWith("Количество")) ? "err" : ""} onChange={e => update({ quantity: e.target.value })} />
        {!product.is_weight && <button type="button" className="md-mini" aria-label="Больше" onClick={() => update({ quantity: String((parseQuantity(draft.quantity, false) ?? 0) + 1) })}>+</button>}
-      </div></label>
+      </div></label>}
      </div>
+     {product.marked && <div className="md-field"><span>Коды маркировки — по одному на единицу</span>
+      {draft.marks.length ? <ul className="md-marks">{draft.marks.map(m => <li key={m}><span title={m}>{shortMark(m)}</span><button type="button" aria-label={`Убрать марку ${shortMark(m)}`} onClick={() => removeMark(m)}>×</button></li>)}</ul>
+       : <span className={`md-dim${missing.includes("марки") ? " md-crit" : ""}`}>Марок нет — отсканируйте DataMatrix на упаковке каждой единицы</span>}</div>}
      <div className="md-info">{days !== null && p && x && x > p && <span className={`md-days${days <= 3 ? " crit" : ""}`}>{daysLeftLabel(draft.expires, today)}</span>}<span>Достаточно двух из трёх: дата производства, срок годности, годен до — третье посчитается.</span></div>
      {mobile ? <div className="md-field"><span>Фото товара и срока на упаковке</span>
       <div className="md-photos">{photos.map((ph, i) => <div key={ph.url} className="md-ph">

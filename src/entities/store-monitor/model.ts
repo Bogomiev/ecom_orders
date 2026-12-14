@@ -57,6 +57,8 @@ export function specialText(d: SpecialDay) {
 export type StoreHours = { store_id: string; date: string; hours: { hour: number; fact: number; usual: number }[] };
 export type MonitorDay = "today" | "yesterday" | "month";
 // day: the day shown (an RMS before the choice of the day sends none: today); the month — from the 1st (from) to today.
+// «АРМ УФ»: the monitoring of the stores of the owner (franchise) given to the user (0 — none given).
+export type FranchiseMonitor = StoreMonitor & { franchise_owner_id: number; franchise_owner: string };
 export type StoreMonitor = { day?: MonitorDay; now: string; date: string; from?: string; stores: MonitorStore[] };
 export type MonitorScope = "all" | "mine";
 

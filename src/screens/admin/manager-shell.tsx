@@ -29,6 +29,7 @@ const icons = {
  files: "<path d=\"M3 7V5h7l3 3h8v12H3z\"/>",
  tasks: "<path d=\"M10 6h10M10 12h10M10 18h10M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5 2.5-2.5M3.5 18l1.5 1.5 2.5-2.5\"/>",
  monitor: "<path d=\"M3 12.5h3.5l2.5-6 4 12 2.8-8 1.7 2H21\"/>",
+ franchiseMonitor: "<path d=\"M3 12.5h3.5l2.5-6 4 12 2.8-8 1.7 2H21\"/>",
  storeTasks: "<path d=\"M10 6h10M10 12h10M10 18h10M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5 2.5-2.5M3.5 18l1.5 1.5 2.5-2.5\"/>",
  shops: "<path d=\"M3 9l1.5-5h15L21 9M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM5 13v8h14v-8M10 21v-5h4v5\"/>",
  positions: "<rect x=\"3\" y=\"7\" width=\"18\" height=\"13\" rx=\"2\"/><path d=\"M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18\"/>",
@@ -87,9 +88,12 @@ const services: Service[] = [
   { key: "models", label: "Модели оборудования", href: "/equipment?section=models" }, { key: "groups", label: "Группы хранения", href: "/equipment?section=groups" }] },
  { key: "plans", name: "Планы продаж", note: "Планы магазинов по месяцам", color: "#2E7A4E", icon: glyphs.target, href: "/sales-plans", app: "sales-plans", items: [
   { key: "plans", label: "Планы по месяцам", href: "/sales-plans" }, { key: "planLog", label: "Журнал загрузок", href: "/sales-plans?section=log" }] },
- // «АРМ товароведа» (from the «Уценки, возвраты, списания» prototype): for now only the requests of the stores.
+ // «АРМ товароведа» (from the «Уценки, возвраты, списания» prototype): the requests of the stores (their returns among them).
  { key: "merchandiser", name: "АРМ товароведа", note: "Уценки, возвраты, списания", color: "#7B2FB0", icon: glyphs.merchandiser, href: "/merchandiser", app: "merchandiser", items: [
   { key: "requests", label: "Заявки", href: "/merchandiser" }] },
+ // «АРМ УФ»: the manager of a franchise — the monitoring of «АРМ ТУ» of the stores of the owner given to the user.
+ { key: "franchise", name: "АРМ УФ", note: "Управляющий франшизой", color: "#0E7C86", icon: glyphs.armTu, href: "/franchise", app: "franchise", items: [
+  { key: "franchiseMonitor", label: "Мониторинг магазинов", href: "/franchise" }] },
  // «АРМ ценообразователя» (from the «АРМ ценообразователя» prototype), the operational version: the prices of 1C and the stores.
  { key: "pricing", name: "АРМ ценообразователя", note: "Цены и торговые точки", color: "#7B2FB0", icon: glyphs.pricing, href: "/pricing", app: "pricing", items: [
   { key: "prices", label: "Цены", href: "/pricing" }, { key: "pricingStores", label: "Торговые точки", href: "/pricing?section=stores" }] },

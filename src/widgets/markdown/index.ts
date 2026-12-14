@@ -1,1 +1,1 @@
-export { MarkdownDialog } from "./ui/markdown-dialog";
+export { KindIcon, MarkdownDialog } from "./ui/markdown-dialog";

@@ -40,3 +40,6 @@
 .mr-verd.a{background:var(--accent-soft)}.mr-verd.a>b{color:var(--accent)}
 .mr-verd.n{background:var(--panel-2);color:var(--muted)}
 @media (max-width:640px){.mr-kvg{grid-template-columns:repeat(2,minmax(0,1fr))}.mr-q{max-width:none}}
+/* The marking codes of a request or a return line. */
+.mr-marks{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:2px;max-height:200px;overflow:auto}
+.mr-marks li{font:12px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--ink-2,inherit);word-break:break-all}

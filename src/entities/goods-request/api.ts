@@ -1,5 +1,5 @@
 import { authenticatedFetch } from "@/shared/api/auth";
-import type { GoodsRequest } from "./model";
+import type { GoodsRequest, StoreReturn } from "./model";
 
 // The requests of the stores (RMS opens them to the roles given «АРМ товароведа» and the admins). A request already
 // decided by someone else answers 409.
@@ -15,3 +15,6 @@ export const rejectGoodsRequest = (id: number, message: string) => request<Goods
 export const checkGoodsRequest = (id: number) => request<GoodsRequest>(`goods_requests/${id}/check`, "PUT");
 // Cancels the approval (automatic or not): the request is pending again and waits for the office.
 export const revokeGoodsRequest = (id: number) => request<GoodsRequest>(`goods_requests/${id}/revoke`, "PUT");
+// The return requests of the stores (read only): the list and one with its lines and marking codes.
+export const loadStoreReturns = () => request<StoreReturn[]>("goods_requests/returns");
+export const loadStoreReturn = (id: string) => request<StoreReturn>(`goods_requests/returns/${encodeURIComponent(id)}`);
