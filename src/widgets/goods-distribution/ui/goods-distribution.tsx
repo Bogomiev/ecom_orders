@@ -82,7 +82,8 @@ function GoodsDistributionService({ storeId }: { storeId?: string }) {
   );
 }
 
-const goodsKinds: GoodsKind[] = ["markdown", "return", "writeoff"];
+// «Списание» is hidden for now (its window works: add "writeoff" back to show the tile).
+const goodsKinds: GoodsKind[] = ["markdown", "return"];
 
 // «Уценка», «Возврат», «Списание»: what is in work and how many wait for the approval; the counter — batches in work, in
 // the style of «Приемка». The book opens the guide to «Уценка», like the tiles of «Задания».
