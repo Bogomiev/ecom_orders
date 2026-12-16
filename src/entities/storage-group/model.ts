@@ -98,11 +98,29 @@ export function plural(n: number, one: string, few: string, many: string) {
 }
 
 // The product hierarchy: the nodes by id and the children of every node (null — the roots), in the order of the tree.
-export function hierarchyIndex(nodes: HierarchyNode[]) {
+export function hierarchyIndex(nodes: HierarchyNode[], byName = false) {
  const byID = new Map(nodes.map(n => [n.id, n]));
  const children = new Map<string | null, HierarchyNode[]>();
  for (const n of nodes) { const key = n.parent_id !== null && byID.has(n.parent_id) ? n.parent_id : null; children.set(key, [...(children.get(key) ?? []), n]); }
+ // byName: the siblings by name, as in the prototype («01. …», «02. …», «10. …» of 1C — by number); else in the order of 1C.
+ if (byName) for (const list of children.values()) list.sort((a, b) => nodeName(a).localeCompare(nodeName(b), "ru", { numeric: true }));
  return { byID, children };
+}
+// The levels of the prototype by the depth in the tree: a category, a product group, a subgroup (deeper — subgroups too).
+export const levelName = (depth: number) => depth <= 0 ? "категория" : depth === 1 ? "товарная группа" : "подгруппа";
+// The three selects of the filter of the products (a category → a product group → a subgroup) by the node chosen: the
+// node of each level on its path (a subgroup — the node itself when it is deeper than a product group) and the options:
+// the product groups of the category chosen (all of them without one), the subgroups under the group or the category
+// chosen (all of them without one); depth — for the indent of the deeper subgroups.
+export function hierarchyFilter(id: string, index: HierarchyIndex) {
+ const path: HierarchyNode[] = [];
+ for (let n = id ? index.byID.get(id) : undefined; n && path.length < 50; n = parentOf(n, index)) path.unshift(n);
+ const chain = { category: path[0]?.id ?? "", group: path[1]?.id ?? "", subgroup: path.length > 2 ? path[path.length - 1].id : "" };
+ const all = treeRows(index, new Set(index.byID.keys()));
+ const under = (root: string) => { const set = subtree(root, index); return (r: TreeRow) => set.has(r.node.id); };
+ const inCategory = chain.category ? under(chain.category) : () => true, inBase = chain.group || chain.category ? under(chain.group || chain.category) : () => true;
+ return { ...chain, categories: index.children.get(null) ?? [], groups: all.filter(r => r.depth === 1 && inCategory(r)).map(r => r.node),
+  subgroups: all.filter(r => r.depth >= 2 && inBase(r)) };
 }
 export type HierarchyIndex = ReturnType<typeof hierarchyIndex>;
 const parentOf = (n: HierarchyNode, index: HierarchyIndex) => n.parent_id === null ? undefined : index.byID.get(n.parent_id);
