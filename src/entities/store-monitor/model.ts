@@ -55,6 +55,8 @@ export function specialText(d: SpecialDay) {
 // The sales of a store by hour: fact — the receipts of the hour, usual — the share of a day's sales the store usually
 // makes in it (the last four weeks).
 export type StoreHours = { store_id: string; date: string; hours: { hour: number; fact: number; usual: number }[] };
+// The plan and the sales by channel of each day of the current month of a store (day 1 first); plan null — no plan.
+export type StoreDays = { store_id: string; year: number; month: number; days: number; current: string; plan: number[] | null; retail: number[]; ecom: number[] };
 export type MonitorDay = "today" | "yesterday" | "month";
 // day: the day shown (an RMS before the choice of the day sends none: today); the month — from the 1st (from) to today.
 // «АРМ УФ»: the monitoring of the stores of the owner (franchise) given to the user (0 — none given).
@@ -253,6 +255,13 @@ export function hourBars(h: StoreHours | null, s: MonitorStore) {
  const from = Math.min(o !== null ? Math.floor(o / 60) : 24, ...busy), to = Math.max(c !== null ? Math.ceil(c / 60) - 1 : -1, ...busy);
  if (from > to) return [];
  return h.hours.filter(x => x.hour >= from && x.hour <= to).map(x => ({ hour: x.hour, fact: x.fact, plan: s.plan ? s.plan * x.usual : null }));
+}
+// The days of the month of the store card: the sales of each day (receipts and e-com) against the plan of the day; the
+// days after today — the plan only.
+export function dayBars(d: StoreDays | null) {
+ if (!d) return [];
+ const today = Number(d.current.slice(8, 10)), sameMonth = d.current.slice(0, 7) === `${d.year}-${String(d.month).padStart(2, "0")}`;
+ return Array.from({ length: d.days }, (_, i) => ({ day: i + 1, fact: (d.retail[i] ?? 0) + (d.ecom[i] ?? 0), plan: d.plan ? d.plan[i] ?? null : null, today: sameMonth && i + 1 === today, future: sameMonth && i + 1 > today }));
 }
 // The tasks of the day across the stores: by name — in how many stores, done in how many, the stores not done.
 export function taskBoard(stores: MonitorStore[]) {

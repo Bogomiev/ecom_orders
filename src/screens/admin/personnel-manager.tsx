@@ -6,6 +6,7 @@ import { AdminDialog as Dialog, RefreshButton, SaveActions, shouldCloseAfterSave
 import { OfficeAppIcon } from "./manager-shell";
 import { loadOwners } from "@/entities/store-directory/api";
 import type { StoreOwner } from "@/entities/store-directory/model";
+import { credentialsText, loginLink, newPin, newToken } from "./user-credentials";
 
 // A role: name — its code (the site and RMS know it by the code); title, description — for people; apps — the
 // office applications it opens (the administration is for the admins, not given by a role).
@@ -65,6 +66,43 @@ export function PersonnelManager({ kind }: { kind: Kind }) {
  const [busy,setBusy] = useState(false);
  const [link,setLink] = useState<User | null>(null);
  const [query,setQuery] = useState("");
+ // The PINs loaded (null — unknown) and the ones shown; a regeneration asked and its result to hand over.
+ const [pins,setPins] = useState<Record<number, string | null>>({});
+ const [shown,setShown] = useState<number[]>([]);
+ const [regen,setRegen] = useState<User | null>(null);
+ const [issued,setIssued] = useState<{ user: User; token: string; pin: string; copied: string } | null>(null);
+ const [notice,setNotice] = useState("");
+ useEffect(()=>{ if(!notice)return; const t=setTimeout(()=>setNotice(""),3000); return ()=>clearTimeout(t); },[notice]);
+ async function pinOf(u: User) {
+  if (u.id in pins) return pins[u.id];
+  const pin = (await request<{ pin: string }>(`users/${u.id}/pin`)).pin || null;
+  setPins(p => ({ ...p, [u.id]: pin }));
+  return pin;
+ }
+ async function togglePin(u: User) {
+  if (shown.includes(u.id)) { setShown(v => v.filter(x => x !== u.id)); return; }
+  setError("");
+  try { await pinOf(u); setShown(v => [...v, u.id]); } catch (e) { setError((e as Error).message); }
+ }
+ async function copyCredentials(u: User) {
+  setError("");
+  try {
+   const pin = await pinOf(u);
+   await navigator.clipboard.writeText(credentialsText(window.location.origin, u.user_token, pin));
+   setNotice(pin ? `Ссылка и ПИН «${u.name}» скопированы` : `Скопирована только ссылка: ПИН «${u.name}» неизвестен — перегенерируйте или задайте новый`);
+  } catch (e) { setError((e as Error).message || "Не удалось скопировать"); }
+ }
+ async function regenerate() {
+  if (!regen) return; setBusy(true); setError("");
+  try {
+   const v = await request<{ user_token: string; pin: string }>(`users/${regen.id}/credentials`, "POST");
+   setUsers(list => list.map(x => x.id === regen.id ? { ...x, user_token: v.user_token } : x));
+   setPins(p => ({ ...p, [regen.id]: v.pin }));
+   let copied = "Скопируйте и отправьте пользователю";
+   try { await navigator.clipboard.writeText(credentialsText(window.location.origin, v.user_token, v.pin)); copied = "Ссылка и ПИН уже в буфере обмена"; } catch { /* the dialog has the button */ }
+   setIssued({ user: regen, token: v.user_token, pin: v.pin, copied }); setRegen(null);
+  } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+ }
  const reload = useCallback(() => {setLoading(true);setVersion(v=>v+1);},[]);
  useEffect(()=>{
   let active=true;
@@ -86,9 +124,12 @@ export function PersonnelManager({ kind }: { kind: Kind }) {
  
  {kind==="users" && <div className="personnel-search"><input type="search" aria-label="Поиск пользователя по имени" placeholder="Поиск по имени" value={query} onChange={e=>setQuery(e.target.value)} />{q && <span>Найдено: {entries.length} из {users.length}</span>}</div>}
  {error && <p role="alert" className="admin-error">{error}</p>}
- {loading ? <p role="status">Загрузка…</p> : <div className="files-table-wrap admin-scroll-table" role="region" aria-label={`Список: ${labels[kind]}`} tabIndex={0}><table className={`files-table personnel-table ${kind === "users" ? "personnel-users" : kind === "roles" ? "personnel-roles" : ""}`}><thead><tr><th>Идентификатор</th><th>{kind==="users" ? "Имя" : "Название"}</th>{kind==="roles" && <><th>Код</th><th>Приложения</th><th>В должностях</th></>}{kind==="positions" && <><th>Код</th><th>Роли</th><th>Доступен выбор продавца</th><th>Доступен выбор магазина</th><th>Выбор магазина обязателен</th></>}{kind==="users" && <><th>Токен</th><th>Админ</th><th>Должность</th><th>Заблокирован до</th></>}<th>Действия</th></tr></thead><tbody>{entries.map(entry=><tr key={entry.id}><td>{entry.id}</td><td><button type="button" className="personnel-name-link" disabled={busy} onClick={()=>void edit(entry)}>{kind==="users" ? entry.name : titleOf(entry)}</button></td>{kind==="roles" && <><td><code>{entry.name}</code></td><td><RoleApps role={entry as Role} /></td><td>{positions.filter(p=>p.roles.some(r=>r.id===entry.id)).map(titleOf).join(", ") || "—"}</td></>}{kind==="positions" && <><td><code>{entry.name}</code></td><td>{(entry as Position).roles.map(r=>roles.find(v=>v.id===r.id)?.title || r.name).join(", ")}</td><td><input type="checkbox" aria-label="Доступен выбор продавца" checked={(entry as Position).seller_selection_available} disabled /></td><td><input type="checkbox" aria-label="Доступен выбор магазина" checked={(entry as Position).store_selection_available} disabled /></td><td><input type="checkbox" aria-label="Выбор магазина обязателен" checked={(entry as Position).store_selection_required} disabled /></td></>}{kind==="users" && <><td>{(entry as User).user_token}</td><td><input type="checkbox" aria-label={`Админ: ${entry.name}`} checked={(entry as User).isAdmin} disabled /></td><td>{(entry as User).position_name ?? "—"}</td><td>{(entry as User).login_blocked_until ? new Date((entry as User).login_blocked_until!).toLocaleString("ru-RU") : "—"}</td></>}<td><div className="admin-actions">{kind==="users" && <button className="row-action" aria-label={`Получить ссылку: ${entry.name}`} title="Получить ссылку" disabled={busy} onClick={()=>setLink(entry as User)}><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" /><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" /></svg></button>}<button className="row-action" aria-label={`Изменить ${kind==="users" ? entry.name : titleOf(entry)}`} title="Изменить" disabled={busy} onClick={()=>void edit(entry)}><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m15 5 4 4M4 20l5-1L20 8a2.8 2.8 0 0 0-4-4L5 15z" /></svg></button><button className="row-action danger" aria-label={`Удалить ${kind==="users" ? entry.name : titleOf(entry)}`} title="Удалить" disabled={busy} onClick={()=>{setError("");setRemoving(entry);}}><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="m6 6 12 12M18 6 6 18" /></svg></button></div></td></tr>)}</tbody></table>{!entries.length && <p>{q && kind==="users" ? "Никого не нашли" : "Нет записей"}</p>}</div>}
- {editor && <PersonnelEditor key={`${editor.kind}-${editor.entry?.id ?? "new"}`} {...editor} roles={roles} positions={positions} onClose={()=>setEditor(null)} onSaved={close=>{if(close)setEditor(null);reload();}} />}
- {link && <LoginLinkDialog user={link} onClose={()=>setLink(null)} />}
+ {loading ? <p role="status">Загрузка…</p> : <div className="files-table-wrap admin-scroll-table" role="region" aria-label={`Список: ${labels[kind]}`} tabIndex={0}><table className={`files-table personnel-table ${kind === "users" ? "personnel-users" : kind === "roles" ? "personnel-roles" : ""}`}><thead><tr><th>Идентификатор</th><th>{kind==="users" ? "Имя" : "Название"}</th>{kind==="roles" && <><th>Код</th><th>Приложения</th><th>В должностях</th></>}{kind==="positions" && <><th>Код</th><th>Роли</th><th>Доступен выбор продавца</th><th>Доступен выбор магазина</th><th>Выбор магазина обязателен</th></>}{kind==="users" && <><th>Токен</th><th>ПИН</th><th>Админ</th><th>Должность</th><th>Заблокирован до</th></>}<th>Действия</th></tr></thead><tbody>{entries.map(entry=><tr key={entry.id}><td>{entry.id}</td><td><button type="button" className="personnel-name-link" disabled={busy} onClick={()=>void edit(entry)}>{kind==="users" ? entry.name : titleOf(entry)}</button></td>{kind==="roles" && <><td><code>{entry.name}</code></td><td><RoleApps role={entry as Role} /></td><td>{positions.filter(p=>p.roles.some(r=>r.id===entry.id)).map(titleOf).join(", ") || "—"}</td></>}{kind==="positions" && <><td><code>{entry.name}</code></td><td>{(entry as Position).roles.map(r=>roles.find(v=>v.id===r.id)?.title || r.name).join(", ")}</td><td><input type="checkbox" aria-label="Доступен выбор продавца" checked={(entry as Position).seller_selection_available} disabled /></td><td><input type="checkbox" aria-label="Доступен выбор магазина" checked={(entry as Position).store_selection_available} disabled /></td><td><input type="checkbox" aria-label="Выбор магазина обязателен" checked={(entry as Position).store_selection_required} disabled /></td></>}{kind==="users" && <><td className="personnel-token">{(entry as User).user_token}</td><td className="personnel-pin"><span className="num">{shown.includes(entry.id) ? pins[entry.id] ?? <span className="muted" title="ПИН задан раньше, чем RMS стала его хранить — перегенерируйте или задайте новый">неизвестен</span> : "•••••"}</span><button type="button" className="row-action" aria-label={`${shown.includes(entry.id) ? "Скрыть" : "Показать"} ПИН: ${entry.name}`} title={shown.includes(entry.id) ? "Скрыть ПИН" : "Показать ПИН"} disabled={busy} onClick={()=>void togglePin(entry as User)}>{shown.includes(entry.id) ? eyeOff : eye}</button></td><td><input type="checkbox" aria-label={`Админ: ${entry.name}`} checked={(entry as User).isAdmin} disabled /></td><td>{(entry as User).position_name ?? "—"}</td><td>{(entry as User).login_blocked_until ? new Date((entry as User).login_blocked_until!).toLocaleString("ru-RU") : "—"}</td></>}<td><div className="admin-actions">{kind==="users" && <><button className="row-action" aria-label={`Скопировать ссылку и ПИН: ${entry.name}`} title="Скопировать ссылку и ПИН" disabled={busy} onClick={()=>void copyCredentials(entry as User)}>{copyIcon}</button><button className="row-action" aria-label={`Новый токен и ПИН: ${entry.name}`} title="Перегенерировать токен и ПИН" disabled={busy} onClick={()=>{setError("");setRegen(entry as User);}}>{regenIcon}</button></>}{kind==="users" && <button className="row-action" aria-label={`Получить ссылку: ${entry.name}`} title="Получить ссылку" disabled={busy} onClick={()=>setLink(entry as User)}><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" /><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" /></svg></button>}<button className="row-action" aria-label={`Изменить ${kind==="users" ? entry.name : titleOf(entry)}`} title="Изменить" disabled={busy} onClick={()=>void edit(entry)}><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m15 5 4 4M4 20l5-1L20 8a2.8 2.8 0 0 0-4-4L5 15z" /></svg></button><button className="row-action danger" aria-label={`Удалить ${kind==="users" ? entry.name : titleOf(entry)}`} title="Удалить" disabled={busy} onClick={()=>{setError("");setRemoving(entry);}}><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="m6 6 12 12M18 6 6 18" /></svg></button></div></td></tr>)}</tbody></table>{!entries.length && <p>{q && kind==="users" ? "Никого не нашли" : "Нет записей"}</p>}</div>}
+ {editor && <PersonnelEditor key={`${editor.kind}-${editor.entry?.id ?? "new"}`} {...editor} roles={roles} positions={positions} onClose={()=>setEditor(null)} onSaved={close=>{if(close)setEditor(null);setPins({});setShown([]);reload();}} />}
+ {link && <LoginLinkDialog user={link} pinOf={pinOf} onClose={()=>setLink(null)} />}
+ {regen && <Dialog actions={<button className="primary" disabled={busy} onClick={()=>void regenerate()}>Перегенерировать</button>} closeDisabled={busy} title={<>Новый токен и ПИН: {regen.name}</>} ariaLabel="Новый токен и ПИН" className="admin-dialog" onClose={()=>{if(!busy)setRegen(null);}}><p>Старая ссылка и ПИН-код перестанут работать — пользователю нужно будет отправить новые.</p>{error && <p role="alert" className="admin-error">{error}</p>}</Dialog>}
+ {issued && <IssuedDialog {...issued} onClose={()=>setIssued(null)} />}
+ {notice && <p role="status" className="personnel-notice">{notice}</p>}
  {removing && <Dialog actions={<button className="danger" disabled={busy} onClick={()=>void remove()}>Удалить</button>} closeDisabled={busy} title={<>Удалить «{kind==="users" ? removing.name : titleOf(removing)}»?</>} ariaLabel="Удаление записи" className="admin-dialog" onClose={()=>{if(!busy)setRemoving(null);}}><p>Удаление необратимо. Если запись используется в базе, RMS запретит удаление.</p>{error && <p role="alert" className="admin-error">{error}</p>}</Dialog>}
  </div>;
 }
@@ -126,7 +167,6 @@ function PersonnelEditor({kind,entry:initialEntry,roles,positions,onClose,onSave
  const [positionTitle,setPositionTitle]=useState((entry as Position | undefined)?.title ?? "");
  const [description,setDescription]=useState(role?.description ?? "");
  const [apps,setApps]=useState<string[]>(role?.apps ?? []);
- const [passwordOpen,setPasswordOpen]=useState(false);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
  const adminPosition=positions.find(p=>p.name==="admin");
@@ -144,6 +184,7 @@ function PersonnelEditor({kind,entry:initialEntry,roles,positions,onClose,onSave
    const adminRole=roles.find(r=>r.name==="admin");
    const roleIDs=adminRole && selected.includes(adminRole.id) ? [adminRole.id] : selected;
    if(kind==="users" && !entry && !password)throw new Error("Установите ПИН-код нового пользователя");
+   if(kind==="users" && password && !new RegExp(`^\\d{${PIN_LENGTH}}$`).test(password))throw new Error(`ПИН-код — ${PIN_LENGTH} цифр`);
    const body=kind==="roles" ? {name:name.trim(),title:roleName,description,apps:ROLE_APPS.filter(a=>apps.includes(a))} : kind==="positions" ? {name:name.trim(),title:positionTitle.trim(),role_ids:roleIDs,seller_selection_available:sellerAvailable,store_selection_available:storeAvailable,store_selection_required:storeRequired} : {name,user_token:token,is_admin:admin,position,login_blocked_until:blocked ? new Date(blocked).toISOString() : null,owner_id:owner,...(password ? {password} : {})};
    const saved=await request<Entry>(`${kind}${entry ? `/${entry.id}` : ""}`,entry ? "PUT" : "POST",body);
    setEntry(saved);setPassword("");onSaved(close);
@@ -168,25 +209,60 @@ function PersonnelEditor({kind,entry:initialEntry,roles,positions,onClose,onSave
  </> : <label>Имя<input required maxLength={255} value={name} onChange={e=>setName(e.target.value)} /></label>}
  {kind==="positions" && <><label><input type="checkbox" checked={sellerAvailable} onChange={e=>setSellerAvailable(e.target.checked)} />Доступен выбор продавца</label><label><input type="checkbox" checked={storeAvailable} onChange={e=>{setStoreAvailable(e.target.checked);if(!e.target.checked)setStoreRequired(false);}} />Доступен выбор магазина</label><label><input type="checkbox" checked={storeRequired} onChange={e=>{setStoreRequired(e.target.checked);if(e.target.checked)setStoreAvailable(true);}} />Выбор магазина обязателен</label></>}
  {kind==="positions" && <div><p>Роли</p>{roles.map(r=><label key={r.id}><input type="checkbox" checked={selected.includes(r.id)} onChange={e=>setSelected(e.target.checked ? r.name==="admin" ? [r.id] : [...selected.filter(id=>roles.find(v=>v.id===id)?.name!=="admin"),r.id] : selected.filter(id=>id!==r.id))} />{roleLabel(r)}<RoleApps role={r} short /></label>)}</div>}
- {kind==="users" && <><label>Токен<input required maxLength={255} autoComplete="off" value={token} onChange={e=>setToken(e.target.value)} /></label><label><input type="checkbox" checked={admin} onChange={e=>changeAdmin(e.target.checked)} />Админ</label><label>Должность<select value={position ?? ""} onChange={e=>{const id=e.target.value ? Number(e.target.value) : null;setPosition(id);setAdmin(positions.find(p=>p.id===id)?.name==="admin");}}><option value="">Не назначена</option>{positions.map(p=><option key={p.id} value={p.id}>{titleOf(p)}</option>)}</select></label><p>Роли: {positions.find(p=>p.id===position)?.roles.map(r=>roleLabel(roles.find(v=>v.id===r.id) ?? r)).join(", ") || "—"}</p><label><input type="checkbox" checked={selectedPosition?.seller_selection_available ?? false} disabled />Доступен выбор продавца</label><label><input type="checkbox" checked={selectedPosition?.store_selection_available ?? false} disabled />Доступен выбор магазина</label><label><input type="checkbox" checked={selectedPosition?.store_selection_required ?? false} disabled />Выбор магазина обязателен</label>{!HIDDEN_APPS.includes("franchise") && <label>Владелец (франшиза)<select value={owner ?? ""} disabled={owners===null} onChange={e=>setOwner(e.target.value ? Number(e.target.value) : null)}><option value="">{owners===null ? "Загрузка…" : "Не назначен"}</option>{(owners ?? []).filter(o=>o.franchise || o.id===owner).map(o=><option key={o.id} value={o.id}>{o.name}{o.franchise ? "" : " (не франшиза)"}</option>)}</select><small>Чьи магазины пользователь видит в «АРМ УФ» — доступ к приложению даёт роль должности. Владельцев ведут в «Магазины» → «Владельцы».</small></label>}<label>Заблокирован до<input type="datetime-local" value={blocked} onChange={e=>setBlocked(e.target.value)} /></label><button type="button" onClick={()=>setPasswordOpen(true)}>Установить ПИН-код</button>{password && <p>Новый ПИН-код будет установлен при сохранении.</p>}</>}
+ {kind==="users" && <><label>Токен<span className="personnel-gen"><input required maxLength={255} autoComplete="off" value={token} onChange={e=>setToken(e.target.value)} /><button type="button" onClick={()=>setToken(newToken())}>Сгенерировать</button></span></label><label><input type="checkbox" checked={admin} onChange={e=>changeAdmin(e.target.checked)} />Админ</label><label>Должность<select value={position ?? ""} onChange={e=>{const id=e.target.value ? Number(e.target.value) : null;setPosition(id);setAdmin(positions.find(p=>p.id===id)?.name==="admin");}}><option value="">Не назначена</option>{positions.map(p=><option key={p.id} value={p.id}>{titleOf(p)}</option>)}</select></label><p>Роли: {positions.find(p=>p.id===position)?.roles.map(r=>roleLabel(roles.find(v=>v.id===r.id) ?? r)).join(", ") || "—"}</p><label><input type="checkbox" checked={selectedPosition?.seller_selection_available ?? false} disabled />Доступен выбор продавца</label><label><input type="checkbox" checked={selectedPosition?.store_selection_available ?? false} disabled />Доступен выбор магазина</label><label><input type="checkbox" checked={selectedPosition?.store_selection_required ?? false} disabled />Выбор магазина обязателен</label>{!HIDDEN_APPS.includes("franchise") && <label>Франшиза<select value={owner ?? ""} disabled={owners===null} onChange={e=>setOwner(e.target.value ? Number(e.target.value) : null)}><option value="">{owners===null ? "Загрузка…" : "Не назначен"}</option>{(owners ?? []).filter(o=>o.franchise || o.id===owner).map(o=><option key={o.id} value={o.id}>{o.name}{o.franchise ? "" : " (не франшиза)"}</option>)}</select><small>Чьи магазины пользователь видит в «АРМ УФ» — доступ к приложению даёт роль должности. Владельцев ведут в «Магазины» → «Владельцы».</small></label>}<label>Заблокирован до<input type="datetime-local" value={blocked} onChange={e=>setBlocked(e.target.value)} /></label><PinField userID={u?.id} value={password} onChange={setPassword} /></>}
  {error && <p role="alert" className="admin-error">{error}</p>}</fieldset></form></Dialog>
- {passwordOpen && <PasswordDialog onClose={()=>setPasswordOpen(false)} onSet={value=>{setPassword(value);setPasswordOpen(false);}} />}</>;
+ </>;
 }
-// The PIN of a user: 5 digits, the login screen of the store takes nothing else (RMS checks it too).
+const svg = { "aria-hidden": true, width: 17, height: 17, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+const eye = <svg {...svg}><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>;
+const eyeOff = <svg {...svg}><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2" /></svg>;
+const copyIcon = <svg {...svg}><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" /></svg>;
+const regenIcon = <svg {...svg}><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8" /><path d="M21 3v5h-5" /></svg>;
+
+// The PIN of a user: 5 digits (the login screen of the store takes nothing else; RMS checks it too), typed once and
+// seen by the eye, or generated. For a user saved before — empty keeps the PIN; the eye shows the current one.
 const PIN_LENGTH = 5;
-const pinError = (pin: string, repeat: string) => !new RegExp(`^\\d{${PIN_LENGTH}}$`).test(pin) ? `ПИН-код — ${PIN_LENGTH} цифр` : pin !== repeat ? "ПИН-коды не совпадают" : "";
-function PasswordDialog({onClose,onSet}:{onClose:()=>void;onSet:(value:string)=>void}){
- const formID=useId();
- const [password,setPassword]=useState("");const [repeat,setRepeat]=useState("");const [error,setError]=useState("");
- return <Dialog actions={<button type="submit" form={formID}>Применить</button>} ariaLabel="Установить ПИН-код" className="admin-dialog" onClose={onClose}><form id={formID} onSubmit={e=>{e.preventDefault();const problem=pinError(password,repeat);if(problem){setError(problem);return;}onSet(password);}}><label>Новый ПИН-код<input type="password" inputMode="numeric" autoComplete="new-password" required minLength={PIN_LENGTH} maxLength={PIN_LENGTH} pattern={`[0-9]{${PIN_LENGTH}}`} title={`${PIN_LENGTH} цифр`} value={password} onChange={e=>setPassword(e.target.value.replace(/\D/g,"").slice(0,PIN_LENGTH))} /></label><label>Повторите ПИН-код<input type="password" inputMode="numeric" autoComplete="new-password" required maxLength={PIN_LENGTH} value={repeat} onChange={e=>setRepeat(e.target.value.replace(/\D/g,"").slice(0,PIN_LENGTH))} /></label>{error && <p role="alert" className="admin-error">{error}</p>}</form></Dialog>;
+function PinField({ userID, value, onChange }: { userID?: number; value: string; onChange: (v: string) => void }) {
+ const [visible, setVisible] = useState(false);
+ const [current, setCurrent] = useState<string | null | undefined>(undefined);
+ const [error, setError] = useState("");
+ async function showCurrent() {
+  if (current !== undefined || !userID) return;
+  try { setCurrent((await request<{ pin: string }>(`users/${userID}/pin`)).pin || null); } catch (e) { setError((e as Error).message); }
+ }
+ return <div className="personnel-pin-field">
+  <label>{userID ? "Новый ПИН-код" : "ПИН-код"}<span className="personnel-gen">
+   <input type={visible ? "text" : "password"} inputMode="numeric" autoComplete="new-password" required={!userID} minLength={PIN_LENGTH} maxLength={PIN_LENGTH} pattern={`[0-9]{${PIN_LENGTH}}`} title={`${PIN_LENGTH} цифр`} placeholder={userID ? "не менять" : `${PIN_LENGTH} цифр`} value={value} onChange={e => onChange(e.target.value.replace(/\D/g, "").slice(0, PIN_LENGTH))} />
+   <button type="button" className="row-action" aria-label={visible ? "Скрыть ПИН" : "Показать ПИН"} title={visible ? "Скрыть" : "Показать"} onClick={() => { setVisible(v => !v); void showCurrent(); }}>{visible ? eyeOff : eye}</button>
+   <button type="button" onClick={() => { onChange(newPin()); setVisible(true); void showCurrent(); }}>Сгенерировать</button>
+  </span></label>
+  {userID && visible && <small>Текущий ПИН: {current === undefined ? "…" : current ?? "неизвестен (задан раньше, чем RMS стала его хранить)"}</small>}
+  {value && <small>Новый ПИН-код будет установлен при сохранении.</small>}
+  {error && <small className="admin-error">{error}</small>}
+ </div>;
 }
-// The link opens the service with the user's token; the PIN is still entered on the login screen.
-export function loginLink(origin: string, token: string) { return `${origin}/?${new URLSearchParams({ user_token: token })}`; }
-function LoginLinkDialog({user,onClose}:{user:User;onClose:()=>void}) {
+
+// A new token and PIN just issued: shown once more to copy and send to the user.
+function IssuedDialog({ user, token, pin, copied, onClose }: { user: User; token: string; pin: string; copied: string; onClose: () => void }) {
+ const text = credentialsText(window.location.origin, token, pin);
+ const [status, setStatus] = useState(copied);
+ async function copy() { try { await navigator.clipboard.writeText(text); setStatus("Скопировано"); } catch { setStatus("Выделите текст и скопируйте его вручную"); } }
+ return <Dialog title={<>Новый токен и ПИН: {user.name}</>} ariaLabel="Новый токен и ПИН" className="admin-dialog" onClose={onClose}>
+  <label>Для пользователя<textarea readOnly rows={2} value={text} onFocus={e => e.currentTarget.select()} /></label>
+  {status && <p role="status">{status}</p>}
+  <div className="admin-actions"><button type="button" className="primary" onClick={() => void copy()}>Скопировать</button><button type="button" onClick={onClose}>Закрыть</button></div>
+ </Dialog>;
+}
+
+function LoginLinkDialog({user,pinOf,onClose}:{user:User;pinOf:(u:User)=>Promise<string | null>;onClose:()=>void}) {
  const value = loginLink(window.location.origin, user.user_token);
  const [copied,setCopied] = useState("");
- async function copy(input: HTMLInputElement | null) {
-  try { await navigator.clipboard.writeText(value); setCopied("Ссылка скопирована"); }
+ async function copy(input: HTMLInputElement | null, withPin: boolean) {
+  try {
+   const pin = withPin ? await pinOf(user) : null;
+   await navigator.clipboard.writeText(withPin ? credentialsText(window.location.origin, user.user_token, pin) : value);
+   setCopied(!withPin ? "Ссылка скопирована" : pin ? "Ссылка и ПИН скопированы" : "Скопирована только ссылка: ПИН неизвестен");
+  }
   catch { input?.select(); setCopied("Выделите ссылку и скопируйте её вручную"); }
  }
  const field = useRef<HTMLInputElement>(null);
@@ -194,6 +270,6 @@ function LoginLinkDialog({user,onClose}:{user:User;onClose:()=>void}) {
   <p>По ссылке откроется вход под токеном пользователя «{user.user_token}». ПИН-код всё равно нужно ввести.</p>
   <label>Ссылка<input readOnly value={value} ref={field} onFocus={e=>e.currentTarget.select()} /></label>
   {copied && <p role="status">{copied}</p>}
-  <div className="admin-actions"><button type="button" className="primary" onClick={()=>void copy(field.current)}>Скопировать</button><button type="button" onClick={onClose}>Закрыть</button></div>
+  <div className="admin-actions"><button type="button" className="primary" onClick={()=>void copy(field.current, true)}>Скопировать ссылку и ПИН</button><button type="button" onClick={()=>void copy(field.current, false)}>Только ссылку</button><button type="button" onClick={onClose}>Закрыть</button></div>
  </Dialog>;
 }

@@ -273,17 +273,23 @@ function BulkDialog({ dir, ids, onClose, onApplied }: { dir: StoreDirectory; ids
 function OwnersDialog({ owners, stores, onClose, onChange }: { owners: StoreOwner[]; stores: DirectoryStore[]; onClose: () => void; onChange: (list: StoreOwner[]) => void }) {
   const [adding, setAdding] = useState(owners.length === 0);
   const sorted = [...owners].sort((a, b) => Number(a.franchise) - Number(b.franchise) || a.name.localeCompare(b.name, "ru"));
-  return <AdminDialog className="admin-dialog sd-dialog" ariaLabel="Владельцы магазинов" title="Владельцы магазинов" onClose={onClose}>
-    <p className="sd-note">Владелец — собственная сеть или франчайзи. По признаку «франшиза» магазины делятся на собственные и франшизу.</p>
+  return <AdminDialog className="admin-dialog sd-dialog sd-owners-dialog" ariaLabel="Владельцы магазинов" title="Владельцы магазинов" onClose={onClose}>
+    <p className="sd-note">Владелец — собственная сеть или франчайзи. По признаку «франшиза» магазины делятся на собственные и франшизу. Изменения строки сохраняет кнопка ✓ в ней.</p>
     <div className="sd-owners">
-      {sorted.map(o => <OwnerRow key={o.id} owner={o} used={stores.filter(s => s.owner_id === o.id).length}
-        onSaved={saved => onChange(owners.map(x => x.id === saved.id ? saved : x))} onDeleted={() => onChange(owners.filter(x => x.id !== o.id))} />)}
-      {adding ? <OwnerRow owner={{ id: 0, name: "", legal_entity: "", franchise: false }} used={0} onSaved={saved => { onChange([...owners, saved]); setAdding(false); }} onDeleted={() => setAdding(false)} />
-        : <button type="button" className="sd-small" onClick={() => setAdding(true)}>+ Добавить владельца</button>}
+      <table className="sd-owners-t">
+        <thead><tr><th>Название</th><th>Юрлицо, договор</th><th>Франшиза</th><th className="r">Магазинов</th><th /></tr></thead>
+        <tbody>
+          {sorted.map(o => <OwnerRow key={o.id} owner={o} used={stores.filter(s => s.owner_id === o.id).length}
+            onSaved={saved => onChange(owners.map(x => x.id === saved.id ? saved : x))} onDeleted={() => onChange(owners.filter(x => x.id !== o.id))} />)}
+          {adding && <OwnerRow owner={{ id: 0, name: "", legal_entity: "", franchise: false }} used={0} onSaved={saved => { onChange([...owners, saved]); setAdding(false); }} onDeleted={() => setAdding(false)} />}
+        </tbody>
+      </table>
+      {!adding && <button type="button" className="sd-small" onClick={() => setAdding(true)}>+ Добавить владельца</button>}
     </div>
   </AdminDialog>;
 }
 
+// An owner in one line: the fields edited in place, ✓ saves the line (shown when it changed), × deletes it.
 function OwnerRow({ owner, used, onSaved, onDeleted }: { owner: StoreOwner; used: number; onSaved: (o: StoreOwner) => void; onDeleted: () => void }) {
   const [v, setV] = useState(owner);
   const [busy, setBusy] = useState(false);
@@ -300,16 +306,19 @@ function OwnerRow({ owner, used, onSaved, onDeleted }: { owner: StoreOwner; used
     setBusy(true); setError("");
     try { await deleteOwner(owner.id); onDeleted(); } catch (e) { setError((e as Error).message); setBusy(false); }
   }
-  return <fieldset className="sd-owner-row" disabled={busy}>
-    <input aria-label="Название владельца" placeholder="Например, ИП Карпов А. В." maxLength={200} value={v.name} onChange={e => setV({ ...v, name: e.target.value })} />
-    <input aria-label="Юрлицо, договор" placeholder="Юрлицо, договор" maxLength={500} value={v.legal_entity} onChange={e => setV({ ...v, legal_entity: e.target.value })} />
-    <label className="sd-check"><input type="checkbox" checked={v.franchise} onChange={e => setV({ ...v, franchise: e.target.checked })} />Франшиза</label>
-    <span className="sd-mute sd-used">{owner.id ? plural(used, "магазин", "магазина", "магазинов") : "новый"}</span>
-    <div className="admin-actions">
-      <button type="button" className="primary" disabled={!dirty && owner.id > 0} onClick={save}>{owner.id ? "Сохранить" : "Добавить"}</button>
-      <button type="button" className="danger" disabled={used > 0} title={used ? "Владелец назначен магазинам" : "Удалить"} onClick={remove}>{owner.id ? "Удалить" : "Отмена"}</button>
-    </div>
-    {error && <p role="alert" className="admin-error">{error}</p>}
-  </fieldset>;
+  return <>
+    <tr className={dirty || !owner.id ? "sd-dirty" : ""} onKeyDown={e => { if (e.key === "Enter" && (dirty || !owner.id)) { e.preventDefault(); void save(); } }}>
+      <td><input aria-label="Название владельца" placeholder="Например, ИП Карпов А. В." maxLength={200} disabled={busy} value={v.name} onChange={e => setV({ ...v, name: e.target.value })} /></td>
+      <td><input aria-label="Юрлицо, договор" placeholder="Юрлицо, договор" maxLength={500} disabled={busy} value={v.legal_entity} onChange={e => setV({ ...v, legal_entity: e.target.value })} /></td>
+      <td className="c"><input type="checkbox" aria-label={`Франшиза: ${v.name || "новый"}`} disabled={busy} checked={v.franchise} onChange={e => setV({ ...v, franchise: e.target.checked })} /></td>
+      <td className="r sd-mute">{owner.id ? used : "новый"}</td>
+      <td><div className="sd-owner-acts">
+        {(dirty || !owner.id) && <button type="button" className="row-action primary" aria-label={owner.id ? "Сохранить" : "Добавить"} title={owner.id ? "Сохранить" : "Добавить"} disabled={busy} onClick={save}>✓</button>}
+        {dirty && owner.id > 0 && <button type="button" className="row-action" aria-label="Отменить изменения" title="Отменить изменения" disabled={busy} onClick={() => { setV(owner); setError(""); }}>↺</button>}
+        <button type="button" className="row-action danger" aria-label={owner.id ? `Удалить владельца ${owner.name}` : "Отмена"} disabled={busy || used > 0} title={used ? "Владелец назначен магазинам" : owner.id ? "Удалить" : "Отмена"} onClick={remove}>×</button>
+      </div></td>
+    </tr>
+    {error && <tr><td colSpan={5}><p role="alert" className="admin-error">{error}</p></td></tr>}
+  </>;
 }
 

@@ -28,6 +28,8 @@ it("opens the applications of the roles", () => {
  // Office only — to the applications; with a role of the store side — stays on the home page.
  expect(isOfficeOnly(withApps("user", [["territory", ["territory"]]]))).toBe(true);
  expect(isOfficeOnly(withApps("user", [["territory", ["territory"]], ["orders", []]]))).toBe(false);
+ // A position choosing a store (a franchise manager) keeps the user on the page of the store.
+ expect(isOfficeOnly({ ...withApps("user", [["test-franchise", ["franchise"]]]), store_selection_available: true })).toBe(false);
  expect(userApps(null)).toEqual([]);
 });
 it("shows the office services on the home page to the users of a store who have them", () => {

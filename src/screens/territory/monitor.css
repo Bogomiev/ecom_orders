@@ -177,3 +177,4 @@ button.mon-open:focus-visible{outline:2px solid var(--accent);outline-offset:2px
 .mon-orp{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;line-height:1.5}
 .mon-orp.g{background:var(--good-soft);color:var(--good)}.mon-orp.w{background:var(--warn-soft);color:var(--warn)}
 .mon-t th.c,.mon-t td.c{text-align:center}
+.mon-hours.mon-days,.mon-hlab.mon-days{gap:2px}.mon-hlab.mon-days span{font-size:9.5px}

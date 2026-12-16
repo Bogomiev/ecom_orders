@@ -76,8 +76,9 @@ export function hasOfficeAccess(user: User | null): boolean {
 }
 // The shield of the home page opens the office services: for a user of a store who has some of them too.
 export const showsOfficeServices = (user: User | null) => hasStoreAccess(user) && hasOfficeAccess(user);
-// A user of the office only (applications of the roles, no admin rights, no role of the store side) goes from the home
-// page to the applications (a manager — to the stoppers, as before).
+// A user of the office only (applications of the roles, no admin rights, no role of the store side, no choice of a
+// store) goes from the home page to the applications (a manager — to the stoppers, as before). A user whose position
+// chooses a store (a franchise manager among them) stays on the page of the store.
 export function isOfficeOnly(user: User | null): boolean {
- return userApps(user).length > 0 && !isAdminUser(user) && !hasStoreAccess(user);
+ return userApps(user).length > 0 && !isAdminUser(user) && !hasStoreAccess(user) && user?.store_selection_available !== true;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byPeople, peopleOf, UNSET, cardFacts, specialText, weekHours, hourBars, openedAt, openingSummary, sellerState, storeIssues, storeState, taskBoard, taskList, taskState, searchStores, belowPlan, done, filterStores, forDay, inScope, isFavorite, networkSummary, openTasks, pace, paceTone, sellersOf, sellerTimes, sortStores, taskLine, toggleFavorite, type MonitorSeller, type MonitorStore, type MonitorTask } from "./model";
+import { byPeople, peopleOf, UNSET, cardFacts, specialText, weekHours, dayBars, hourBars, openedAt, openingSummary, sellerState, storeIssues, storeState, taskBoard, taskList, taskState, searchStores, belowPlan, done, filterStores, forDay, inScope, isFavorite, networkSummary, openTasks, pace, paceTone, sellersOf, sellerTimes, sortStores, taskLine, toggleFavorite, type MonitorSeller, type MonitorStore, type MonitorTask } from "./model";
 
 const channel = (sum: number, count = 0) => ({ sum, count, lines: count * 3 });
 const store = (patch: Partial<MonitorStore>): MonitorStore => ({ store_id: "s", code: "10001", name: "01_Рогожский", address: "", plan: 100_000, retail: channel(0), ecom: channel(0), last_receipt: "", pace: 0.5, tasks: [], ...patch });
@@ -159,6 +159,12 @@ describe("the state of the stores", () => {
   const bars = hourBars({ store_id: "s", date: "2026-12-08", hours }, at({ plan: 120_000 }));
   expect([bars[0].hour, bars.at(-1)!.hour, bars.length, bars[0].fact, Math.round(bars[0].plan!)]).toEqual([10, 21, 12, 5000, 10_000]);
   expect(hourBars(null, at({}))).toEqual([]);
+ });
+ it("draws the days of the month with the plan of the day, the days after today with the plan only", () => {
+  const bars = dayBars({ store_id: "s", year: 2026, month: 12, days: 31, current: "2026-12-16", plan: Array(31).fill(100), retail: Array.from({ length: 31 }, (_, i) => i < 16 ? 80 : 0), ecom: Array.from({ length: 31 }, (_, i) => i === 0 ? 30 : 0) });
+  expect([bars.length, bars[0].fact, bars[1].fact, bars[0].plan, bars[15].today, bars[15].future, bars[16].future]).toEqual([31, 110, 80, 100, true, false, true]);
+  expect(dayBars({ store_id: "s", year: 2026, month: 11, days: 30, current: "2026-12-01", plan: null, retail: Array(30).fill(1), ecom: Array(30).fill(0) }).some(b => b.today || b.future || b.plan !== null)).toBe(false);
+  expect(dayBars(null)).toEqual([]);
  });
  it("sums the tasks of the day across the stores", () => {
   const t = (patch: Partial<MonitorTask>): MonitorTask => ({ name: "Инкассация", short_name: "Инкассация", service: "cash_collection", status: "new", start: "09:00", pending: null, ...patch });
