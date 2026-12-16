@@ -370,3 +370,16 @@ html:has(.admin-page){scrollbar-gutter:stable}
 .role-app{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .role-app-note{color:var(--muted);font-size:13px}
 .admin-dialog label .role-app-list{margin-left:6px;gap:4px}
+/* The token and the PIN of a user: the PIN hidden behind the eye, generated next to the field; the notice of a copy. */
+.personnel-table td.personnel-token{font-family:ui-monospace,Consolas,monospace;font-size:12px;max-width:200px}
+.personnel-table td.personnel-pin{white-space:nowrap}
+.personnel-table td.personnel-pin>span{display:inline-block;min-width:52px;font-variant-numeric:tabular-nums;letter-spacing:.08em;vertical-align:middle}
+.personnel-table td.personnel-pin .muted{color:var(--muted);letter-spacing:0;font-size:12px}
+.personnel-table td.personnel-pin button.row-action{display:inline-grid;vertical-align:middle;margin-left:4px}
+.personnel-gen{display:flex;gap:8px;align-items:center}
+.personnel-gen input{flex:1;min-width:0}
+.personnel-gen button{white-space:nowrap}
+.admin-dialog .personnel-gen button.row-action{display:grid;place-items:center;width:34px;height:34px;padding:6px;flex:none}
+.personnel-pin-field{display:grid;gap:4px}
+.personnel-pin-field small{color:var(--muted)}
+.personnel-notice{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--panel);padding:10px 16px;border-radius:10px;font-size:13px;font-weight:600;box-shadow:0 8px 30px #0003;z-index:60;margin:0;max-width:min(560px,calc(100vw - 32px))}
