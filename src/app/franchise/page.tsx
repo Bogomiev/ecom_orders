@@ -1,7 +1,6 @@
-import { notFound } from "next/navigation";
+import { FranchisePage } from "@/screens/territory/monitor-page";
 
-// «АРМ УФ»: the monitoring of the stores of the franchise of the user — hidden for now (see HIDDEN_APPS); to show it
-// again, render <FranchisePage /> of "@/screens/territory/monitor-page".
+// «АРМ УФ»: the monitoring of the stores of the franchise of the user.
 export default function Franchise() {
-  notFound();
+  return <FranchisePage />;
 }

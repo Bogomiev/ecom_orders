@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from "react";
 import { typeCode, typeGroup, typeSuits, whyNot, formatRange, type EquipmentType } from "@/entities/equipment-type/model";
 import { createStorageGroup, deleteStorageGroup, loadStorageHierarchy, loadStorageProducts, saveStorageGroup, setHierarchyStorageGroup, setProductsStorageGroup } from "@/entities/storage-group/api";
-import { assortmentCounts, branchIDs, draftConditions, groupAbove, groupAsInput, filterProducts, groupDraft, groupInput, hierarchyIndex, hierarchyStats, maxGroupNameLength, maxGroupNoteLength, nodeGroup, nodeName, nodePath, plural, productChoice, storageConditions, storageIconKeys, storageIcons, subtree, treeRows, type GroupDraft, type GroupFilter, type HierarchyNode, type ProductChoice, type StorageGroup, type StorageProduct } from "@/entities/storage-group/model";
+import { assortmentCounts, branchIDs, draftConditions, groupAbove, groupAsInput, filterProducts, groupDraft, groupInput, hierarchyFilter, hierarchyIndex, hierarchyStats, levelName, maxGroupNameLength, maxGroupNoteLength, nodeGroup, nodeName, nodePath, plural, productChoice, storageConditions, storageIconKeys, storageIcons, subtree, treeRows, type GroupDraft, type GroupFilter, type HierarchyNode, type ProductChoice, type StorageGroup, type StorageProduct } from "@/entities/storage-group/model";
 import { Drawer } from "./drawer";
 import { GroupBadge, Help, StorageIconView, TypeBadge } from "./equipment-ui";
 
@@ -72,11 +72,12 @@ export function StorageGroups({ groups, types, loading: dataLoading, reload }: {
  }
 
  const byID = new Map(groups.map(g => [g.id, g]));
- const index = useMemo(() => hierarchyIndex(nodes), [nodes]);
+ const index = useMemo(() => hierarchyIndex(nodes, true), [nodes]);
  const stats = useMemo(() => hierarchyStats(products, index), [products, index]);
  const linked = useMemo(() => products.some(p => p.hierarchy_id), [products]);
  const counts = assortmentCounts(products);
  const nodeSet = useMemo(() => nodeFilter ? subtree(nodeFilter, index) : null, [nodeFilter, index]);
+ const filterLevels = useMemo(() => hierarchyFilter(nodeFilter, index), [nodeFilter, index]);
  const rows = filterProducts(products, { query, group: groupFilter, activeOnly, nodes: nodeSet });
  const visible = rows.slice(0, shown);
  const selection = products.filter(p => selected.has(p.id));
@@ -199,12 +200,12 @@ export function StorageGroups({ groups, types, loading: dataLoading, reload }: {
    <div className="eq-toolbar"><button type="button" className="eq-btn" disabled={!nodes.length} onClick={() => setOpen(new Set(branchIDs(index)))}>Раскрыть все</button><button type="button" className="eq-btn" disabled={!open.size} onClick={() => setOpen(new Set())}>Свернуть все</button><span className="dim small">«Как выше» — группа берётся с уровня выше</span><span className="sp" /><button type="button" className="eq-btn" disabled={loading} onClick={refresh}>Обновить</button></div>
    {!loading && nodes.length > 0 && !linked && <div className="eq-banner"><b>1С пока не передаёт группу иерархии у товаров</b><span>Группы по умолчанию можно задать уже сейчас: товары получат их, когда 1С начнёт передавать, к какой группе иерархии относится товар.</span></div>}
    <div className="eq-card"><div className="eq-tw"><table className="eq-t tree eq-hier">
-    <thead><tr><th>Иерархия товаров</th><th className="r" title="Товары активного ассортимента">В ассортименте</th><th>Группа хранения по умолчанию</th><th>Действует</th><th className="r" title="Товары, у которых группа задана вручную и отличается от иерархии">Вручную</th><th className="r" title="Товары активного ассортимента без группы хранения">Без группы</th></tr></thead>
+    <thead><tr><th>Категория → товарная группа → подгруппа</th><th className="r" title="Товары активного ассортимента">В ассортименте</th><th>Группа хранения по умолчанию</th><th>Действует</th><th className="r" title="Товары, у которых группа задана вручную и отличается от иерархии">Вручную</th><th className="r" title="Товары активного ассортимента без группы хранения">Без группы</th></tr></thead>
     <tbody>{treeRows(index, open).map(({ node, depth, leaf }) => {
      const above = groupAbove(node, index), eff = nodeGroup(node, index), effGroup = eff === null ? null : byID.get(eff) ?? null, own = node.storage_group_id !== null, st = stats.get(node.id), isOpen = open.has(node.id);
      return <tr key={node.id} className={`${leaf ? "" : `grow d${Math.min(depth, 1)}`}${node.marked ? " off" : ""}`} onClick={leaf ? undefined : () => toggleNode(node.id)}>
       <td><div className="eq-hn" style={{ "--ind": depth } as CSSProperties}>{leaf ? <span className="eq-car-sp" /> : <button type="button" className={`eq-car${isOpen ? " open" : ""}`} aria-expanded={isOpen} aria-label={`${isOpen ? "Свернуть" : "Раскрыть"} «${nodeName(node)}»`} onClick={e => { e.stopPropagation(); toggleNode(node.id); }}>›</button>}
-       <span><b>{nodeName(node)}</b><small>{node.code}{node.marked && " · помечена на удаление в 1С"}</small></span></div></td>
+       <span title={`Код 1С: ${node.code}`}><b>{nodeName(node)}</b><small>{levelName(depth)}{node.marked && " · помечена на удаление в 1С"}</small></span></div></td>
       <td className="r num">{st?.active ?? 0}</td>
       <td className="eq-hsel" onClick={e => e.stopPropagation()}><select className="eq-inp" aria-label={`Группа хранения по умолчанию: ${nodeName(node)}`} disabled={busy} value={node.storage_group_id ?? ""} onChange={e => void assignNode(node, e.target.value ? Number(e.target.value) : null)}>
        <option value="">{node.parent_id === null ? "— не задана —" : `Как выше${above === null ? " — не задана" : `: ${byID.get(above)?.name ?? ""}`}`}</option>{groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select></td>
@@ -217,7 +218,11 @@ export function StorageGroups({ groups, types, loading: dataLoading, reload }: {
   {tab === "products" && <>
    <div className="eq-toolbar">
     <input type="search" className="eq-inp" placeholder="Название или код товара" aria-label="Название или код товара" value={query} onChange={e => changeFilter(() => setQuery(e.target.value))} />
-    {nodes.length > 0 && <select className="eq-inp eq-hfilter" aria-label="Иерархия товаров" value={nodeFilter} onChange={e => changeFilter(() => setNodeFilter(e.target.value))}><option value="">Вся иерархия товаров</option>{nodes.map(n => <option key={n.id} value={n.id}>{"\u00a0\u00a0".repeat(Math.max(0, n.level))}{nodeName(n)}</option>)}</select>}
+    {nodes.length > 0 && <>
+     <select className="eq-inp eq-hfilter" aria-label="Категория" value={filterLevels.category} onChange={e => changeFilter(() => setNodeFilter(e.target.value))}><option value="">Все категории</option>{filterLevels.categories.map(n => <option key={n.id} value={n.id}>{nodeName(n)}</option>)}</select>
+     <select className="eq-inp eq-hfilter" aria-label="Группа товаров" value={filterLevels.group} onChange={e => changeFilter(() => setNodeFilter(e.target.value || filterLevels.category))}><option value="">Все группы товаров</option>{filterLevels.groups.map(n => <option key={n.id} value={n.id}>{nodeName(n)}</option>)}</select>
+     <select className="eq-inp eq-hfilter" aria-label="Подгруппа товаров" value={filterLevels.subgroup} onChange={e => changeFilter(() => setNodeFilter(e.target.value || filterLevels.group || filterLevels.category))}><option value="">Все подгруппы</option>{filterLevels.subgroups.map(({ node: n, depth }) => <option key={n.id} value={n.id}>{"\u00a0\u00a0".repeat(depth - 2)}{nodeName(n)}</option>)}</select>
+    </>}
     <div className="eq-seg" role="group" aria-label="Ассортимент"><button type="button" className={activeOnly ? "on" : ""} aria-pressed={activeOnly} onClick={() => changeFilter(() => setActiveOnly(true))}>Активный ассортимент</button><button type="button" className={activeOnly ? "" : "on"} aria-pressed={!activeOnly} onClick={() => changeFilter(() => setActiveOnly(false))}>Все карточки</button></div>
     <span className="sp" /><button type="button" className="eq-btn" disabled={loading} onClick={refresh}>Обновить</button>
    </div>
@@ -239,7 +244,7 @@ export function StorageGroups({ groups, types, loading: dataLoading, reload }: {
     <div className="eq-tw"><table className="eq-t">
      <thead><tr>
       <th style={{ width: 32 }}><input type="checkbox" aria-label="Выбрать все найденные" checked={allSelected} disabled={!rows.length} onChange={e => setSelected(current => { const next = new Set(current); for (const p of rows) { if (e.target.checked) next.add(p.id); else next.delete(p.id); } return next; })} /></th>
-      <th>Товар</th>{nodes.length > 0 && <th>Иерархия товаров</th>}<th>Ассортимент</th><th>Группа хранения</th><th>Условия</th><th>По умолчанию хранится в</th>
+      <th>Товар</th>{nodes.length > 0 && <th>Категория › группа › подгруппа</th>}<th>Ассортимент</th><th>Группа хранения</th><th>Условия</th><th>По умолчанию хранится в</th>
      </tr></thead>
      <tbody>{visible.map(p => { const group = p.storage_group_id === null ? null : byID.get(p.storage_group_id) ?? null; return <tr key={p.id} className={selected.has(p.id) ? "selrow" : ""}>
       <td><input type="checkbox" aria-label={`Выбрать ${p.name}`} checked={selected.has(p.id)} onChange={e => toggle(p.id, e.target.checked)} /></td>
