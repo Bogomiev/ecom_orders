@@ -93,6 +93,8 @@
 .sd-owners-t .r{text-align:right;font-variant-numeric:tabular-nums}.sd-owners-t .c{text-align:center}
 .admin-dialog .sd-owners-t input:not([type=checkbox]){width:100%;padding:5px 8px;font-size:13.5px;border-radius:6px;border-color:transparent;background:transparent}
 .admin-dialog .sd-owners-t input:not([type=checkbox]):hover,.admin-dialog .sd-owners-t input:not([type=checkbox]):focus{border-color:var(--border);background:var(--panel)}
+/* the focus stays inside the field: the common outline (offset 3px) would cover the rows around */
+.admin-dialog .sd-owners-t input:not([type=checkbox]):focus-visible{outline:none;border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
 .sd-owners-t tr.sd-dirty td{background:color-mix(in srgb,var(--blue) 7%,transparent)}
 .sd-owners-t .admin-error{margin:0}
 .sd-owner-acts{display:flex;gap:4px;justify-content:flex-end}

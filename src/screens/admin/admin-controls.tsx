@@ -3,13 +3,15 @@
 import type { ComponentProps, FormEvent, ReactNode } from "react";
 import { Dialog } from "@/shared/ui/dialog";
 
-export function AdminDialog({ children, closeDisabled, title, actions, ...props }: ComponentProps<typeof Dialog> & { closeDisabled?: boolean; title?: ReactNode; actions?: ReactNode }) {
+// The actions go under the title, or (footer) below the scrolling body, always in sight.
+export function AdminDialog({ children, closeDisabled, title, actions, footer, ...props }: ComponentProps<typeof Dialog> & { closeDisabled?: boolean; title?: ReactNode; actions?: ReactNode; footer?: ReactNode }) {
   return <Dialog {...props}>
     <header className="admin-dialog-header">
       <div className="admin-dialog-heading"><h2>{title ?? props.ariaLabel}</h2>{actions && <div className="admin-actions admin-dialog-actions">{actions}</div>}</div>
       <button type="button" className="admin-close" aria-label="Закрыть" title="Закрыть" disabled={closeDisabled} onClick={props.onClose}>×</button>
     </header>
     <div className="admin-dialog-body">{children}</div>
+    {footer && <footer className="admin-dialog-footer"><div className="admin-actions">{footer}</div></footer>}
   </Dialog>;
 }
 
