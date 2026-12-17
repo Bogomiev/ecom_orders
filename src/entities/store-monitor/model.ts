@@ -116,6 +116,8 @@ export type MonitorLayout = "cards" | "table";
 
 // The sales of a store today: the receipts and the e-com orders delivered today.
 export const fact = (s: MonitorStore) => s.retail.sum + s.ecom.sum;
+// The share of the e-com orders in the sales of a store (null: no sales).
+export const ecomShare = (s: MonitorStore) => { const f = fact(s); return f > 0 ? s.ecom.sum / f : null; };
 // The share of the plan of the day done (null: no plan).
 export const done = (s: MonitorStore) => s.plan ? fact(s) / s.plan : null;
 // Before the store usually sells anything the pace says nothing.
@@ -181,7 +183,7 @@ export function sortStores(stores: MonitorStore[], sort: MonitorSort, now = "") 
 }
 
 // The network today: the sales against the plan (of the stores with a plan), the share usually done by now (weighted
-// by the plans), the receipts, the average receipt and the e-com orders.
+// by the plans), the receipts, the average receipt, the e-com orders and their share in the sales.
 export function networkSummary(stores: MonitorStore[]) {
  const planned = stores.filter(s => s.plan);
  const plan = planned.reduce((n, s) => n + (s.plan ?? 0), 0);
@@ -191,8 +193,9 @@ export function networkSummary(stores: MonitorStore[]) {
  const pacedPlan = paced.reduce((n, s) => n + (s.plan ?? 0), 0);
  const expected = pacedPlan ? paced.reduce((n, s) => n + (s.plan ?? 0) * (usual(s) ?? 0), 0) / pacedPlan : null;
  const checks = stores.reduce((n, s) => n + s.retail.count, 0), retail = stores.reduce((n, s) => n + s.retail.sum, 0);
+ const total = stores.reduce((n, s) => n + fact(s), 0), ecom = stores.reduce((n, s) => n + s.ecom.sum, 0);
  return {
-  fact: stores.reduce((n, s) => n + fact(s), 0), plan, done: plan ? factPlanned / plan : null, expected,
+  fact: total, ecom, ecomShare: total > 0 ? ecom / total : null, plan, done: plan ? factPlanned / plan : null, expected,
   monthPlan, monthDone: monthPlan ? factPlanned / monthPlan : null,
   checks, average: checks ? retail / checks : null, orders: stores.reduce((n, s) => n + s.ecom.count, 0),
   planned: planned.length, below: stores.filter(belowPlan).length, withTasks: stores.filter(s => openTasks(s).length > 0).length,
@@ -256,12 +259,12 @@ export function hourBars(h: StoreHours | null, s: MonitorStore) {
  if (from > to) return [];
  return h.hours.filter(x => x.hour >= from && x.hour <= to).map(x => ({ hour: x.hour, fact: x.fact, plan: s.plan ? s.plan * x.usual : null }));
 }
-// The days of the month of the store card: the sales of each day (receipts and e-com) against the plan of the day; the
-// days after today — the plan only.
+// The days of the month of the store card: the sales of each day (receipts and e-com, apart and together) against the
+// plan of the day; the days after today — the plan only.
 export function dayBars(d: StoreDays | null) {
  if (!d) return [];
  const today = Number(d.current.slice(8, 10)), sameMonth = d.current.slice(0, 7) === `${d.year}-${String(d.month).padStart(2, "0")}`;
- return Array.from({ length: d.days }, (_, i) => ({ day: i + 1, fact: (d.retail[i] ?? 0) + (d.ecom[i] ?? 0), plan: d.plan ? d.plan[i] ?? null : null, today: sameMonth && i + 1 === today, future: sameMonth && i + 1 > today }));
+ return Array.from({ length: d.days }, (_, i) => ({ day: i + 1, retail: d.retail[i] ?? 0, ecom: d.ecom[i] ?? 0, fact: (d.retail[i] ?? 0) + (d.ecom[i] ?? 0), plan: d.plan ? d.plan[i] ?? null : null, today: sameMonth && i + 1 === today, future: sameMonth && i + 1 > today }));
 }
 // The tasks of the day across the stores: by name — in how many stores, done in how many, the stores not done.
 export function taskBoard(stores: MonitorStore[]) {

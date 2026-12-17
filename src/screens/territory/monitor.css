@@ -178,3 +178,10 @@ button.mon-open:focus-visible{outline:2px solid var(--accent);outline-offset:2px
 .mon-orp.g{background:var(--good-soft);color:var(--good)}.mon-orp.w{background:var(--warn-soft);color:var(--warn)}
 .mon-t th.c,.mon-t td.c{text-align:center}
 .mon-hours.mon-days,.mon-hlab.mon-days{gap:2px}.mon-hlab.mon-days span{font-size:9.5px}
+/* E-com next to the receipts: the store card and the days of the month (two columns a day). */
+.mon-mine{--ecom:#db6d16}:root[data-theme="dark"] .mon-mine{--ecom:#f0964a}
+.mon-kpi b.mon-ec{color:var(--ecom)}
+.mon-hr i.fa.rt{right:50%}.mon-hr i.ec{left:50%;right:12%;background:var(--ecom);opacity:.85}.mon-hr.now i.ec{opacity:1}
+.mon-legend i.ec{background:var(--ecom)}
+.mon-sheet .mon-kpi{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:640px){.mon-sheet .mon-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}}
