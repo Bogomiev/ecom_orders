@@ -35,7 +35,7 @@ export function FranchisePage() {
 
 // RMS takes the sales from 1C every 30 minutes; the page asks again every minute and on coming back to the window.
 const refreshEvery = 60_000;
-const layoutKey = "territory-layout", scopeKey = "territory-scope", tuKey = "territory-tu", ownerKey = "territory-owner";
+const layoutKey = "territory-layout", scopeKey = "territory-scope", sortKey = "territory-sort", tuKey = "territory-tu", ownerKey = "territory-owner";
 const storedText = (key: string) => { if (typeof window === "undefined") return ""; try { return localStorage.getItem(key) ?? ""; } catch { return ""; } };
 const stored = <T extends string>(key: string, values: readonly T[], fallback: T): T => {
  if (typeof window === "undefined") return fallback;
@@ -58,7 +58,8 @@ function Monitor({ section, franchise = false }: { section: "monitor" | "tasks";
  const [franchiseOwner, setFranchiseOwner] = useState<string | null>(null);
  const [error, setError] = useState("");
  const [filter, setFilter] = useState<MonitorFilter>("all");
- const [sort, setSort] = useState<MonitorSort>("pct");
+ const [sort, setSortState] = useState<MonitorSort>(() => stored(sortKey, ["pct", "pctd", "risk", "rev", "name"], "pct"));
+ const setSort = (v: MonitorSort) => { setSortState(v); remember(sortKey, v); };
  const [layout, setLayoutState] = useState<MonitorLayout>(() => stored(layoutKey, ["cards", "table"], "table"));
  const setLayout = (v: MonitorLayout) => { setLayoutState(v); remember(layoutKey, v); };
  const [scope, setScopeState] = useState<MonitorScope>(() => stored(scopeKey, ["all", "mine"], "all"));
