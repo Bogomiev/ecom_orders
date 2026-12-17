@@ -6,7 +6,7 @@ import { loadFavoriteStores, loadFranchiseDays, loadFranchiseHours, loadFranchis
 import { cardPatch, fieldErrors, fieldsOf, type StoreCard, type StoreFields } from "@/entities/store-directory/model";
 import {
  cardFacts, specialText, weekHours, dayBars, hourBars, minutesOf, openedAt, openingSummary, storeIssues, storeState, taskBoard, type StoreDays, type StoreHours, type StoreState,
- belowPlan, byPeople, done, fact, filterStores, forDay, peopleOf, UNSET, sellerState, taskList, taskState, inScope, isFavorite, networkSummary, openTasks, pace, paceTone, searchStores, sellersOf, sellerTimes, sortStores, taskLine,
+ belowPlan, byPeople, done, ecomShare, fact, filterStores, forDay, peopleOf, UNSET, sellerState, taskList, taskState, inScope, isFavorite, networkSummary, openTasks, pace, paceTone, searchStores, sellersOf, sellerTimes, sortStores, taskLine,
  toggleFavorite, type FranchiseMonitor, type MonitorDay, type MonitorFilter, type MonitorLayout, type MonitorScope, type MonitorSort, type MonitorStore, type MonitorTask, type StoreMonitor,
 } from "@/entities/store-monitor/model";
 import { millions, rubles, thousands } from "@/entities/sales-plan/model";
@@ -45,6 +45,8 @@ const stored = <T extends string>(key: string, values: readonly T[], fallback: T
 const remember = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* the browser keeps nothing */ } };
 const money = (v: number) => v >= 1e6 ? `${millions(v, 2)} млн` : `${thousands(v)} тыс`;
 const pct = (v: number | null) => v === null ? "—" : `${Math.round(v * 100)}%`;
+// A share: under 10% with a tenth, so a small e-com share is not 0%.
+const share = (v: number | null) => v === null ? "—" : v > 0 && v < 0.1 ? `${(Math.round(v * 1000) / 10).toLocaleString("ru-RU")}%` : pct(v);
 const dayMonth = (date: string) => { const m = date.match(/^\d{4}-(\d{2})-(\d{2})$/); return m ? `${m[2]}.${m[1]}` : date; };
 const star = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" /></svg>;
 
@@ -158,7 +160,7 @@ function Monitor({ section, franchise = false }: { section: "monitor" | "tasks";
     <div className="eq-tile"><span className="l">Выручка {month ? "с начала месяца" : today ? "сегодня" : "вчера"}</span><span className="v num">{money(sum.fact)}<small> ₽</small></span>
      <span className={`mon-bar ${tone}`} role="img" aria-label={`Выполнение плана ${pct(sum.done)}`}><i style={{ width: `${Math.min(100, (sum.done ?? 0) * 100)}%` }} />{(today || month) && sum.expected !== null && <b style={{ left: `${Math.min(100, sum.expected * 100)}%` }} />}</span>
      <span className="s">{sum.plan ? <><span className="num">{pct(sum.done)}</span> плана{month ? " на сегодня" : ""} {money(sum.plan)} ₽{(today || month) && sum.expected !== null && ` · обычно к ${data.now} ${pct(sum.expected)}`}</> : "планов на месяц нет"}</span></div>
-    <div className="eq-tile"><span className="l">Чеки</span><span className="v num">{rubles(sum.checks)}</span><span className="s">средний чек <span className="num">{sum.average === null ? "—" : `${rubles(sum.average)} ₽`}</span> · e-com заказов {sum.orders}</span></div>
+    <div className="eq-tile"><span className="l">Чеки</span><span className="v num">{rubles(sum.checks)}</span><span className="s">средний чек <span className="num">{sum.average === null ? "—" : `${rubles(sum.average)} ₽`}</span> · e-com заказов {sum.orders}{sum.ecomShare !== null && <>, доля <span className="num">{share(sum.ecomShare)}</span></>}</span></div>
     {today && <button type="button" className={`eq-tile click${opening.late ? " c" : ""}${filter === "problems" ? " sel" : ""}`} aria-pressed={filter === "problems"} onClick={() => toggle("problems")}>
      <span className="l">Открыты</span><span className="v num">{opening.opened}<small> из {opening.expected}</small></span>
      <span className="s">{filter === "problems" ? "показаны проблемные · нажмите для сброса" : [opening.late ? `${opening.late} не открыт с опозданием` : "", opening.before ? `${opening.before} откроется позже` : ""].filter(Boolean).join(" · ") || "все открыты вовремя"}</span></button>}
@@ -288,7 +290,7 @@ function StoreCard({ s, now, today, month, favorite, onPin, onTasks, onSellers, 
   <div className="mon-sales">
    <div className="mon-sr"><span className="mon-f num">{rubles(fact(s))} ₽</span><span className={`mon-pct ${tone}`}>{pct(d)}</span><span className="mon-p">{s.plan ? <>из <span className="num">{rubles(s.plan)} ₽</span></> : "плана нет"}</span></div>
    <span className={`mon-bar ${tone}`}><i style={{ width: `${Math.min(100, (d ?? 0) * 100)}%` }} />{(today || month) && s.pace !== null && s.pace >= 0.01 && <b style={{ left: `${Math.min(100, s.pace * 100)}%` }} title={`Обычно к ${now}: ${pct(s.pace)} плана`} />}</span>
-   <div className="mon-meta"><span>Чеки <b className="num">{s.retail.count}</b></span><span>Ср. чек <b className="num">{average(s)}</b></span><span>E-com <b className="num">{s.ecom.count}</b></span>{today && <span>Посл. чек <b className="num">{s.last_receipt || "—"}</b></span>}{!month && s.report !== undefined && <span title={reportTitle}>ОРП за вчера <ReportMark s={s} /></span>}</div>
+   <div className="mon-meta"><span>Чеки <b className="num">{s.retail.count}</b></span><span>Ср. чек <b className="num">{average(s)}</b></span><span title="Заказов e-com и их доля в выручке">E-com <b className="num">{s.ecom.count}</b>{s.ecom.sum > 0 && <> · <b className="num">{share(ecomShare(s))}</b></>}</span>{today && <span>Посл. чек <b className="num">{s.last_receipt || "—"}</b></span>}{!month && s.report !== undefined && <span title={reportTitle}>ОРП за вчера <ReportMark s={s} /></span>}</div>
   </div>
   {issue && <div className={`mon-task ${issue.tone === "c" ? "c" : "w"}`}><span>{issue.text}</span>{issues.length > 1 && <em>ещё {issues.length - 1}</em>}</div>}
   {month ? <div className="mon-task"><span>{s.month_plan ? <>План месяца <b className="num">{rubles(s.month_plan)} ₽</b> · выполнено <b className="num">{pct(monthDone(s))}</b></> : "Плана на месяц нет"}</span></div> : <>
@@ -309,7 +311,7 @@ function StoreTable({ list, now, today, month, favorites, onPin, onTasks, onSell
    <td className="r"><b className="num">{rubles(fact(s))} ₽</b><small className="dim num">{s.plan ? `из ${rubles(s.plan)} ₽` : "плана нет"}</small></td>
    <td className="r"><span className={`mon-pct ${paceTone(pace(s))}`}>{pct(done(s))}</span></td>
    <td className="r"><b className="num">{s.retail.count}</b><small className="dim num">ср. {average(s)}</small></td>
-   <td className="r num mon-x">{s.ecom.count}</td>
+   <td className="r mon-x"><b className="num">{s.ecom.count}</b>{s.ecom.sum > 0 && <small className="dim num" title="Доля e-com в выручке">{share(ecomShare(s))}</small>}</td>
    <td className="r num mon-x">{s.last_receipt || <span className="dim">—</span>}</td>
    {!month && <td className="c"><ReportMark s={s} /></td>}
    {month ? <><td className="r num">{s.month_plan ? `${rubles(s.month_plan)} ₽` : <span className="dim">—</span>}</td><td className="r num">{pct(monthDone(s))}</td></> : <>
@@ -377,14 +379,15 @@ function StoreSheet({ franchise, s, now, date, today, month, day, favorite, onPi
     <div className="mon-kpi">
      <div><span>Выручка</span><b className="num">{rubles(fact(s))} ₽</b><small>{s.plan ? `план ${rubles(s.plan)} ₽` : "плана нет"}</small></div>
      <div><span>Выполнение</span><b className={`mon-pct ${tone}`}>{pct(d)}</b><small>{(today || month) && s.pace !== null && s.pace >= 0.01 ? `обычно к ${now || "сейчас"} ${pct(s.pace)}` : month ? "" : "от плана дня"}</small></div>
-     <div><span>Чеки</span><b className="num">{s.retail.count}</b><small>ср. {average(s)} · e-com {s.ecom.count}</small></div>
+     <div><span>Магазин</span><b className="num">{rubles(s.retail.sum)} ₽</b><small>чеков {s.retail.count} · ср. {average(s)}</small></div>
+     <div><span>E-com</span><b className="num mon-ec">{rubles(s.ecom.sum)} ₽</b><small>заказов {s.ecom.count}{s.ecom.sum > 0 ? ` · доля ${share(ecomShare(s))}` : ""}</small></div>
     </div>
     {error ? <p className="eq-error">{error}</p> : month ? <DaysChart days={days} last={s.last_receipt} /> : !hours ? <p className="mon-ok">Загрузка продаж по часам…</p> : !bars.some(b => b.fact > 0 || (b.plan ?? 0) > 0) ? <p className="mon-ok">Продаж по часам нет{s.plan ? " — и нет истории продаж за четыре недели для плана часа" : ""}</p> : <>
      <div className="mon-hours" role="img" aria-label="Продажи по часам против плана часа">{bars.map(b => <div key={b.hour} className={`mon-hr${today && Math.floor(clock / 60) === b.hour ? " now" : ""}`}
       title={`${b.hour}:00 — ${b.plan !== null ? `план ${rubles(b.plan)} ₽, ` : ""}факт ${rubles(b.fact)} ₽`}>
       {b.plan !== null && <i className="pl" style={{ height: `${(b.plan / max) * 100}%` }} />}<i className="fa" style={{ height: `${(b.fact / max) * 100}%` }} /></div>)}</div>
      <div className="mon-hlab">{bars.map(b => <span key={b.hour}>{b.hour}</span>)}</div>
-     <div className="mon-legend"><span><i className="fa" />чеки по часам</span>{s.plan ? <span><i className="pl" />план часа</span> : null}<span>последний чек {s.last_receipt || "—"}</span></div>
+     <div className="mon-legend"><span><i className="fa" />чеки по часам</span>{s.plan ? <span><i className="pl" />план часа</span> : null}<span>последний чек {s.last_receipt || "—"}</span>{s.ecom.sum > 0 && <span>e-com {rubles(s.ecom.sum)} ₽ — по часам не делится: у заказа только дата доставки</span>}</div>
     </>}
    </section>
    {!month && <section><h4>Продавцы <span className="mon-c">{sellersOf(s).length}</span></h4>{sellersOf(s).length ? <SellerRows s={s} /> : <p className="mon-ok">{today ? "Продавец не отметился" : "Отметок продавцов нет"}</p>}</section>}
@@ -393,19 +396,19 @@ function StoreSheet({ franchise, s, now, date, today, month, day, favorite, onPi
  </Dialog>;
 }
 
-// The days of the month in the store card: the sales of each day (receipts and e-com) against the plan of the day,
-// the days after today with the plan only.
+// The days of the month in the store card: the sales of each day — the receipts and the e-com orders as two columns —
+// against the plan of the day, the days after today with the plan only.
 function DaysChart({ days, last }: { days: StoreDays | null; last: string }) {
  if (!days) return <p className="mon-ok">Загрузка продаж по дням…</p>;
  const bars = dayBars(days);
  if (!bars.some(b => b.fact > 0 || (b.plan ?? 0) > 0)) return <p className="mon-ok">Продаж и плана в этом месяце нет</p>;
- const max = Math.max(1, ...bars.map(b => Math.max(b.fact, b.plan ?? 0)));
+ const max = Math.max(1, ...bars.map(b => Math.max(b.retail, b.ecom, b.plan ?? 0)));
  return <>
   <div className="mon-hours mon-days" role="img" aria-label="Продажи по дням против плана дня">{bars.map(b => <div key={b.day} className={`mon-hr${b.today ? " now" : ""}`}
-   title={`${b.day} число — ${b.plan !== null ? `план ${rubles(b.plan)} ₽` : "плана нет"}${b.future ? "" : `, факт ${rubles(b.fact)} ₽`}`}>
-   {b.plan !== null && <i className="pl" style={{ height: `${(b.plan / max) * 100}%` }} />}{!b.future && <i className="fa" style={{ height: `${(b.fact / max) * 100}%` }} />}</div>)}</div>
+   title={`${b.day} число — ${b.plan !== null ? `план ${rubles(b.plan)} ₽` : "плана нет"}${b.future ? "" : `, факт ${rubles(b.fact)} ₽: магазин ${rubles(b.retail)} ₽, e-com ${rubles(b.ecom)} ₽`}`}>
+   {b.plan !== null && <i className="pl" style={{ height: `${(b.plan / max) * 100}%` }} />}{!b.future && <><i className="fa rt" style={{ height: `${(b.retail / max) * 100}%` }} /><i className="ec" style={{ height: `${(b.ecom / max) * 100}%` }} /></>}</div>)}</div>
   <div className="mon-hlab mon-days">{bars.map(b => <span key={b.day}>{b.day}</span>)}</div>
-  <div className="mon-legend"><span><i className="fa" />выручка по дням</span>{days.plan ? <span><i className="pl" />план дня</span> : null}<span>последний чек {last || "—"}</span></div>
+  <div className="mon-legend"><span><i className="fa" />магазин</span><span><i className="ec" />e-com</span>{days.plan ? <span><i className="pl" />план дня</span> : null}<span>последний чек {last || "—"}</span></div>
  </>;
 }
 
