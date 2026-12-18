@@ -6,7 +6,7 @@ export const loadShelfLifeSetup = () => rmsRequest<ShelfLifeSetup>("shelf_life")
 export const saveShelfLifeSettings = (v: ShelfLifeSettings) => rmsRequest<unknown>("shelf_life/settings", "PUT", v);
 export const saveMarkdownScheme = (v: MarkdownScheme) => v.id ? rmsRequest<MarkdownScheme>(`shelf_life/schemes/${v.id}`, "PUT", v) : rmsRequest<MarkdownScheme>("shelf_life/schemes", "POST", v);
 export const deleteMarkdownScheme = (id: number) => rmsRequest<unknown>(`shelf_life/schemes/${id}`, "DELETE");
-// The rules of a group of the hierarchy or of a product (with its shelf life); none — removed.
+// The rules of a group of the own hierarchy or of a product (with its shelf life); none — removed.
 export const saveShelfLifeRule = (kind: "groups" | "products", id: string, v: ShelfLifeRuleInput) => rmsRequest<unknown>(`shelf_life/${kind}/${id}`, "PUT", v);
 // The store tasks «Контроль сроков годности» of today and the days before.
 export const loadShelfLifeTasks = (days = 7) => rmsRequest<ShelfLifeTasks>(`shelf_life/tasks?${new URLSearchParams({ days: String(days) })}`);

@@ -119,8 +119,11 @@
 .sl-lk.on .sl-lkd{color:var(--text)}
 .sl-lk .sl-n{width:56px;padding:3px 6px;margin:0}
 .sl-lk .sl-sel{max-width:170px;padding:3px 6px;font-size:12.5px;margin:0}
-.sl-wogs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sl-wogs{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr);gap:10px}
 .sl-wog{display:grid;gap:5px;align-content:start}
 .sl-wogt{font-size:11.5px;color:var(--muted)}
 .sl-wol{display:contents}
+/* The three columns of the write-off are narrow: the labels wrap inside their column, never under the next one. */
+.sl-wogs .sl-tmodes .sl-lk{min-width:0;flex-wrap:wrap;line-height:1.25;padding-inline:8px}.sl-wogs .sl-lkt{white-space:normal;min-width:min-content;flex:1 1 0}
+.sl-wogs .sl-lkd{flex:none}.sl-wogs .sl-lk .sl-n{width:48px}
 @media (max-width:700px){.sl-rrow{grid-template-columns:minmax(0,1fr)}.sl-rtag{padding-top:0}.sl-wogs{grid-template-columns:1fr}.sl-tmodes .sl-lk{flex-wrap:wrap}}

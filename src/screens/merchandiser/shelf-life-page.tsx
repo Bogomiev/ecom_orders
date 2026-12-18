@@ -23,7 +23,7 @@ function useToast() {
 }
 
 // «АРМ товароведа» → «Сроки годности» (from the prototype «АРМ товароведа — сроки годности»): the shelf life of the
-// producer and the rules of the network by the groups of the product hierarchy of 1C and the products, the schemes of the
+// producer and the rules of the network by the groups of the own product hierarchy (loaded in the administration) and the products, the schemes of the
 // markdown, and how the stores do the task «Контроль сроков годности».
 export function ShelfLifePage() {
  const [view, setView] = useState<View>("items");
@@ -40,7 +40,7 @@ export function ShelfLifePage() {
  return <div className="sl-page">
   <div className="eq-head"><div><h1>Сроки годности <Help>
    <p><b>Срок годности</b>, установленный производителем, задаётся у товара. Товар без срока в задание магазину не попадает.</p>
-   <p><b>Правила сети</b> — когда принимать товар, когда включать в задание магазину, когда возвращать, уценивать и списывать — задаются по группам иерархии 1С. Товар берёт правило ближайшей группы выше, его можно переопределить у самого товара: <b>жирным</b> — своё значение, <span className="dim">серым</span> — из группы.</p>
+   <p><b>Правила сети</b> — когда принимать товар, когда включать в задание магазину, когда возвращать, уценивать и списывать — задаются по категориям, товарным группам и подгруппам своей иерархии (файл, загруженный в Администрировании → Товары). Товар попадает в группу по своему коду и берёт правило ближайшей группы выше, его можно переопределить у самого товара: <b>жирным</b> — своё значение, <span className="dim">серым</span> — из группы.</p>
    <p><b>Контроль заданий</b> — как магазины выполняют задание «Контроль сроков годности»: статус, начало и окончание, проверенные позиции, найденная просрочка и заявки.</p>
   </Help></h1><p>Правила по группам и товарам, схемы уценки, задания магазинов</p></div>
    <span className="sp" /><button type="button" className="eq-btn" onClick={reload}>Обновить</button></div>
@@ -98,7 +98,7 @@ function ItemsView({ setup, onSaved, onToast }: { setup: ShelfLifeSetup; onSaved
   <div className="eq-toolbar">
    <input type="search" className="eq-inp eq-search" placeholder="Найти товар: название или код" aria-label="Найти товар" value={query} onChange={e => setQuery(e.target.value)} />
    <select className="eq-inp" aria-label="Категория" value={group} onChange={e => setGroup(e.target.value)}><option value="all">Все категории</option>{roots.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
-    {noGroup > 0 && <option value="">Без группы 1С · {noGroup}</option>}<option value="own">Только со своими правилами · {setup.products.filter(own).length}</option></select>
+    {noGroup > 0 && <option value="">Без группы иерархии · {noGroup}</option>}<option value="own">Только со своими правилами · {setup.products.filter(own).length}</option></select>
   </div>
   <ClassBar setup={setup} lives={base.map(p => p.shelf_life)} value={cls} onChange={setCls} onSettings={() => setSettings(true)} />
   <div className="eq-card"><div className="eq-tw"><table className="eq-t sl-t">
@@ -152,7 +152,7 @@ function GroupsView({ setup, onSaved, onToast }: { setup: ShelfLifeSetup; onSave
      <td className="sl-wrap"><RuleCell eff={eff} part="markdown" text={markdownText(eff.rule.markdown, setup.schemes)} /></td>
      <td className="sl-wrap"><RuleCell eff={eff} part="writeoff" text={writeoffText(eff.rule.writeoff)} /></td>
     </tr>; })}</tbody>
-  </table>{!list.length && <p className="eq-empty">{setup.groups.length ? "Ничего не найдено" : "Иерархии товаров 1С ещё нет"}</p>}</div></div>
+  </table>{!list.length && <p className="eq-empty">{setup.groups.length ? "Ничего не найдено" : "Своя иерархия не загружена: загрузите файл в Администрировании → Товары"}</p>}</div></div>
   {open && <RuleDrawer key={open.id} kind="groups" id={open.id} title={`Группа «${open.name}»`} sub={`${counts.get(open.id) ?? 0} ${plural(counts.get(open.id) ?? 0, "товар", "товара", "товаров")} напрямую`} life={null} own={open.rule} parent={open.parent_id} setup={setup} groups={groups}
    onClose={() => setOpenID(null)} onSaved={() => { setOpenID(null); onSaved(); onToast("Правила группы сохранены"); }} />}
  </>;

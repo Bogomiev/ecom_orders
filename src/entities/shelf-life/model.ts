@@ -2,7 +2,7 @@ import { daysBetween, plural } from "../markdown/model";
 
 // «Сроки годности» (from the prototypes «АРМ товароведа — сроки годности» and «Задание магазина — контроль сроков
 // годности»): the shelf life of the producer is set by the office per product, the rules of the network per group of
-// the product hierarchy of 1C with the product overriding any part.
+// the own product hierarchy (loaded in the administration) with the product overriding any part.
 
 export type AcceptRule = { mode: "pct" | "days"; value: number };
 export type TaskRule = { mode: "always" | "left" | "manual"; days?: number };
