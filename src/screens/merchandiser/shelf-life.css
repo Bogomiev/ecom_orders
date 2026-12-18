@@ -1,0 +1,126 @@
+/* «АРМ товароведа» → «Сроки годности»: the class bar, the own and inherited rules, the life of a batch, the forms of
+   the rules, the schemes and the classes; the rest is the layout of the office services. */
+.sl-page{display:grid;gap:16px;min-width:0}
+.sl-page .crit{color:var(--crit)}.sl-page .warn{color:var(--warn)}.sl-page .good{color:var(--good)}
+.sl-views{align-self:start;justify-self:start}
+.sl-views .num{font-variant-numeric:tabular-nums;font-weight:500}
+.sl-t td{white-space:nowrap;vertical-align:top}
+.sl-t td.nm small,.sl-t th small{display:block;font-weight:400}
+.sl-t th small{font-size:10.5px;color:var(--muted);text-transform:none;letter-spacing:0}
+.sl-t .sl-wrap{white-space:normal;min-width:150px;max-width:300px}
+.sl-t td.crit{color:var(--crit);font-weight:600}
+.sl-own{font-weight:600;display:inline-flex;align-items:center;gap:5px}
+.sl-inh{color:var(--muted)}
+.sl-inh small{font-size:11px}
+.sl-ovr{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-left:5px;vertical-align:middle;flex:none}
+.sl-root{font-weight:650}
+.sl-nolife{font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:5px;padding:1px 7px}
+.sl-lc{display:inline-flex;align-items:baseline;gap:6px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--c)}
+.sl-lc::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--c);align-self:center}
+.sl-lc small{font-size:11px;font-weight:400;color:var(--muted)}
+:root[data-theme="dark"] .sl-lc{color:color-mix(in srgb,var(--c) 60%,#fff)}
+
+/* The bar of the classes of the shelf life: a filter with counts. */
+.sl-lcbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sl-lcbar button{font:inherit;font-size:12.5px;display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.sl-lcbar button:hover{border-color:var(--accent)}
+.sl-lcbar button i{width:8px;height:8px;border-radius:2px;background:var(--c)}
+.sl-lcbar button b{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:600}
+.sl-lcbar button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}.sl-lcbar button.on b{color:inherit;opacity:.85}
+.sl-lcbar button.on i{box-shadow:0 0 0 1.5px var(--accent-ink)}
+.sl-lcbar .sl-gear{margin-left:auto;font-size:15px;padding:3px 9px}
+
+/* The drawer of the rules. */
+.sl-dsub{font-size:12.5px;color:var(--muted)}
+.sl-life{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 16px}
+.sl-n{width:72px;text-align:right;font-variant-numeric:tabular-nums}
+.sl-opts .sl-n{width:56px;padding-block:2px;margin-inline:3px}
+.sl-sel{max-width:220px;padding-block:2px;margin-left:4px}
+.sl-time{width:120px}
+.sl-rules{display:grid;gap:8px;margin-top:8px}
+.sl-rule{display:grid;grid-template-columns:130px minmax(0,1fr);gap:12px;border:1px solid var(--line);border-left:3px solid var(--c);border-radius:8px;padding:10px 12px;background:var(--panel)}
+.sl-rt{display:grid;gap:1px;align-content:start}
+.sl-rt b{font-size:13.5px}
+.sl-rt small{font-size:11.5px;color:var(--muted)}
+.sl-rb{display:grid;gap:8px;font-size:13px;min-width:0}
+.sl-here{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer;justify-self:start}
+.sl-opts{display:grid;gap:6px}
+.sl-opt{display:flex;align-items:center;flex-wrap:wrap;gap:6px;cursor:pointer;line-height:1.9}
+.sl-opt.on{font-weight:500}
+.sl-opt input[type=radio]{margin:0}
+.sl-wo{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
+.sl-wo>span{width:100%;font-size:11.5px;color:var(--muted)}
+.sl-note{font-size:12.5px;background:var(--panel-2);border-radius:8px;padding:8px 10px;margin:10px 0 0;display:grid;gap:3px}
+.sl-note.w{background:var(--warn-soft);color:var(--warn)}
+@media (max-width:640px){.sl-rule{grid-template-columns:1fr;gap:6px}}
+
+/* The life of a batch. */
+.sl-lb{display:grid;gap:6px}
+.sl-lbt{display:flex;height:22px;border-radius:6px;overflow:hidden;background:var(--panel-2)}
+.sl-lbt i{display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-style:normal;font-weight:600;white-space:nowrap;overflow:hidden;min-width:2px}
+.sl-lba{position:relative;height:30px}
+.sl-lba span{position:absolute;top:0;transform:translateX(-50%);font-size:10.5px;line-height:1.2;text-align:center;white-space:nowrap;border-top:2px solid currentColor;padding-top:2px}
+.sl-lba span b{display:block;font-weight:600}
+.sl-lbl{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11.5px;color:var(--muted)}
+
+/* The schemes and the classes. */
+.sl-steps{display:flex;flex-wrap:wrap;gap:6px}
+.sl-stp{font-size:12px;border-radius:5px;padding:1px 7px;background:color-mix(in srgb,var(--c) 12%,var(--panel));color:var(--c)}
+.sl-stp b{font-variant-numeric:tabular-nums}
+.sl-srow{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 14px}
+.sl-srow>b{align-self:center;width:18px}
+.sl-first{align-self:center;min-width:120px}
+.sl-crow{display:grid;grid-template-columns:10px minmax(0,1fr) auto auto;gap:8px 12px;align-items:center}
+.sl-crow>i{width:10px;height:10px;border-radius:3px;background:var(--c)}
+.sl-crow>small{grid-column:2/-1;margin-top:-4px}
+.sl-inl{display:flex;align-items:center;gap:6px}
+/* The card of a product or a group (as in the prototype): the shelf life, the bar of the life of a batch, the rules. */
+.sl-card{--sl-task:#7b2fb0;--sl-info:#1d5fa8;--sl-promo:#c8641a}
+:root[data-theme="dark"] .sl-card{--sl-task:#c48cf0;--sl-info:#82b6ee;--sl-promo:#ee9d52}
+.sl-kv{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;font-size:13px;align-items:center}
+.sl-kv>span:first-child{color:var(--muted)}
+.sl-kvv{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
+.sl-kvv .sl-n{width:64px}
+.sl-lc{display:grid;gap:4px}
+.sl-lct{position:relative;height:30px;border-radius:6px;overflow:hidden;display:flex;background:var(--panel-2)}
+.sl-lct i{display:block;height:100%;font-style:normal;font-size:11px;font-weight:600;color:#fff;padding:8px 6px 0;white-space:nowrap;overflow:hidden;text-align:center}
+.sl-lcx{position:relative;font-size:11px;margin-bottom:2px}
+.sl-lcm{position:absolute;top:-4px;border-left:2px dashed currentColor;padding-left:5px;white-space:nowrap;line-height:1.2;display:flex;flex-direction:column;justify-content:flex-end}
+.sl-lcm.solid{border-left-style:solid}
+.sl-lcm.right{border-left:0;border-right:2px dashed currentColor;padding:0 5px 0 0;text-align:right;transform:translateX(-100%)}
+.sl-lcm span{position:relative;z-index:1;background:var(--panel);padding:1px 2px}
+.sl-lcm b{display:block;font-weight:600;font-variant-numeric:tabular-nums}
+.sl-lcl{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11.5px;color:var(--muted)}
+.sl-lcl span{display:inline-flex;align-items:center;gap:5px}
+.sl-lcl span::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--c)}
+.sl-rrows{display:grid;gap:8px;margin-top:8px}
+.sl-rrow{display:grid;grid-template-columns:130px minmax(0,1fr) auto;gap:6px 14px;align-items:start;border:1px solid var(--line);border-left:4px solid var(--c);border-radius:8px;padding:10px 12px;background:var(--panel)}
+.sl-rrow .sl-rt b{display:block;font-size:13px;color:var(--c)}
+.sl-rrow .sl-rt small{font-size:11.5px;color:var(--muted)}
+.sl-rrow .sl-rb{display:grid;gap:6px;min-width:0;font-size:13px}
+.sl-rrow .sl-rb>small{font-size:11.5px;line-height:1.4}
+.sl-rtag{white-space:nowrap;padding-top:6px}
+.sl-tag{font-size:11.5px;color:var(--muted);display:inline-flex;align-items:center;gap:4px}
+.sl-tag.own{color:var(--sl-promo);font-weight:600}
+.sl-tag.none{font-style:italic}
+.sl-tag button{border:0;background:none;color:inherit;font-size:13px;line-height:1;padding:0 2px;cursor:pointer;border-radius:4px}
+.sl-tag button:hover{background:color-mix(in srgb,var(--sl-promo) 14%,transparent)}
+.sl-lnk2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sl-lk{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:12.5px;cursor:pointer;color:var(--text);background:var(--panel)}
+.sl-lk input[type=radio]{accent-color:var(--c,var(--accent));margin:0;width:14px;height:14px;flex:none}
+.sl-lk.on{border-color:var(--c,var(--accent));background:color-mix(in srgb,var(--c,var(--accent)) 13%,var(--panel));box-shadow:inset 0 0 0 1px var(--c,var(--accent))}
+.sl-lk:hover{border-color:var(--c,var(--accent))}
+.sl-lk:not(.on) .eq-inp{color:var(--muted)}
+.sl-eq{color:var(--muted);font-size:15px}
+.sl-tmodes{display:grid;gap:5px}
+.sl-tmodes .sl-lk{display:flex;flex-wrap:nowrap;align-items:center;gap:4px 8px;padding:5px 10px;min-height:36px}
+.sl-lkt{white-space:nowrap}
+.sl-lkd{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-size:12px;color:var(--muted);margin-left:auto}
+.sl-lk.on .sl-lkd{color:var(--text)}
+.sl-lk .sl-n{width:56px;padding:3px 6px;margin:0}
+.sl-lk .sl-sel{max-width:170px;padding:3px 6px;font-size:12.5px;margin:0}
+.sl-wogs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sl-wog{display:grid;gap:5px;align-content:start}
+.sl-wogt{font-size:11.5px;color:var(--muted)}
+.sl-wol{display:contents}
+@media (max-width:700px){.sl-rrow{grid-template-columns:minmax(0,1fr)}.sl-rtag{padding-top:0}.sl-wogs{grid-template-columns:1fr}.sl-tmodes .sl-lk{flex-wrap:wrap}}

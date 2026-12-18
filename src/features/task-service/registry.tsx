@@ -4,6 +4,7 @@ import { qrImageSource } from "@/entities/task/image";
 import { CashCollection } from "@/widgets/cash_collection";
 import { StopperTask } from "@/widgets/stopper-task";
 import { PriceTagTaskView } from "@/widgets/price-tag-task";
+import { ShelfLifeTaskView } from "@/widgets/shelf-life-task";
 
 type ServiceProps = { task_id: number; onClose: () => void; [name: string]: unknown };
 // A service may show its status on the task tile, open its instruction and allow one active task a day.
@@ -29,6 +30,11 @@ const registry = new Map<string, Registration>([
   instructionsHref: "/instructions/price-tags",
   // The tile shows the number of tags to print instead of the status.
   showsStatus: false,
+  oneActive: true,
+ }],
+ [TaskService.ShelfLife, {
+  Component: ({ task_id, onClose }) => <ShelfLifeTaskView task_id={task_id} onClose={onClose} />,
+  parameters: {},
   oneActive: true,
  }],
 ]);

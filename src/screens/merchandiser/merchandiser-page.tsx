@@ -10,7 +10,9 @@ import {
 } from "@/entities/goods-request/model";
 import { daysBetween, discountedPrice, displayName, documentLabel, formatDate, kindStatusLabel, formatMoney, formatPrice, formatQuantity, localToday, plural, shortMark } from "@/entities/markdown/model";
 import { PhotoStrip } from "@/widgets/markdown/ui/markdown-ui";
+import { useSearchParams } from "next/navigation";
 import { ManagerShell } from "../admin/manager-shell";
+import { ShelfLifePage } from "./shelf-life-page";
 import { Drawer } from "../equipment/drawer";
 import { Help } from "../equipment/equipment-ui";
 import "./merchandiser.css";
@@ -23,7 +25,8 @@ import "./merchandiser.css";
 // admins (RMS checks it too).
 export function MerchandiserPage() {
  const [pending, setPending] = useState<number>();
- return <ManagerShell active="requests" title="АРМ товароведа" counts={pending === undefined ? {} : { requests: pending }}>{() => <Requests onPending={setPending} />}</ManagerShell>;
+ const shelfLife = useSearchParams().get("section") === "shelf-life";
+ return <ManagerShell active={shelfLife ? "shelfLife" : "requests"} title="АРМ товароведа" counts={pending === undefined ? {} : { requests: pending }}>{() => shelfLife ? <ShelfLifePage /> : <Requests onPending={setPending} />}</ManagerShell>;
 }
 
 const REFRESH_MS = 60_000;

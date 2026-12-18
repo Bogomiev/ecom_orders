@@ -11,9 +11,9 @@ export const groupAsInput = (g: StorageGroup, patch: Partial<StorageGroupInput> 
 // active — the active assortment: stock above zero in at least one store.
 // A product with its storage group (null — none): its own one (own — set by hand, a group or none) or else the group of
 // the product hierarchy (hierarchy_group_id — of the nearest node above the product with one). hierarchy_id — the node of
-// the product hierarchy of 1C (null — not in it). An RMS before the hierarchy sends only the own group.
+// the own product hierarchy, loaded in the administration (null — not in it). An RMS before the hierarchy sends only the own group.
 export type StorageProduct = { id: string; code: string; name: string; thermal_mode: boolean; active: boolean; storage_group_id: number | null; own?: boolean; hierarchy_group_id?: number | null; hierarchy_id?: string | null };
-// A node of the product hierarchy of 1C (in the order of the tree) with the storage group it gives its products (null —
+// A node of the own product hierarchy (in the order of the tree) with the storage group it gives its products (null —
 // the group of the node above); parent_id null — a root; marked — marked for deletion in 1C.
 export type HierarchyNode = { id: string; parent_id: string | null; code: string; name: string; level: number; marked: boolean; storage_group_id: number | null };
 

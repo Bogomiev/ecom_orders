@@ -12,13 +12,15 @@ type Photo = { file: File; url: string };
 // product add a piece (or the weight of a weighed barcode); another product is an error. A marked product (Честный ЗНАК)
 // is counted by the marking codes (DataMatrix) of its units: one scan — one unit, a code only once and not one already
 // in an active request. Sending creates the position, then uploads its photos.
-export function MarkdownForm({ storeId, kind = "markdown", list, today, mobile, onSent, onCancel, onToast }: {
- storeId: string; kind?: GoodsKind; list: Markdown[]; today: string; mobile: boolean; onSent: (created: Markdown, photoError: string) => void; onCancel: () => void; onToast: (text: string) => void;
+// A preset (from the task «Контроль сроков годности») opens the form with the product and its batch already chosen.
+export type MarkdownPreset = { product: MarkdownProduct; produced: string; shelf: number; quantity: string };
+export function MarkdownForm({ storeId, kind = "markdown", list, today, mobile, preset, onSent, onCancel, onToast }: {
+ storeId: string; kind?: GoodsKind; list: Markdown[]; today: string; mobile: boolean; preset?: MarkdownPreset; onSent: (created: Markdown, photoError: string) => void; onCancel: () => void; onToast: (text: string) => void;
 }) {
  const [scan, setScan] = useState("");
  const [scanError, setScanError] = useState(false);
- const [product, setProduct] = useState<MarkdownProduct | null>(null);
- const [draft, setDraft] = useState<BatchDraft>(emptyBatch);
+ const [product, setProduct] = useState<MarkdownProduct | null>(preset?.product ?? null);
+ const [draft, setDraft] = useState<BatchDraft>(() => preset ? relink({ ...emptyBatch(), produced: preset.produced, shelf: String(preset.shelf), quantity: preset.product.marked ? "" : preset.quantity }, "produced") : emptyBatch());
  const [photos, setPhotos] = useState<Photo[]>([]);
  const [showMissing, setShowMissing] = useState(false);
  const [busy, setBusy] = useState("");

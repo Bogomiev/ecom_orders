@@ -108,8 +108,8 @@ export function shortCode(v: Pick<Markdown, "barcode" | "is_weight">) {
  const plu = /^2_(\d{5})00000_$/.exec(v.barcode);
  return plu ? `PLU ${plu[1]}` : v.barcode || (v.is_weight ? "весовой" : "—");
 }
-// The name without the 1C mark $$$ at its start (the markdown screens show it as the prototype does).
-export function displayName(name: string) { return name.replace(/^\s*\$+\s*/, ""); }
+// The name without the 1C marks «$» and «*» at its start (the markdown screens show it as the prototype does).
+export function displayName(name: string) { return name.replace(/^[\s$*]+/, ""); }
 // The price after the discount, down to whole rubles: never above the approved discount (agreed instead of the …9 ₽
 // rounding of the prototype, which lifts cheap goods above the discount).
 export function discountedPrice(price: number, discount: number) {

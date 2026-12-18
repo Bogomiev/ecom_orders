@@ -305,14 +305,14 @@ function StoreCard({ s, now, today, month, favorite, onPin, onTasks, onSellers, 
 function StoreTable({ list, now, today, month, favorites, onPin, onTasks, onSellers, onOpen }: { list: MonitorStore[]; now: string; today: boolean; month: boolean; favorites: string[]; onPin: (id: string) => void; onTasks: (s: MonitorStore) => void; onSellers: (s: MonitorStore) => void; onOpen: (id: string) => void }) {
  const w = today ? ["19%", "12%", "11%", "6%", "9%", "5%", "6%", "12%", "15%"] : ["22%", "", "12%", "7%", "10%", "6%", "8%", "14%", "16%"];
  return <div className="eq-card"><table className="eq-t mon-t"><colgroup><col style={{ width: w[0] }} />{today && <col style={{ width: w[1] }} />}<col style={{ width: w[2] }} /><col style={{ width: w[3] }} /><col style={{ width: w[4] }} /><col className="mon-x" style={{ width: w[5] }} /><col className="mon-x" style={{ width: w[6] }} />{!month && <col style={{ width: "5%" }} />}<col style={{ width: w[7] }} /><col style={{ width: w[8] }} /></colgroup>
-  <thead><tr><th>Магазин</th>{today && <th>Статус</th>}<th className="r">Выручка / план</th><th className="r">% плана</th><th className="r">Чеки / ср.</th><th className="r mon-x">E-com</th><th className="r mon-x">Посл. чек</th>{!month && <th className="c" title={reportTitle}>ОРП</th>}{month ? <><th className="r">План месяца</th><th className="r">% плана месяца</th></> : <><th>Продавцы</th><th>Задания дня</th></>}</tr></thead>
+  <thead><tr><th>Магазин</th>{today && <th>Статус</th>}<th className="r">Выручка / план</th><th className="r">% плана</th><th className="r">Чеки / ср.</th><th className="r mon-x" title="Заказы e-com и их доля от общей выручки магазина">E-com</th><th className="r mon-x">Посл. чек</th>{!month && <th className="c" title={reportTitle}>ОРП</th>}{month ? <><th className="r">План месяца</th><th className="r">% плана месяца</th></> : <><th>Продавцы</th><th>Задания дня</th></>}</tr></thead>
   <tbody>{list.map(s => { const lv = level(s, now); return <tr key={s.store_id} className={lv ? `lv-${lv}` : ""}>
    <td><div className="mon-tn"><Pin on={isFavorite(favorites, s.store_id)} name={s.name} onPin={() => onPin(s.store_id)} /><button type="button" className="mon-tnm mon-open" title="Открыть карточку магазина" onClick={() => onOpen(s.store_id)}><b className="mon-cut">{s.name}</b><small className="mon-cut dim">{s.address || s.code}</small></button></div></td>
    {today && <td><StateChip st={storeState(s, now)} /></td>}
    <td className="r"><b className="num">{rubles(fact(s))} ₽</b><small className="dim num">{s.plan ? `из ${rubles(s.plan)} ₽` : "плана нет"}</small></td>
    <td className="r"><span className={`mon-pct ${paceTone(pace(s))}`}>{pct(done(s))}</span></td>
    <td className="r"><b className="num">{s.retail.count}</b><small className="dim num">ср. {average(s)}</small></td>
-   <td className="r mon-x"><b className="num">{s.ecom.count}</b>{s.ecom.sum > 0 && <small className="dim num" title="Доля e-com в выручке">{share(ecomShare(s))}</small>}</td>
+   <td className="r mon-x"><b className="num" title="Заказов e-com">{s.ecom.count}</b><small className={`num mon-esh${s.ecom.sum > 0 ? "" : " dim"}`} title="Доля e-com от общей выручки магазина">доля {share(ecomShare(s))}</small></td>
    <td className="r num mon-x">{s.last_receipt || <span className="dim">—</span>}</td>
    {!month && <td className="c"><ReportMark s={s} /></td>}
    {month ? <><td className="r num">{s.month_plan ? `${rubles(s.month_plan)} ₽` : <span className="dim">—</span>}</td><td className="r num">{pct(monthDone(s))}</td></> : <>
@@ -366,14 +366,13 @@ function StoreSheet({ franchise, s, now, date, today, month, day, favorite, onPi
  return <Dialog ariaLabelledBy="mon-sheet-title" onClose={onClose} className="mon-mine mon-sheet">
   <div className="mon-mine-h"><Pin on={favorite} name={s.name} onPin={onPin} /><h3 id="mon-sheet-title">{s.name}</h3>{st && <StateChip st={st} />}<button type="button" className="eq-btn" aria-label="Закрыть" onClick={onClose}>×</button></div>
   <p className="mon-mine-p">{[`режим ${today ? "сегодня" : day === "yesterday" ? "вчера" : "дня"} ${hoursText(s)}${s.special ? ` (${s.special})` : ""}`, today && opened ? `открыт в ${opened}` : ""].filter(Boolean).join(" · ")}</p>
-  <div className="mon-sheet-b">
-   {editing ? <CardEditor store={s.store_id} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); onChanged(); }} /> :
+  {editing ? <CardEditor store={s.store_id} onCancel={() => setEditing(false)} onSaved={() => { setEditing(false); onChanged(); }} /> : <div className="mon-sheet-b">
    <section><h4>Карточка магазина<span className="mon-sp" />{!franchise && <button type="button" className="eq-btn" onClick={() => setEditing(true)}>Изменить</button>}</h4>
     <dl className="mon-facts">{cardFacts(s).map(f => <div key={f.label}><dt>{f.label}</dt><dd className={f.value ? "" : "dim"}>{f.value || "не задано"}</dd></div>)}</dl>
     {week.length ? <div className="mon-week" role="list" aria-label="Режим работы">{week.map(w => <div key={w.day} role="listitem" className={`${w.off ? "off" : ""}${w.today ? " now" : ""}`} aria-current={w.today ? "date" : undefined}><span>{w.day}</span><b>{w.text}</b></div>)}</div>
      : <p className="mon-ok">Режим работы не задан</p>}
     {specials.length > 0 && <div className="mon-specials"><span>Особые дни</span>{specials.map(d => <div key={d.day}>{specialText(d)}</div>)}</div>}
-   </section>}
+   </section>
    {today && <section><h4>Проблемы {issues.length > 0 && <span className="mon-c">{issues.length}</span>}</h4>
     {issues.length ? <div className="mon-issues">{issues.map(i => <div key={i.text} className={`mon-task ${i.tone}`}><span>{i.text}</span></div>)}</div> : <p className="mon-ok">Проблем нет</p>}</section>}
    <section><h4>Продажи {month ? "с начала месяца" : today ? "сегодня" : "вчера"}</h4>
@@ -393,7 +392,7 @@ function StoreSheet({ franchise, s, now, date, today, month, day, favorite, onPi
    </section>
    {!month && <section><h4>Продавцы <span className="mon-c">{sellersOf(s).length}</span></h4>{sellersOf(s).length ? <SellerRows s={s} /> : <p className="mon-ok">{today ? "Продавец не отметился" : "Отметок продавцов нет"}</p>}</section>}
    {!month && <section><h4>Задания {today ? "дня" : "за вчера"} <span className="mon-c">{s.tasks.length}</span></h4>{s.tasks.length ? <TaskRows s={s} /> : <p className="mon-ok">Заданий нет</p>}</section>}
-  </div>
+  </div>}
  </Dialog>;
 }
 
@@ -435,10 +434,14 @@ function CardEditor({ store, onCancel, onSaved }: { store: string; onCancel: () 
  }
  const cancel = () => { if (!dirty || window.confirm("Есть несохранённые изменения. Отменить их?")) onCancel(); };
  return <section className="mon-card-edit" aria-label="Изменение карточки магазина">
-  <h4>Карточка магазина — изменение<span className="mon-sp" /><button type="button" className="eq-btn" disabled={busy} onClick={cancel}>Отмена</button>
-   <button type="button" className="eq-btn pri" disabled={busy || !dirty} onClick={save}>{busy ? "Сохранение…" : "Сохранить"}</button></h4>
-  {error && <p role="alert" className="eq-error mon-pre">{error}</p>}
-  {card && v ? <fieldset disabled={busy} className="sd sd-fs"><StoreCardFields v={v} set={p => setV(x => x && { ...x, ...p })} lists={card} /></fieldset> : !error && <p className="mon-ok">Загрузка карточки…</p>}
+  <h4>Карточка магазина — изменение</h4>
+  {/* Only the fields scroll: the title above and the buttons below stay in place. */}
+  <div className="mon-card-edit-b">
+   {error && <p role="alert" className="eq-error mon-pre">{error}</p>}
+   {card && v ? <fieldset disabled={busy} className="sd sd-fs"><StoreCardFields v={v} set={p => setV(x => x && { ...x, ...p })} lists={card} /></fieldset> : !error && <p className="mon-ok">Загрузка карточки…</p>}
+  </div>
+  <div className="mon-mine-f mon-card-edit-f">{dirty && !busy && <span className="dim">Есть несохранённые изменения</span>}<span className="sp" /><button type="button" className="eq-btn" disabled={busy} onClick={cancel}>Отмена</button>
+   <button type="button" className="eq-btn pri" disabled={busy || !dirty} onClick={save}>{busy ? "Сохранение…" : "Сохранить"}</button></div>
  </section>;
 }
 

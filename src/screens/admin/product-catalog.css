@@ -64,3 +64,5 @@
 .admin-panel .pc-import p{margin:0}
 .admin-panel .pc-import p.pc-warn{color:var(--pc-warn)}
 .pc-import-actions{display:flex;gap:8px;margin-top:4px}
+.pc-missing-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.pc-missing-h .pc-sp{flex:1}
+.pc-missing-t{max-height:320px;overflow:auto;background:var(--panel);border-radius:8px}

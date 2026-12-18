@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arrangeMarkdowns, batchErrors, batchInput, codeLabel, documentLabel, kindStatusLabel, daysLeftLabel, defaultView, discountedPrice, emptyBatch, formatQuantity, parseQuantity, relink, scannedMark, shelfLabel, shortMark, statusCounts, type BatchDraft, type Markdown } from "./model";
+import { arrangeMarkdowns, displayName, batchErrors, batchInput, codeLabel, documentLabel, kindStatusLabel, daysLeftLabel, defaultView, discountedPrice, emptyBatch, formatQuantity, parseQuantity, relink, scannedMark, shelfLabel, shortMark, statusCounts, type BatchDraft, type Markdown } from "./model";
 
 const row = (patch: Partial<Markdown>): Markdown => ({
  id: 1, store_id: "s", store_code: "001", store_name: "Первая", product_id: "p1", code: "ЦБ-1", name: "Форель", barcode: "4607001000011", is_weight: false, price: "549.00",
@@ -147,4 +147,10 @@ describe("returns and write-offs", () => {
   expect(documentLabel({ kind: "writeoff", status: "done", document: "" })).toBe("Реквизит документа не указан");
   expect(documentLabel({ kind: "markdown", status: "done" })).toBe("");
  });
+});
+
+it("displayName drops the 1C marks $ and * at the start only", () => {
+  expect(displayName("$$$*Квас")).toBe("Квас");
+  expect(displayName(" ***Брокколи с/м")).toBe("Брокколи с/м");
+  expect(displayName("Лоток 260*177*27")).toBe("Лоток 260*177*27");
 });
