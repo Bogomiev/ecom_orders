@@ -59,6 +59,9 @@ export function ProductCatalog() {
  const [shown, setShown] = useState(pageSize);
  // The products whose barcodes are shown all.
  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+ // The list of the codes of the file that 1C has no product with (by the tile).
+ const [showMissing, setShowMissing] = useState(false);
+ const [copied, setCopied] = useState(false);
  const expand = (id: string) => setExpanded(v => { const next = new Set(v); if (next.has(id)) next.delete(id); else next.add(id); return next; });
 
  useEffect(() => {
@@ -81,7 +84,12 @@ export function ProductCatalog() {
  const filterFlags = (next: ProductFlagsFilter) => { setFlags(next); setShown(pageSize); };
  const levels = levelCounts(tree.nodes);
  const codes = useMemo(() => new Set(products.map(p => p.code)), [products]);
- const missing = (categories?.items ?? []).filter(c => !codes.has(c.code)).length;
+ const missingItems = useMemo(() => (categories?.items ?? []).filter(c => !codes.has(c.code)).sort((a, b) => a.code.localeCompare(b.code, "ru", { numeric: true })), [categories, codes]);
+ const missing = missingItems.length;
+ async function copyMissing() {
+  try { await navigator.clipboard.writeText(missingItems.map(c => c.code).join("\n")); setCopied(true); window.setTimeout(() => setCopied(false), 2000); }
+  catch { setError("Не удалось скопировать коды: браузер не дал доступ к буферу обмена"); }
+ }
  const visible = list.slice(0, shown);
  const outside = counts.get(ungroupedNode) ?? 0;
  const outsideName = "Без группы иерархии";
@@ -121,7 +129,7 @@ export function ProductCatalog() {
     {own ? <>
      <div className="pc-tile"><b>{levels.categories} · {levels.groups} · {levels.subgroups}</b><span>категорий · групп · подгрупп</span></div>
      <div className={`pc-tile${outside ? " w" : ""}`}><b>{outside}</b><span>без группы иерархии</span></div>
-     {missing > 0 && <div className="pc-tile w" title="Коды из файла, которых нет среди товаров 1С"><b>{missing}</b><span>кодов из файла нет в 1С</span></div>}
+     {missing > 0 && <button type="button" className={`pc-tile pc-tile-btn w${showMissing ? " on" : ""}`} aria-expanded={showMissing} title="Коды из файла, которых нет среди товаров 1С — показать их" onClick={() => setShowMissing(v => !v)}><b>{missing}</b><span>кодов из файла нет в 1С</span></button>}
     </> : <>
      <div className="pc-tile"><b>{groups.length}</b><span>групп иерархии</span></div>
      <div className={`pc-tile${outside ? " w" : ""}`}><b>{outside}</b><span>без группы иерархии</span></div>
@@ -147,6 +155,14 @@ export function ProductCatalog() {
    <div className="pc-import-actions"><button type="button" className="primary" disabled={busy} onClick={() => void load()}>{busy ? "Загрузка…" : "Заменить иерархию"}</button><button type="button" disabled={busy} onClick={() => setDraft(null)}>Отмена</button></div>
   </div>}
   {own && !loading && <p className="pc-info">{categories?.loaded_at ? <>Своя иерархия из «{categories.file || "файла"}», загружена {loadedAt(categories.loaded_at)}: {categories.items.length} {plural(categories.items.length, "товар", "товара", "товаров")}. Товары 1С находятся в ней по коду.</> : <>Своя иерархия ещё не загружена: нажмите «Загрузить из Excel» и выберите файл с колонками «Категория», «Группа», «Подгруппа» и «Код».</>}</p>}
+  {own && showMissing && missing > 0 && <div className="pc-import pc-missing" role="region" aria-label="Коды из файла, которых нет в 1С">
+   <div className="pc-missing-h"><b>Коды из файла, которых нет в 1С · {missing}</b><span className="pc-dim">товары с такими кодами не найдены среди карточек 1С — проверьте коды в файле</span><span className="pc-sp" />
+    <button type="button" onClick={() => void copyMissing()}>{copied ? "Скопировано" : "Скопировать коды"}</button><button type="button" onClick={() => setShowMissing(false)}>Скрыть</button></div>
+   <div className="files-table-wrap pc-missing-t"><table className="files-table">
+    <thead><tr><th>Код</th><th>Категория › группа › подгруппа</th></tr></thead>
+    <tbody>{missingItems.map(c => <tr key={c.code}><td className="pc-code">{c.code}</td><td className="pc-path">{[c.category, c.group, c.subgroup].filter(Boolean).join(" › ")}</td></tr>)}</tbody>
+   </table></div>
+  </div>}
   {!own && !loading && products.length > 0 && outside === products.length && groups.length > 0 && <p className="pc-note">1С пока не передаёт группу иерархии у товаров: все товары — «Без группы иерархии». Иерархия появится у товаров, когда 1С начнёт её передавать.</p>}
   <div className="pc-body">
    <nav className="pc-tree" aria-label="Иерархия товаров">

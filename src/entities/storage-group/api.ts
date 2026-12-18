@@ -10,7 +10,7 @@ export function loadStorageProducts() { return rmsRequest<StorageProduct[]>("sto
 export function setProductsStorageGroup(products: string[], choice: ProductChoice) {
  return rmsRequest<void>("storage_groups/products", "PUT", { products, storage_group_id: typeof choice === "number" ? choice : null, none: choice === "none" });
 }
-// The product hierarchy of 1C with the storage groups of the nodes; a null group — the group of the node above.
+// The own product hierarchy (loaded in the administration) with the storage groups of the nodes; a null group — the group of the node above.
 export function loadStorageHierarchy() { return rmsRequest<HierarchyNode[]>("storage_groups/hierarchy"); }
 export function setHierarchyStorageGroup(nodes: string[], groupID: number | null) {
  return rmsRequest<void>("storage_groups/hierarchy", "PUT", { nodes, storage_group_id: groupID });

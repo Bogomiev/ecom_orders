@@ -39,7 +39,7 @@ export function StorageGroups({ groups, types, loading: dataLoading, reload }: {
 
  useEffect(() => {
   let active = true;
-  // The hierarchy of 1C (an RMS before it has none: the page works without it).
+  // The own product hierarchy, loaded in the administration (an RMS before it has none: the page works without it).
   Promise.all([loadStorageProducts(), loadStorageHierarchy().catch(() => [] as HierarchyNode[])])
    .then(([p, h]) => { if (active) { setProducts(p); setNodes(h); setError(""); } })
    .catch(e => { if (active) setError((e as Error).message); })
@@ -100,7 +100,7 @@ export function StorageGroups({ groups, types, loading: dataLoading, reload }: {
   } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
  }
 
- // The product hierarchy of 1C: the tree, the figures of the nodes, the products of the chosen node.
+ // The own product hierarchy: the tree, the figures of the nodes, the products of the chosen node.
  async function assignNode(node: HierarchyNode, groupID: number | null) {
   if (busy) return;
   setBusy(true); setError("");
@@ -164,9 +164,9 @@ export function StorageGroups({ groups, types, loading: dataLoading, reload }: {
     <p><b>Тип по умолчанию</b> (★) — к оборудованию какого типа товары группы привязываются в торговой точке; он всегда среди допустимых. Нажмите ☆ у отмеченного типа, чтобы сделать его основным.</p>
    </Help></h1></div><span className="sp" /><button type="button" className="eq-btn pri" disabled={busy || dataLoading} onClick={() => openEditor(null)}>+ Добавить группу</button></div>
    : tab === "hierarchy" ? <div className="eq-head"><div><h1>Группы хранения по иерархии товаров <Help>
-    <p><b>Иерархия товаров</b> — группы товаров из 1С, от верхнего уровня вниз.</p>
+    <p><b>Иерархия товаров</b> — категории, товарные группы и подгруппы из файла, загруженного в Администрировании → Товары (не иерархия 1С).</p>
     <p>Задайте группу хранения по умолчанию у любого уровня. Товар берёт её с ближайшего уровня выше, у которого она задана; уровни ниже — тоже, пока у них не задана своя («Как выше»).</p>
-    <p>Новые карточки из 1С сразу получают группу хранения своей группы иерархии. Если у товара группа задана вручную (на вкладке «Товары»), она важнее иерархии.</p>
+    <p>Товар попадает в иерархию по своему коду из файла и сразу получает группу хранения своего уровня. После новой загрузки файла группы по умолчанию сохраняются у уровней с теми же названиями. Если у товара группа задана вручную (на вкладке «Товары»), она важнее иерархии.</p>
     <p><b>Вручную</b> — товары, у которых группа задана вручную и отличается от иерархии; <b>Без группы</b> — товары активного ассортимента без группы хранения.</p>
    </Help></h1></div></div>
    : <div className="eq-head"><div><h1>Товары и группы хранения <Help>
@@ -198,14 +198,14 @@ export function StorageGroups({ groups, types, loading: dataLoading, reload }: {
    </table></div></div>}
   {tab === "hierarchy" && <>
    <div className="eq-toolbar"><button type="button" className="eq-btn" disabled={!nodes.length} onClick={() => setOpen(new Set(branchIDs(index)))}>Раскрыть все</button><button type="button" className="eq-btn" disabled={!open.size} onClick={() => setOpen(new Set())}>Свернуть все</button><span className="dim small">«Как выше» — группа берётся с уровня выше</span><span className="sp" /><button type="button" className="eq-btn" disabled={loading} onClick={refresh}>Обновить</button></div>
-   {!loading && nodes.length > 0 && !linked && <div className="eq-banner"><b>1С пока не передаёт группу иерархии у товаров</b><span>Группы по умолчанию можно задать уже сейчас: товары получат их, когда 1С начнёт передавать, к какой группе иерархии относится товар.</span></div>}
+   {!loading && nodes.length > 0 && !linked && <div className="eq-banner"><b>Ни один товар не найден в иерархии по коду</b><span>Проверьте коды товаров в файле, загруженном в Администрировании → Товары: группы по умолчанию товары получат по совпавшим кодам.</span></div>}
    <div className="eq-card"><div className="eq-tw"><table className="eq-t tree eq-hier">
     <thead><tr><th>Категория → товарная группа → подгруппа</th><th className="r" title="Товары активного ассортимента">В ассортименте</th><th>Группа хранения по умолчанию</th><th>Действует</th><th className="r" title="Товары, у которых группа задана вручную и отличается от иерархии">Вручную</th><th className="r" title="Товары активного ассортимента без группы хранения">Без группы</th></tr></thead>
     <tbody>{treeRows(index, open).map(({ node, depth, leaf }) => {
      const above = groupAbove(node, index), eff = nodeGroup(node, index), effGroup = eff === null ? null : byID.get(eff) ?? null, own = node.storage_group_id !== null, st = stats.get(node.id), isOpen = open.has(node.id);
      return <tr key={node.id} className={`${leaf ? "" : `grow d${Math.min(depth, 1)}`}${node.marked ? " off" : ""}`} onClick={leaf ? undefined : () => toggleNode(node.id)}>
       <td><div className="eq-hn" style={{ "--ind": depth } as CSSProperties}>{leaf ? <span className="eq-car-sp" /> : <button type="button" className={`eq-car${isOpen ? " open" : ""}`} aria-expanded={isOpen} aria-label={`${isOpen ? "Свернуть" : "Раскрыть"} «${nodeName(node)}»`} onClick={e => { e.stopPropagation(); toggleNode(node.id); }}>›</button>}
-       <span title={`Код 1С: ${node.code}`}><b>{nodeName(node)}</b><small>{levelName(depth)}{node.marked && " · помечена на удаление в 1С"}</small></span></div></td>
+       <span title={node.code ? `Код 1С: ${node.code}` : undefined}><b>{nodeName(node)}</b><small>{levelName(node.level)}{node.marked && " · помечена на удаление в 1С"}</small></span></div></td>
       <td className="r num">{st?.active ?? 0}</td>
       <td className="eq-hsel" onClick={e => e.stopPropagation()}><select className="eq-inp" aria-label={`Группа хранения по умолчанию: ${nodeName(node)}`} disabled={busy} value={node.storage_group_id ?? ""} onChange={e => void assignNode(node, e.target.value ? Number(e.target.value) : null)}>
        <option value="">{node.parent_id === null ? "— не задана —" : `Как выше${above === null ? " — не задана" : `: ${byID.get(above)?.name ?? ""}`}`}</option>{groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select></td>
@@ -213,7 +213,7 @@ export function StorageGroups({ groups, types, loading: dataLoading, reload }: {
       <td className="r num">{st?.manual ? <button type="button" className="eq-link" title="Показать эти товары" onClick={e => { e.stopPropagation(); setTab("products"); changeFilter(() => { setNodeFilter(node.id); setGroupFilter("all"); setActiveOnly(false); }); }}>{st.manual}</button> : <span className="dim">0</span>}</td>
       <td className="r num">{st?.ungrouped ? <button type="button" className="eq-chip w eq-link" title="Показать эти товары" onClick={e => { e.stopPropagation(); setTab("products"); changeFilter(() => { setNodeFilter(node.id); setGroupFilter("none"); setActiveOnly(true); }); }}>{st.ungrouped}</button> : <span className="dim">0</span>}</td>
      </tr>; })}</tbody>
-   </table>{loading ? <p role="status" className="eq-empty">Загрузка…</p> : !nodes.length && <p className="eq-empty">Иерархии товаров пока нет: она приходит из 1С вместе с товарами.</p>}</div></div>
+   </table>{loading ? <p role="status" className="eq-empty">Загрузка…</p> : !nodes.length && <p className="eq-empty">Иерархия товаров не загружена: загрузите файл с категориями в Администрировании → Товары.</p>}</div></div>
   </>}
   {tab === "products" && <>
    <div className="eq-toolbar">

@@ -74,7 +74,7 @@ function StoreTasks({storeID}:{storeID?:string}) {
 // available is false when the store has nothing for this type today, e.g. no stoppers to check or remove.
 type AvailableType={id:number;name:string;short_name:string;service:string;icon:string|null;color:string;color_dark:string;available?:boolean};
 // Why RMS marks a type unavailable today: the task would be empty.
-const emptyTaskMessages:Record<string,string>={[TaskService.Stoppers]:"На сегодня нет стопперов, которые нужно проверить или снять",[TaskService.PricePrint]:"На сегодня нет ценников для печати"};
+const emptyTaskMessages:Record<string,string>={[TaskService.Stoppers]:"На сегодня нет стопперов, которые нужно проверить или снять",[TaskService.PricePrint]:"На сегодня нет ценников для печати",[TaskService.ShelfLife]:"На сегодня нет товаров для контроля сроков годности"};
 const emptyTaskMessage=(service:string)=>emptyTaskMessages[service]??"На сегодня это задание создать нельзя";
 const manualTypes=(types:AvailableType[])=>types.filter(v=>v.service!==TaskService.CashCollection);
 function typeBlock(type:AvailableType,activeServices:string[]){

@@ -36,6 +36,7 @@ const icons = {
  roles: "<circle cx=\"8\" cy=\"15\" r=\"4\"/><path d=\"M10.8 12.2 20 3M16 7l3 3M14 9l2 2\"/>",
  regions: "<path d=\"M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z\"/><circle cx=\"12\" cy=\"9\" r=\"2.5\"/>",
  products: "<path d=\"M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10\"/><path d=\"M7.5 5l9 4\"/>",
+ shelfLife: "<rect x=\"4\" y=\"5\" width=\"16\" height=\"16\" rx=\"2\"/><path d=\"M4 10h16M9 3v4M15 3v4M12 13v3l2 1.5\"/>",
  requests: "<path d=\"M9 6h11M9 12h11M9 18h11\"/><circle cx=\"4.5\" cy=\"6\" r=\"1\"/><circle cx=\"4.5\" cy=\"12\" r=\"1\"/><circle cx=\"4.5\" cy=\"18\" r=\"1\"/>",
  prices: "<path d=\"M3 12V4h8l10 10-8 8z\"/><circle cx=\"7.5\" cy=\"8.5\" r=\"1.3\"/>",
  pricingStores: "<path d=\"M3 9l1.5-5h15L21 9M4 9v11h16V9M3 9h18M9 20v-6h6v6\"/>",
@@ -88,9 +89,10 @@ const services: Service[] = [
   { key: "models", label: "Модели оборудования", href: "/equipment?section=models" }, { key: "groups", label: "Группы хранения", href: "/equipment?section=groups" }] },
  { key: "plans", name: "Планы продаж", note: "Планы магазинов по месяцам", color: "#2E7A4E", icon: glyphs.target, href: "/sales-plans", app: "sales-plans", items: [
   { key: "plans", label: "Планы по месяцам", href: "/sales-plans" }, { key: "planLog", label: "Журнал загрузок", href: "/sales-plans?section=log" }] },
- // «АРМ товароведа» (from the «Уценки, возвраты, списания» prototype): the requests of the stores (their returns among them).
+ // «АРМ товароведа» (from the «Уценки, возвраты, списания» prototype): the requests of the stores (their returns among them)
+ // and «Сроки годности» — the shelf life, the rules of the network and the store tasks of its control.
  { key: "merchandiser", name: "АРМ товароведа", note: "Уценки, возвраты, списания", color: "#7B2FB0", icon: glyphs.merchandiser, href: "/merchandiser", app: "merchandiser", items: [
-  { key: "requests", label: "Заявки", href: "/merchandiser" }] },
+  { key: "requests", label: "Заявки", href: "/merchandiser" }, { key: "shelfLife", label: "Сроки годности", href: "/merchandiser?section=shelf-life" }] },
  // «АРМ УФ»: the manager of a franchise — the monitoring of «АРМ ТУ» of the stores of the owner given to the user.
  { key: "franchise", name: "АРМ УФ", note: "Управляющий франшизой", color: "#0E7C86", icon: glyphs.armTu, href: "/franchise", app: "franchise", items: [
   { key: "franchiseMonitor", label: "Мониторинг магазинов", href: "/franchise" }] },
