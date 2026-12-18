@@ -212,7 +212,10 @@ const level = (s: MonitorStore, now = "") => {
 const reportTitle = "Отчёт о розничных продажах за вчера";
 const ReportMark = ({ s }: { s: MonitorStore }) => s.report === undefined ? <span className="dim" title={`${reportTitle}: продаж не было`}>—</span>
  : <span className={`mon-orp ${s.report ? "g" : "w"}`} title={`${reportTitle} ${s.report ? "сформирован" : "не сформирован"}`}>{s.report ? "есть" : "нет"}</span>;
-const StateChip = ({ st }: { st: StoreState }) => <span className={`mon-stc ${st.tone}`}><b>{st.label}</b><small>{st.sub}</small></span>;
+// compact (the cards): the label only, the details in the hint — the name of the store keeps the room.
+const StateChip = ({ st, compact }: { st: StoreState; compact?: boolean }) => compact
+ ? <span className={`mon-stc mon-stc-s ${st.tone}`} title={st.sub || undefined}><b>{st.label}</b></span>
+ : <span className={`mon-stc ${st.tone}`}><b>{st.label}</b><small>{st.sub}</small></span>;
 const hoursText = (s: MonitorStore) => s.day_off ? "выходной" : s.opens ? `${s.opens}–${s.closes}` : "не задан";
 const average = (s: MonitorStore) => s.retail.count ? `${rubles(s.retail.sum / s.retail.count)} ₽` : "—";
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase();
@@ -287,11 +290,11 @@ function StoreCard({ s, now, today, month, favorite, onPin, onTasks, onSellers, 
  const issues = today ? storeIssues(s, now).filter(i => i.kind !== "seller" || sellersOf(s).length > 0) : [], issue = issues[0];
  return <article className={`mon-card${lv ? ` lv-${lv}` : ""}`}>
   <div className="mon-h"><Pin on={favorite} name={s.name} onPin={onPin} /><button type="button" className="mon-nm mon-open" title="Открыть карточку магазина" onClick={onOpen}><b>{s.name}</b><small>{s.address || s.code}</small></button>
-   {today ? <StateChip st={storeState(s, now)} /> : <span className={`mon-st${s.last_receipt ? "" : " none"}`}>{s.last_receipt ? <><b>посл. чек</b><small className="num">{s.last_receipt}</small></> : <b>чеков нет</b>}</span>}</div>
+   {today ? <StateChip st={storeState(s, now)} compact /> : <span className={`mon-st${s.last_receipt ? "" : " none"}`}>{s.last_receipt ? <><b>посл. чек</b><small className="num">{s.last_receipt}</small></> : <b>чеков нет</b>}</span>}</div>
   <div className="mon-sales">
    <div className="mon-sr"><span className="mon-f num">{rubles(fact(s))} ₽</span><span className={`mon-pct ${tone}`}>{pct(d)}</span><span className="mon-p">{s.plan ? <>из <span className="num">{rubles(s.plan)} ₽</span></> : "плана нет"}</span></div>
    <span className={`mon-bar ${tone}`}><i style={{ width: `${Math.min(100, (d ?? 0) * 100)}%` }} />{(today || month) && s.pace !== null && s.pace >= 0.01 && <b style={{ left: `${Math.min(100, s.pace * 100)}%` }} title={`Обычно к ${now}: ${pct(s.pace)} плана`} />}</span>
-   <div className="mon-meta"><span>Чеки <b className="num">{s.retail.count}</b></span><span>Ср. чек <b className="num">{average(s)}</b></span><span title="Заказов e-com и их доля в выручке">E-com <b className="num">{s.ecom.count}</b>{s.ecom.sum > 0 && <> · <b className="num">{share(ecomShare(s))}</b></>}</span>{today && <span>Посл. чек <b className="num">{s.last_receipt || "—"}</b></span>}{!month && s.report !== undefined && <span title={reportTitle}>ОРП за вчера <ReportMark s={s} /></span>}</div>
+   <div className="mon-meta"><span>Чеки <b className="num">{s.retail.count}</b></span><span>Ср. чек <b className="num">{average(s)}</b></span><span title="Заказов e-com">E-com <b className="num">{s.ecom.count}</b></span><span title="Доля e-com от общей выручки магазина">Доля e-com <b className="num">{share(ecomShare(s))}</b></span>{today && <span>Посл. чек <b className="num">{s.last_receipt || "—"}</b></span>}{!month && s.report !== undefined && <span title={reportTitle}>ОРП за вчера <ReportMark s={s} /></span>}</div>
   </div>
   {issue && <div className={`mon-task ${issue.tone === "c" ? "c" : "w"}`}><span>{issue.text}</span>{issues.length > 1 && <em>ещё {issues.length - 1}</em>}</div>}
   {month ? <div className="mon-task"><span>{s.month_plan ? <>План месяца <b className="num">{rubles(s.month_plan)} ₽</b> · выполнено <b className="num">{pct(monthDone(s))}</b></> : "Плана на месяц нет"}</span></div> : <>
@@ -312,7 +315,7 @@ function StoreTable({ list, now, today, month, favorites, onPin, onTasks, onSell
    <td className="r"><b className="num">{rubles(fact(s))} ₽</b><small className="dim num">{s.plan ? `из ${rubles(s.plan)} ₽` : "плана нет"}</small></td>
    <td className="r"><span className={`mon-pct ${paceTone(pace(s))}`}>{pct(done(s))}</span></td>
    <td className="r"><b className="num">{s.retail.count}</b><small className="dim num">ср. {average(s)}</small></td>
-   <td className="r mon-x"><b className="num" title="Заказов e-com">{s.ecom.count}</b><small className={`num mon-esh${s.ecom.sum > 0 ? "" : " dim"}`} title="Доля e-com от общей выручки магазина">доля {share(ecomShare(s))}</small></td>
+   <td className="r mon-x"><b className="num" title="Заказов e-com">{s.ecom.count}</b><small className="dim num mon-esh" title="Доля e-com от общей выручки магазина">доля {share(ecomShare(s))}</small></td>
    <td className="r num mon-x">{s.last_receipt || <span className="dim">—</span>}</td>
    {!month && <td className="c"><ReportMark s={s} /></td>}
    {month ? <><td className="r num">{s.month_plan ? `${rubles(s.month_plan)} ₽` : <span className="dim">—</span>}</td><td className="r num">{pct(monthDone(s))}</td></> : <>
