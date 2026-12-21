@@ -6,6 +6,7 @@ import { loadStoreSales } from "@/entities/sales-plan/api";
 import { rubles } from "@/entities/sales-plan/model";
 import { dayBar, dayMonth, depth, percent, total, type SalesChannel, type SalesDay, type StoreSales } from "@/entities/sales-plan/sales";
 import { MonthBlock } from "./month-block";
+import { MotivationWidget } from "./motivation-widget";
 import "./sales-widget.css";
 
 // RMS takes the sales from 1C every 30 minutes; the widget asks again every minute and on coming back to the tab
@@ -84,6 +85,7 @@ function StoreSalesView({ storeId }: { storeId: string }) {
    : <div className="sw-note warn"><b>Отчёт о розничных продажах за {dayMonth(data.yesterday.date)} не сформирован.</b> Цифры по чекам кассы, после закрытия отчёта могут измениться.</div>)}
  </div>
  <MonthBlock data={data} storeId={storeId} />
+ <MotivationWidget storeId={storeId} />
  </div>;
 }
 

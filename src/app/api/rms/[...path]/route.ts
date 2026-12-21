@@ -8,6 +8,8 @@ const storageGroupRoutes: [RegExp, string[]][] = [[/^storage_groups$/, ["GET", "
 const markdownRoutes: [RegExp, string[]][] = [[/^markdowns$/, ["GET", "POST"]], [/^markdowns\/product$/, ["GET"]], [/^markdowns\/[1-9]\d*\/(finish|withdraw|document)$/, ["PUT"]], [/^markdowns\/send$/, ["POST"]], [/^markdowns\/[1-9]\d*\/photos$/, ["POST"]], [/^markdowns\/photos\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i, ["GET"]],
   // «АРМ товароведа»: the requests of the stores for approval (RMS checks the application of the roles).
   [/^goods_requests$/, ["GET"]], [/^goods_requests\/[1-9]\d*\/(approve|reject|check|revoke)$/, ["PUT"]],
+  // The history of a request; the stores assigned to the managers of the department (shared by the users of the application).
+  [/^goods_requests\/[1-9]\d*\/history$/, ["GET"]], [/^goods_requests\/stores$/, ["GET"]], [/^goods_requests\/stores\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i, ["PUT"]],
   // «Сроки годности»: the shelf life and the rules of the products, the schemes, the settings, the store tasks.
   [/^shelf_life$/, ["GET"]], [/^shelf_life\/settings$/, ["PUT"]], [/^shelf_life\/schemes$/, ["POST"]], [/^shelf_life\/schemes\/[1-9]\d*$/, ["PUT", "DELETE"]],
   [/^shelf_life\/(groups|products)\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i, ["PUT"]], [/^shelf_life\/tasks$/, ["GET"]],
