@@ -21,6 +21,10 @@ const markdownRoutes: [RegExp, string[]][] = [[/^markdowns$/, ["GET", "POST"]], 
 const salesRoutes: [RegExp, string[]][] = [[/^sales_plans$/, ["GET"]], [/^sales_plans\/log$/, ["GET"]], [/^sales_plans\/days$/, ["GET", "PUT"]], [/^sales_plans\/generate$/, ["POST"]], [/^sales_plans\/weekdays$/, ["GET"]],[/^sales_plans\/import$/, ["POST"]], [/^sales_plans\/plan$/, ["PUT"]], [/^sales\/store$/, ["GET"]], [/^sales\/stores$/, ["GET"]], [/^sales\/stores\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\/(hours|days)$/i, ["GET"]], [/^sales\/stores\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\/card$/i, ["GET", "PUT"]], [/^sales\/rating$/, ["GET"]],
   // «АРМ УФ»: the monitoring of the stores of the franchise of the user.
   [/^franchise\/stores$/, ["GET"]], [/^franchise\/stores\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\/(hours|days|card)$/i, ["GET"]]];
+// «Планы продаж» → «Мотивационные акции» (RMS checks the application of the roles) and the widget of the actions of a
+// store (any signed-in user); the files are sent by their own branch below.
+const motivationRoutes: [RegExp, string[]][] = [[/^motivation$/, ["GET", "POST"]], [/^motivation\/[1-9]\d*$/, ["PUT", "DELETE"]], [/^motivation\/[1-9]\d*\/results$/, ["PUT"]], [/^motivation\/products$/, ["GET"]], [/^motivation\/store$/, ["GET"]]];
+const motivationFile = /^motivation\/files\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 // A seller of a store comes in or out (the site of the store); the favourite stores of the user («АРМ ТУ»).
 const territoryRoutes: [RegExp, string[]][] = [[/^sellers\/(events|activity)$/, ["POST"]], [/^favorite_stores$/, ["GET", "PUT"]]];
 const stopperRoutes: [RegExp, string[]][] = [[/^stoppers$/, ["GET", "POST"]], [/^stoppers\/[1-9]\d*$/, ["PUT", "DELETE"]], [/^stoppers\/positions$/, ["GET", "POST"]], [/^stoppers\/positions\/(stopper|period)$/, ["PUT"]], [/^stoppers\/products$/, ["GET"]]];
@@ -51,16 +55,35 @@ async function handle(request: Request, context: Context) {
     if (error) return error;
     return proxyRMS(request, "/product_categories", false, 60_000);
   }
+  // A file of a motivation action: an upload (up to 10 MB) or its content — a picture, a PDF or an HTML page shown in a
+  // sandbox without scripts (the proxy keeps only the type of RMS, so the policy is set here).
+  if (resource === "motivation/files" && request.method === "POST") {
+    const error = await requireSession(request);
+    if (error) return error;
+    return proxyRMS(request, "/motivation/files", false, 60_000);
+  }
+  if (motivationFile.test(resource) && request.method === "GET") {
+    const error = await requireSession(request);
+    if (error) return error;
+    const response = await proxyRMS(request, `/${resource}`);
+    if (!response.ok) return response;
+    const kind = response.headers.get("Content-Type") ?? "";
+    response.headers.set("X-Content-Type-Options", "nosniff");
+    response.headers.set("Cache-Control", "private, max-age=86400");
+    if (kind.startsWith("text/html")) response.headers.set("Content-Security-Policy", "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:");
+    else if (!kind.startsWith("application/pdf")) response.headers.set("Content-Security-Policy", "default-src 'none'");
+    return response;
+  }
   if (returnRoutes.some(([pattern, methods]) => pattern.test(resource) && methods.includes(request.method))) {
     const error = await requireSession(request);
     if (error) return error;
     const target = `/${resource}${resource === "return_request" ? "/" : ""}${new URL(request.url).search}`;
     return resource.endsWith("/status") ? proxyRMS(request, target, false, 30_000) : proxyRMS(request, target);
   }
-  if (!((/^task_types\/[1-9]\d*\/generate$/.test(resource) && request.method === "POST") || (resource === "tasks/current" && request.method === "GET") || (/^tasks\/[1-9]\d*\/(start|cancel|complete)$/.test(resource) && request.method === "POST") || (/^(users|roles|positions|task_types|task_scheduling|tasks|task_status_history)(\/[1-9]\d*)?$/.test(resource) && ["GET", "POST", "PUT", "DELETE"].includes(request.method) && (!resource.includes("/") ? ["GET","POST"].includes(request.method) : ["GET","PUT","DELETE"].includes(request.method))) || (["products","stores","product_hierarchy","product_categories"].includes(resource) && request.method === "GET") || [...userRoutes, ...taskRoutes, ...stopperRoutes, ...storageGroupRoutes, ...markdownRoutes, ...salesRoutes, ...territoryRoutes].some(([pattern, methods]) => pattern.test(resource) && methods.includes(request.method)))) return authError(404, 1, "Метод RMS не найден");
+  if (!((/^task_types\/[1-9]\d*\/generate$/.test(resource) && request.method === "POST") || (resource === "tasks/current" && request.method === "GET") || (/^tasks\/[1-9]\d*\/(start|cancel|complete)$/.test(resource) && request.method === "POST") || (/^(users|roles|positions|task_types|task_scheduling|tasks|task_status_history)(\/[1-9]\d*)?$/.test(resource) && ["GET", "POST", "PUT", "DELETE"].includes(request.method) && (!resource.includes("/") ? ["GET","POST"].includes(request.method) : ["GET","PUT","DELETE"].includes(request.method))) || (["products","stores","product_hierarchy","product_categories"].includes(resource) && request.method === "GET") || [...userRoutes, ...taskRoutes, ...stopperRoutes, ...storageGroupRoutes, ...markdownRoutes, ...salesRoutes, ...territoryRoutes, ...motivationRoutes].some(([pattern, methods]) => pattern.test(resource) && methods.includes(request.method)))) return authError(404, 1, "Метод RMS не найден");
   const error = await requireSession(request);
   if (error) return error;
-  return proxyRMS(request, `/${resource}${["users","roles","positions","task_types","task_scheduling","tasks","task_status_history","stoppers","storage_groups","equipment_types","equipment_models","store_equipment","markdowns","goods_requests","shelf_life","sales_plans","franchise/stores"].includes(resource) ? "/" : ""}${new URL(request.url).search}`);
+  return proxyRMS(request, `/${resource}${["users","roles","positions","task_types","task_scheduling","tasks","task_status_history","stoppers","storage_groups","equipment_types","equipment_models","store_equipment","markdowns","goods_requests","shelf_life","sales_plans","franchise/stores","motivation"].includes(resource) ? "/" : ""}${new URL(request.url).search}`);
 }
 export const GET = handle;
 export const POST = handle;

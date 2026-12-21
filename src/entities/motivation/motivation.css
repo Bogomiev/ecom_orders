@@ -1,0 +1,50 @@
+/* An action on the screen of the seller (the widget «Мотивационные акции», from the «Виджет продаж» prototype): in the
+   palette of the dashboard of the store; the same card is the preview of the widget in the office. */
+.mw,.md-tab,.md-me{--mw-good:#10893e;--mw-good-soft:color-mix(in srgb,#10893e 14%,var(--panel));--mw-acc-soft:color-mix(in srgb,var(--blue) 13%,var(--panel))}
+:root[data-theme="dark"] :is(.mw,.md-tab,.md-me){--mw-good:#4ade80}
+.mw{position:relative;height:170px;overflow:hidden;border:1px solid var(--border);border-radius:10px;background:var(--panel);padding:11px 12px;display:flex;flex-direction:column;gap:5px;color:var(--text);font-size:13px;line-height:1.35;box-sizing:border-box;text-align:left}
+.mw.mdk{color:#fff;border-color:transparent}
+.mw-img{position:relative;flex:1 1 0;min-height:44px;margin:-11px -12px 0;overflow:hidden;background:var(--mw-acc-soft)}
+.mw-img img{width:100%;height:100%;object-fit:cover;object-position:left center;display:block}
+.mw-img .mw-c{position:absolute;top:8px;right:8px;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.mw-h{display:flex;align-items:center;gap:8px;min-width:0}
+.mw-sp{flex:1}
+.mw-i{width:24px;height:24px;border-radius:7px;background:var(--mw-acc-soft);color:var(--blue);display:grid;place-items:center;flex:none}
+.mw-i svg{width:15px;height:15px}
+.mw.mdk .mw-i{background:rgba(255,255,255,.16);color:#fff}
+.mw-n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:700}
+.mw-c{all:unset;font-size:11px;font-weight:700;background:var(--mw-acc-soft);color:var(--blue);border-radius:5px;padding:1px 6px;white-space:nowrap}
+.mw-c.res{cursor:pointer;background:var(--mw-good-soft);color:var(--mw-good)}
+.mw-c.res:hover{box-shadow:inset 0 0 0 1px currentColor}
+.mw-c.res:focus-visible{outline:2px solid var(--blue)}
+.mw.mdk .mw-c{background:rgba(255,255,255,.2);color:#fff}
+.mw-s{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mw-me{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mw-me b{font-weight:700}.mw-me b.g{color:var(--mw-good)}
+.mw.mdk .mw-s,.mw.mdk .mw-me{color:rgba(255,255,255,.85)}.mw.mdk .mw-me b{color:#fff}.mw.mdk .mw-me b.g{color:#7ee2a0}
+.mw-f{margin-top:auto;display:flex;align-items:center;gap:8px;flex:none}
+.mw-more{all:unset;cursor:pointer;font-size:12px;font-weight:700;color:var(--blue)}
+.mw-more:hover{text-decoration:underline}
+.mw-more:focus-visible{outline:2px solid var(--blue)}
+.mw.mdk .mw-more{color:#fff}
+.mw-dots{margin-left:auto;display:flex;gap:4px;align-items:center}
+.mw-dots button{all:unset;cursor:pointer;width:6px;height:6px;border-radius:3px;background:color-mix(in srgb,var(--muted) 55%,var(--panel));transition:width .2s}
+.mw-dots button.on{background:var(--blue);width:14px}
+.mw-dots button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.mw.mdk .mw-dots button{background:rgba(255,255,255,.4)}.mw.mdk .mw-dots button.on{background:#fff}
+@media (prefers-reduced-motion:no-preference){.mw.in{animation:mwin .25s ease-out}@keyframes mwin{from{opacity:.2;transform:translateX(8px)}}}
+
+/* «Подробнее» and the files */
+.md-txt{margin:0;white-space:pre-wrap;line-height:1.45}
+.md-tab{width:100%;border-collapse:collapse;font-size:13px}
+.md-tab th{font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:700;text-align:left;padding:4px 0 6px;border-bottom:1px solid var(--border)}
+.md-tab td{padding:8px 0;border-bottom:1px solid var(--border);vertical-align:top}
+.md-tab .r{text-align:right;white-space:nowrap;padding-left:12px}
+.md-tab td b{color:var(--mw-good);font-weight:800}
+.md-tab .a{display:block;font-size:11px;color:var(--muted)}
+.md-me{background:var(--mw-acc-soft);border-radius:8px;padding:8px 10px;font-size:12.5px}
+.md-me b{color:var(--blue)}
+.mf-img{width:100%;border-radius:8px;display:block}
+.mf-frame{width:100%;height:min(460px,calc(100vh - 220px));border:0;border-radius:8px;background:#fff}
+.mf-empty{display:grid;place-items:center;padding:28px 0;color:var(--muted);text-align:center}
+.mf-link{color:var(--blue);font-weight:600}

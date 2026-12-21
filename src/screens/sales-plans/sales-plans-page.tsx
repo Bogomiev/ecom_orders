@@ -13,6 +13,7 @@ import { ManagerShell } from "../admin/manager-shell";
 import { Help } from "../equipment/equipment-ui";
 import { GenerateDialog } from "./generate-dialog";
 import { ImportDialog } from "./import-dialog";
+import { MotivationList } from "./motivation-page";
 import { SplitDialog } from "./split-dialog";
 import { Icon, saveXlsx } from "./ui";
 import "./sales-plans.css";
@@ -22,8 +23,9 @@ import "./sales-plans.css";
 // is corrected right in its cell; a month opens by day (the sales of each day against its plan) and its plans are
 // split by day. Past months are closed. For admins only (the shell refuses everyone else, RMS too).
 export function SalesPlansPage() {
- const log = useSearchParams().get("section") === "log";
- return <ManagerShell active={log ? "planLog" : "plans"} title="Планы продаж">{() => log ? <PlanLog /> : <PlanTable />}</ManagerShell>;
+ const section = useSearchParams().get("section");
+ const active = section === "log" ? "planLog" : section === "motivation" ? "motivation" : "plans";
+ return <ManagerShell active={active} title="Планы продаж">{() => active === "planLog" ? <PlanLog /> : active === "motivation" ? <MotivationList /> : <PlanTable />}</ManagerShell>;
 }
 
 const thisYear = () => new Date().getFullYear();
