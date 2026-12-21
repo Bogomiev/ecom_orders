@@ -186,7 +186,7 @@ function Monitor({ section, franchise = false }: { section: "monitor" | "tasks";
    </div>
    {query.trim() && <p className="mon-found">Поиск по всем магазинам: {list.length ? `найдено ${list.length}` : "ничего не найдено"}{filter !== "all" && " (с фильтром)"} · <button type="button" className="mon-link" onClick={() => setQuery("")}>сбросить</button></p>}
    {!list.length ? <p className="eq-empty">{query.trim() ? `Магазин «${query.trim()}» не найден` : scope === "mine" && !mine.length ? "Мои магазины не выбраны — нажмите «Настроить»" : "Нет магазинов по этому фильтру"}</p> : layout === "cards"
-    ? <div className="mon-cards">{list.map(s => <StoreCard key={s.store_id} s={s} now={data.now} today={today} month={month} onOpen={() => setSheetId(s.store_id)} favorite={isFavorite(mine, s.store_id)} onPin={() => pin(s.store_id)} onTasks={() => setTasksOf(s)} onSellers={() => setSellersAt(s)} />)}</div>
+    ? <div className="mon-cards">{list.map((s, i) => <StoreCard key={s.store_id} no={i + 1} s={s} now={data.now} today={today} month={month} onOpen={() => setSheetId(s.store_id)} favorite={isFavorite(mine, s.store_id)} onPin={() => pin(s.store_id)} onTasks={() => setTasksOf(s)} onSellers={() => setSellersAt(s)} />)}</div>
     : <StoreTable list={list} now={now} today={today} month={month} favorites={mine} onOpen={setSheetId} onPin={pin} onTasks={setTasksOf} onSellers={setSellersAt} />}
   </>}
   {sheet && data && <StoreSheet franchise={franchise} s={sheet} now={now} date={data.date} today={today} month={month} day={period} favorite={isFavorite(mine, sheet.store_id)} onPin={() => pin(sheet.store_id)} onClose={() => setSheetId(null)} onChanged={() => setVersion(v => v + 1)} />}
@@ -284,12 +284,12 @@ function TasksDialog({ s, today, onClose }: { s: MonitorStore; today: boolean; o
  </Dialog>;
 }
 
-function StoreCard({ s, now, today, month, favorite, onPin, onTasks, onSellers, onOpen }: { s: MonitorStore; now: string; today: boolean; month: boolean; favorite: boolean; onPin: () => void; onTasks: () => void; onSellers: () => void; onOpen: () => void }) {
+function StoreCard({ no, s, now, today, month, favorite, onPin, onTasks, onSellers, onOpen }: { no: number; s: MonitorStore; now: string; today: boolean; month: boolean; favorite: boolean; onPin: () => void; onTasks: () => void; onSellers: () => void; onOpen: () => void }) {
  const d = done(s), tone = paceTone(pace(s)), lv = level(s, today ? now : "");
  // The problems of the card: «Продавец не отметился» is said by the sellers block when nobody is there.
  const issues = today ? storeIssues(s, now).filter(i => i.kind !== "seller" || sellersOf(s).length > 0) : [], issue = issues[0];
  return <article className={`mon-card${lv ? ` lv-${lv}` : ""}`}>
-  <div className="mon-h"><Pin on={favorite} name={s.name} onPin={onPin} /><button type="button" className="mon-nm mon-open" title="Открыть карточку магазина" onClick={onOpen}><b>{s.name}</b><small>{s.address || s.code}</small></button>
+  <div className="mon-h"><span className="mon-no num" title="Порядковый номер в списке">{no}</span><Pin on={favorite} name={s.name} onPin={onPin} /><button type="button" className="mon-nm mon-open" title="Открыть карточку магазина" onClick={onOpen}><b>{s.name}</b><small>{s.address || s.code}</small></button>
    {today ? <StateChip st={storeState(s, now)} compact /> : <span className={`mon-st${s.last_receipt ? "" : " none"}`}>{s.last_receipt ? <><b>посл. чек</b><small className="num">{s.last_receipt}</small></> : <b>чеков нет</b>}</span>}</div>
   <div className="mon-sales">
    <div className="mon-sr"><span className="mon-f num">{rubles(fact(s))} ₽</span><span className={`mon-pct ${tone}`}>{pct(d)}</span><span className="mon-p">{s.plan ? <>из <span className="num">{rubles(s.plan)} ₽</span></> : "плана нет"}</span></div>
@@ -306,10 +306,11 @@ function StoreCard({ s, now, today, month, favorite, onPin, onTasks, onSellers, 
 
 // The table (for a computer): no horizontal scroll — relative columns, long text cut.
 function StoreTable({ list, now, today, month, favorites, onPin, onTasks, onSellers, onOpen }: { list: MonitorStore[]; now: string; today: boolean; month: boolean; favorites: string[]; onPin: (id: string) => void; onTasks: (s: MonitorStore) => void; onSellers: (s: MonitorStore) => void; onOpen: (id: string) => void }) {
- const w = today ? ["19%", "12%", "11%", "6%", "9%", "5%", "6%", "12%", "15%"] : ["22%", "", "12%", "7%", "10%", "6%", "8%", "14%", "16%"];
- return <div className="eq-card"><table className="eq-t mon-t"><colgroup><col style={{ width: w[0] }} />{today && <col style={{ width: w[1] }} />}<col style={{ width: w[2] }} /><col style={{ width: w[3] }} /><col style={{ width: w[4] }} /><col className="mon-x" style={{ width: w[5] }} /><col className="mon-x" style={{ width: w[6] }} />{!month && <col style={{ width: "5%" }} />}<col style={{ width: w[7] }} /><col style={{ width: w[8] }} /></colgroup>
-  <thead><tr><th>Магазин</th>{today && <th>Статус</th>}<th className="r">Выручка / план</th><th className="r">% плана</th><th className="r">Чеки / ср.</th><th className="r mon-x" title="Заказы e-com и их доля от общей выручки магазина">E-com</th><th className="r mon-x">Посл. чек</th>{!month && <th className="c" title={reportTitle}>ОРП</th>}{month ? <><th className="r">План месяца</th><th className="r">% плана месяца</th></> : <><th>Продавцы</th><th>Задания дня</th></>}</tr></thead>
-  <tbody>{list.map(s => { const lv = level(s, now); return <tr key={s.store_id} className={lv ? `lv-${lv}` : ""}>
+ const w = today ? ["16%", "12%", "11%", "6%", "9%", "5%", "6%", "12%", "15%"] : ["19%", "", "12%", "7%", "10%", "6%", "8%", "14%", "16%"];
+ return <div className="eq-card"><table className="eq-t mon-t"><colgroup><col style={{ width: "3%" }} /><col style={{ width: w[0] }} />{today && <col style={{ width: w[1] }} />}<col style={{ width: w[2] }} /><col style={{ width: w[3] }} /><col style={{ width: w[4] }} /><col className="mon-x" style={{ width: w[5] }} /><col className="mon-x" style={{ width: w[6] }} />{!month && <col style={{ width: "5%" }} />}<col style={{ width: w[7] }} /><col style={{ width: w[8] }} /></colgroup>
+  <thead><tr><th className="r" title="Порядковый номер в списке">№</th><th>Магазин</th>{today && <th>Статус</th>}<th className="r">Выручка / план</th><th className="r">% плана</th><th className="r">Чеки / ср.</th><th className="r mon-x" title="Заказы e-com и их доля от общей выручки магазина">E-com</th><th className="r mon-x">Посл. чек</th>{!month && <th className="c" title={reportTitle}>ОРП</th>}{month ? <><th className="r">План месяца</th><th className="r">% плана месяца</th></> : <><th>Продавцы</th><th>Задания дня</th></>}</tr></thead>
+  <tbody>{list.map((s, i) => { const lv = level(s, now); return <tr key={s.store_id} className={lv ? `lv-${lv}` : ""}>
+   <td className="r num dim mon-no-t">{i + 1}</td>
    <td><div className="mon-tn"><Pin on={isFavorite(favorites, s.store_id)} name={s.name} onPin={() => onPin(s.store_id)} /><button type="button" className="mon-tnm mon-open" title="Открыть карточку магазина" onClick={() => onOpen(s.store_id)}><b className="mon-cut">{s.name}</b><small className="mon-cut dim">{s.address || s.code}</small></button></div></td>
    {today && <td><StateChip st={storeState(s, now)} /></td>}
    <td className="r"><b className="num">{rubles(fact(s))} ₽</b><small className="dim num">{s.plan ? `из ${rubles(s.plan)} ₽` : "плана нет"}</small></td>

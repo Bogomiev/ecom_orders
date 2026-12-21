@@ -43,3 +43,23 @@
 /* The marking codes of a request or a return line. */
 .mr-marks{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:2px;max-height:200px;overflow:auto}
 .mr-marks li{font:12px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--ink-2,inherit);word-break:break-all}
+/* The stores: the favourite ones (a star) and the grouping of the list by store. */
+.mr-store{max-width:260px}
+.mr-star{all:unset;cursor:pointer;width:22px;height:22px;display:inline-grid;place-items:center;border-radius:6px;font-size:16px;line-height:1;color:var(--muted);flex:none}
+.mr-star:hover{background:var(--panel-2);color:#e2a400}
+.mr-star.on{color:#e2a400}
+.mr-star:focus-visible{outline:2px solid var(--accent)}
+.mr-favs{display:inline-flex;align-items:center;gap:6px}
+.mr-favs.on{border-color:#e2a400;background:color-mix(in srgb,#e2a400 14%,var(--panel));color:var(--ink)}
+.mr-bar .sp{flex:1}
+.mr-grp{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink);cursor:pointer;white-space:nowrap}
+.mr-grp input{accent-color:var(--accent);margin:0;width:15px;height:15px}
+.mr-t tr.mr-gh td{background:var(--panel-2);padding:6px 10px;cursor:pointer;border-top:1px solid var(--line)}
+.mr-t tr.mr-gh:hover td{background:color-mix(in srgb,var(--accent) 8%,var(--panel-2))}
+.mr-ghi{display:inline-flex;align-items:center;gap:8px;font-size:13px}
+.mr-ghi b{font-weight:600}
+.mr-ghi .dim{color:var(--muted);font-size:12px}
+.mr-gn{font-size:11.5px;font-weight:600;color:var(--muted);background:var(--panel);border-radius:999px;padding:0 8px}
+.mr-fold{all:unset;cursor:pointer;width:16px;text-align:center;color:var(--muted);font-size:12px}
+.mr-fold:focus-visible{outline:2px solid var(--accent)}
+.mr-hid{margin:0;padding:10px 14px;font-size:12.5px;color:var(--muted);border-top:1px solid var(--line)}

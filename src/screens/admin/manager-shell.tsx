@@ -25,6 +25,7 @@ const icons = {
  groups: "<path d=\"M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10\"/>",
  plans: "<rect x=\"4\" y=\"3\" width=\"16\" height=\"18\" rx=\"2\"/><path d=\"M4 9h16M4 15h16M10 3v18\"/>",
  planLog: "<path d=\"M3 12a9 9 0 1 0 3-6.7L3 8\"/><path d=\"M3 3v5h5M12 7v5l3 2\"/>",
+ motivation: "<circle cx=\"12\" cy=\"9\" r=\"6\"/><path d=\"M8.5 14 7 22l5-3 5 3-1.5-8\"/>",
  users: "<circle cx=\"9\" cy=\"8\" r=\"3.5\"/><path d=\"M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.9.7 3.1 2.4 3.5 5.2\"/>",
  files: "<path d=\"M3 7V5h7l3 3h8v12H3z\"/>",
  tasks: "<path d=\"M10 6h10M10 12h10M10 18h10M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5 2.5-2.5M3.5 18l1.5 1.5 2.5-2.5\"/>",
@@ -66,8 +67,9 @@ export type MenuKey = keyof typeof icons;
 // The equipment sections live on /equipment and are chosen by ?section= (a store of «Оборудование» — by ?store=).
 export const equipmentSections = ["stores", "types", "models", "groups"] as const;
 export type EquipmentSection = typeof equipmentSections[number];
-// The sales plans live on /sales-plans: the table of a year, the journal by ?section=log.
-export const planSections = ["plans", "planLog"] as const;
+// The sales plans live on /sales-plans: the table of a year, the journal by ?section=log, the motivation actions by
+// ?section=motivation.
+export const planSections = ["plans", "planLog", "motivation"] as const;
 export type PlanSection = typeof planSections[number];
 // The administration lives on /admin: the users by default, the other sections by ?section= (as in the prototype: the
 // access, the directories, the system).
@@ -87,8 +89,9 @@ const services: Service[] = [
  { key: "equipment", name: "Оборудование", note: "Точки и справочники", color: "#5D6D74", icon: glyphs.equipment, href: "/equipment?section=stores", app: "equipment", items: [
   { key: "stores", label: "Оборудование", href: "/equipment?section=stores" }, { key: "types", label: "Типы оборудования", href: "/equipment?section=types" },
   { key: "models", label: "Модели оборудования", href: "/equipment?section=models" }, { key: "groups", label: "Группы хранения", href: "/equipment?section=groups" }] },
- { key: "plans", name: "Планы продаж", note: "Планы магазинов по месяцам", color: "#2E7A4E", icon: glyphs.target, href: "/sales-plans", app: "sales-plans", items: [
-  { key: "plans", label: "Планы по месяцам", href: "/sales-plans" }, { key: "planLog", label: "Журнал загрузок", href: "/sales-plans?section=log" }] },
+ { key: "plans", name: "Планы продаж", note: "Планы и мотивация магазинов", color: "#2E7A4E", icon: glyphs.target, href: "/sales-plans", app: "sales-plans", items: [
+  { key: "plans", label: "Планы по месяцам", href: "/sales-plans" }, { key: "planLog", label: "Журнал загрузок", href: "/sales-plans?section=log" },
+  { key: "motivation", label: "Мотивационные акции", href: "/sales-plans?section=motivation" }] },
  // «АРМ товароведа» (from the «Уценки, возвраты, списания» prototype): the requests of the stores (their returns among them)
  // and «Сроки годности» — the shelf life, the rules of the network and the store tasks of its control.
  { key: "merchandiser", name: "АРМ товароведа", note: "Уценки, возвраты, списания", color: "#7B2FB0", icon: glyphs.merchandiser, href: "/merchandiser", app: "merchandiser", items: [
