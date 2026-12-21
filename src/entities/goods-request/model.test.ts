@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
  ageLabel, approvalMessage, decisionError, isAuto, isLate, isUnchecked, matchesFilter, returnMatchesFilter, returnFailed, matchesReturnSearch, matchesSearch, minutesSince, queueTone, requestSum,
- revokeWarning, sortRequests, whenLabel,
+ revokeWarning, sortRequests, whenLabel, isActionable, isFinished, matchesDecision, statusRank, withinDepth, requestDocument, inScope, returnWithinDepth,
  type GoodsRequest, type StoreReturn,
 } from "./model";
 
@@ -74,7 +74,7 @@ describe("store returns", () => {
   expect(returnMatchesFilter(ret({ status: "SENT" }), "pending")).toBe(true);
   expect(returnMatchesFilter(ret({ status: "COMPLETED" }), "pending")).toBe(false);
   expect(returnMatchesFilter(ret({ status: "COMPLETED" }), "done")).toBe(true);
-  expect(returnMatchesFilter(ret({ status: "CANCELLED" }), "cancelled")).toBe(true);
+  expect(returnMatchesFilter(ret({ status: "CANCELLED" }), "done")).toBe(false);
   expect(returnMatchesFilter(ret({}), "approved")).toBe(false);
   expect(returnMatchesFilter(ret({}), "unchecked")).toBe(false);
   expect(returnMatchesFilter(ret({ status: "CANCELLED" }), "all")).toBe(true);
@@ -89,5 +89,41 @@ describe("store returns", () => {
   expect(matchesReturnSearch(ret({}), "перв")).toBe(true);
   expect(matchesReturnSearch(ret({}), "икра")).toBe(true);
   expect(matchesReturnSearch(ret({}), "вторая")).toBe(false);
+ });
+});
+
+describe("the list of «Заявки»", () => {
+ it("tells what may be acted on, the decision and the order of the statuses", () => {
+  const auto = row({ status: "approved", status_by: "" }), manual = row({ status: "approved", status_by: "Ковалёва" });
+  expect([row({}), auto, row({ status: "rejected" }), row({ status: "done" })].map(isActionable)).toEqual([true, true, false, false]);
+  expect([row({ status: "done" }), row({ status: "cancelled" }), row({})].map(isFinished)).toEqual([true, true, false]);
+  expect([auto, manual, row({}), row({ status: "cancelled" })].map(r => matchesDecision(r, "auto"))).toEqual([true, false, false, false]);
+  expect([auto, manual, row({}), row({ status: "rejected" }), row({ status: "cancelled" })].map(r => matchesDecision(r, "manual"))).toEqual([false, true, false, true, false]);
+  expect(matchesDecision(row({}), "")).toBe(true);
+  expect([row({}), auto, { ...auto, checked_at: "2026-12-09T12:00:00" }, row({ status: "rejected" }), row({ status: "done" }), row({ status: "cancelled" })].map(statusRank)).toEqual([0, 1, 2, 3, 4, 5]);
+ });
+ it("shows the finished requests for the days chosen", () => {
+  const done = row({ status: "done", status_at: "2026-12-07T15:00:00" });
+  expect(withinDepth(done, 3, now)).toBe(true);
+  expect(withinDepth(done, 1, now)).toBe(false);
+  expect(withinDepth(row({ status_at: "2026-01-01T00:00:00" }), 1, now)).toBe(true);
+  expect(returnWithinDepth({ status: "COMPLETED", date: "2026-12-01T10:00:00" }, 7, now)).toBe(false);
+  expect(returnWithinDepth({ status: "SENT", date: "2026-12-01T10:00:00" }, 1, now)).toBe(true);
+ });
+ it("groups the returns and the write-offs by their documents", () => {
+  expect(requestDocument(row({ kind: "return", status: "done", return_request_id: "rr1", document: "ВП-1" }))).toEqual({ key: "rr:rr1", kind: "return", number: "ВП-1", returnID: "rr1" });
+  expect(requestDocument(row({ kind: "writeoff", status: "done", document: "АС-7" }))).toEqual({ key: "wo:s:АС-7", kind: "writeoff", number: "АС-7", returnID: "" });
+  expect(requestDocument(row({ kind: "writeoff", status: "done", document: "" }))).toBeNull();
+  expect(requestDocument(row({ kind: "return", status: "approved", return_request_id: "rr1" }))).toBeNull();
+  expect(requestDocument(row({ kind: "markdown", status: "done" }))).toBeNull();
+ });
+ it("filters the stores: mine, favourite, of a manager, not assigned", () => {
+  const c = { assigned: new Map<string, number | null>([["a", 5], ["b", 6], ["c", null]]), me: 5, favorites: new Set(["b"]) };
+  const of = (scope: Parameters<typeof inScope>[1]) => ["a", "b", "c", "d"].filter(s => inScope(s, scope, c));
+  expect(of("my")).toEqual(["a", "b"]);
+  expect(of("fav")).toEqual(["b"]);
+  expect(of("m6")).toEqual(["b"]);
+  expect(of("none")).toEqual(["c", "d"]);
+  expect(of("all")).toEqual(["a", "b", "c", "d"]);
  });
 });

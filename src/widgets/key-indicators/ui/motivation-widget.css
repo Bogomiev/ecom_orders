@@ -1,0 +1,11 @@
+/* «Мотивационные акции» on the dashboard: the card under the sales; the windows in the look of «Рейтинг магазинов». */
+.mwg{position:relative}
+.mwg>.mw{animation:none}
+@media (prefers-reduced-motion:no-preference){.mwg>.mw{animation:mwg-in .25s ease-out}@keyframes mwg-in{from{opacity:.2;transform:translateX(8px)}}}
+.sw-rt.mwd{width:min(520px,100%)}
+/* «Подробнее» in the light window whatever the theme */
+.mwd-body{--panel:#fff;--border:#d3e0d6;--muted:#56655c;--text:#15241b;--blue:#0f7a3d;background:#fff;margin:12px 14px 14px;border:1px solid #d3e0d6;border-radius:16px;padding:12px 14px}
+.mwd-body .md-me{background:#e3f2e8}
+.mwd-body .mf-frame{background:#fff}
+.mwd-file{background:#fff;border:1px solid #d3e0d6;border-radius:16px;padding:8px}
+.mwd-file .mf-frame{height:min(520px,calc(100dvh - 160px))}
