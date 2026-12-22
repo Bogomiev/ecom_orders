@@ -7,7 +7,7 @@ import { cardPatch, fieldErrors, fieldsOf, type StoreCard, type StoreFields } fr
 import {
  cardFacts, specialText, weekHours, dayBars, hourBars, minutesOf, openedAt, openingSummary, storeIssues, storeState, taskBoard, type StoreDays, type StoreHours, type StoreState,
  belowPlan, byPeople, done, ecomShare, fact, filterStores, forDay, peopleOf, UNSET, sellerState, taskList, taskState, inScope, isFavorite, networkSummary, openTasks, pace, paceTone, searchStores, sellersOf, sellerTimes, sortStores, taskLine,
- toggleFavorite, type FranchiseMonitor, type MonitorDay, type MonitorFilter, type MonitorLayout, type MonitorScope, type MonitorSort, type MonitorStore, type MonitorTask, type StoreMonitor,
+ toggleFavorite, withoutCash, type FranchiseMonitor, type MonitorDay, type MonitorFilter, type MonitorLayout, type MonitorScope, type MonitorSort, type MonitorStore, type MonitorTask, type StoreMonitor,
 } from "@/entities/store-monitor/model";
 import { millions, rubles, thousands } from "@/entities/sales-plan/model";
 import { Dialog } from "@/shared/ui/dialog";
@@ -105,7 +105,7 @@ function Monitor({ section, franchise = false }: { section: "monitor" | "tasks";
  // «Мои» without favourites opens the choice of the stores.
  function chooseScope(v: MonitorScope) { setScope(v); if (v === "mine" && favorites !== null && !favorites.length) setPicking(true); }
 
- const all = data?.stores ?? [];
+ const all = section === "tasks" ? data?.stores ?? [] : withoutCash(data?.stores ?? []);
  const tus = peopleOf(all, "tu"), owners = franchise && franchiseOwner !== "" ? [] : peopleOf(all, "owner");
  // A choice no store has any more (the directory changed) shows all of them.
  const tu = tus.some(([v]) => v === tuPick) ? tuPick : "", owner = owners.some(([v]) => v === ownerPick) ? ownerPick : "";
@@ -135,7 +135,7 @@ function Monitor({ section, franchise = false }: { section: "monitor" | "tasks";
    <p><b>ТУ и собственник</b> — выбор рядом с «Мои»: плитки, список и задания магазинов считаются только по магазинам этого территориального управляющего и (или) собственника из справочника магазинов. Выбор запоминается в этом браузере.</p>
    <p><b>Мои магазины</b> — звёздочка у магазина или «Настроить». Список хранится у вашего пользователя и одинаков на любом устройстве; в режиме «Мои» плитки и список считаются только по ним.</p>
    <p><b>Статус магазина</b> (сегодня) — по режиму работы из справочника магазинов (особый день его перекрывает) и первым признакам работы: первому чеку или первому скану бейджа. «Не открыт» — время открытия прошло, а признаков работы нет. <b>Проблемы</b>: магазин не открыт, позднее открытие (больше 5 минут), магазин открыт, а продавец не отметился.</p>
-   <p><b>Карточка магазина</b> — по нажатию на название: режим, регион и ТУ, проблемы, продажи по часам против плана часа (план дня × обычная доля часа за четыре недели), продавцы и задания. <b>Задания магазинов</b> — в меню слева: каждое задание дня по всем магазинам.</p>
+   <p><b>Карточка магазина</b> — по нажатию на название: режим, регион и ТУ, проблемы, продажи по часам против плана часа (план дня × обычная доля часа за четыре недели), продавцы и задания. Инкассация в мониторинге не показывается. <b>Задания магазинов</b> — в меню слева: каждое задание дня по всем магазинам.</p>
    <p>Инцидентов со статусами «в работе / закрыт», графиков смен и связи с кассой пока нет: эти данные ещё не приходят в систему.</p>
   </Help></h1><p>{franchise && franchiseOwner !== null ? franchiseOwner ? `Франшиза «${franchiseOwner}» · ` : owner ? `Франшиза «${owner === UNSET ? "не указана" : owner}» · ` : "Все франшизы · " : ""}{data ? `${month ? `С ${dayMonth(data.from ?? data.date)} по ${dayMonth(data.date)}` : `${today ? "Сегодня" : "Вчера"}, ${dayMonth(data.date)}`} · ${stores.length} ${plural(stores.length, "магазин", "магазина", "магазинов")}${today || month ? ` · данные на ${data.now}` : " · итог дня"}` : "Загрузка…"}</p></div>
    <span className="sp" />

@@ -137,6 +137,8 @@ const lateLabel = (t: MonitorTask, pending: boolean) => t.later ? ` · ${t.later
 const receiptLeft = (t: MonitorTask) => `не принято ${t.pending} из ${t.total ?? t.pending}${lateLabel(t, true)}`;
 // A task is done when completed; «Печать ценников» — when nothing is left to print.
 export const taskDone = (t: MonitorTask) => t.status === "completed" || t.service === "price_print" && t.pending === 0;
+// «Мониторинг магазинов» does not show the cash collection: it is not a task to watch there («Задания магазинов» lists it).
+export const withoutCash = (stores: MonitorStore[]) => stores.map(s => ({ ...s, tasks: s.tasks.filter(t => t.service !== "cash_collection") }));
 export const openTasks = (s: MonitorStore) => s.tasks.filter(t => !taskDone(t));
 // The line of the tasks of a store: the first one not done (started ones first) and how many more.
 export function taskLine(s: MonitorStore, yesterday = false): { tone: "g" | "w" | ""; text: string; more: number } {

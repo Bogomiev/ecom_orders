@@ -1,11 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { byPeople, peopleOf, UNSET, cardFacts, specialText, weekHours, dayBars, hourBars, openedAt, openingSummary, sellerState, storeIssues, storeState, taskBoard, taskList, taskState, searchStores, belowPlan, done, ecomShare, filterStores, forDay, inScope, isFavorite, networkSummary, openTasks, pace, paceTone, sellersOf, sellerTimes, sortStores, taskLine, toggleFavorite, type MonitorSeller, type MonitorStore, type MonitorTask } from "./model";
+import { withoutCash, byPeople, peopleOf, UNSET, cardFacts, specialText, weekHours, dayBars, hourBars, openedAt, openingSummary, sellerState, storeIssues, storeState, taskBoard, taskList, taskState, searchStores, belowPlan, done, ecomShare, filterStores, forDay, inScope, isFavorite, networkSummary, openTasks, pace, paceTone, sellersOf, sellerTimes, sortStores, taskLine, toggleFavorite, type MonitorSeller, type MonitorStore, type MonitorTask } from "./model";
 
 const channel = (sum: number, count = 0) => ({ sum, count, lines: count * 3 });
 const store = (patch: Partial<MonitorStore>): MonitorStore => ({ store_id: "s", code: "10001", name: "01_Рогожский", address: "", plan: 100_000, retail: channel(0), ecom: channel(0), last_receipt: "", pace: 0.5, tasks: [], ...patch });
 const task = (patch: Partial<MonitorTask>): MonitorTask => ({ name: "Инкассация", short_name: "Инкассация", service: "cash_collection", status: "new", start: "09:00", pending: null, ...patch });
 
 describe("store monitor", () => {
+ it("does not show the cash collection among the tasks", () => {
+  const cash = { name: "Инкассация", short_name: "Инкассация", service: "cash_collection", status: "new" as const, start: "09:00", pending: null };
+  const tags = { ...cash, name: "Печать ценников", service: "price_print" };
+  const [only, both] = withoutCash([store({ tasks: [cash] }), store({ tasks: [cash, tags] })]);
+  expect(only.tasks).toEqual([]);
+  expect(both.tasks).toEqual([tags]);
+  expect(filterStores([only, both], "tasks")).toEqual([both]);
+ });
  it("filters the stores by the territorial manager and the owner", () => {
   const list = [store({ store_id: "a", tu: "Петров", owner: "СИД" }), store({ store_id: "b", tu: "Белова", owner: "СИД" }), store({ store_id: "c", tu: "Белова", owner: "ИП Чепец" }), store({ store_id: "d" })];
   expect(peopleOf(list, "tu")).toEqual([["Белова", 2], ["Петров", 1], [UNSET, 1]]);

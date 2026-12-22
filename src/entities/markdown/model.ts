@@ -14,6 +14,10 @@ export type Markdown = {
  kind: "markdown" | "return" | "writeoff"; reason: string; decision: string; checked_by: string; checked_at: string;
  // manual: the office cancelled its approval — it waits for the office, RMS does not approve it automatically.
  manual?: boolean;
+ // auto_at: when RMS approves the pending markdown automatically if the office does not decide it (the office only).
+ // check_required: the automatic approval waits for the check of an employee; RMS does not ask for it now — what it
+ // approved is simply approved.
+ auto_at?: string; check_required?: boolean;
  // marked: the product is marked (Честный ЗНАК); marks — the marking codes of its units, one per unit.
  marked?: boolean; marks?: string[];
  // A return or a write-off sent (done): the return request it went to 1C with, its status in 1C and the sending

@@ -7,7 +7,9 @@ const taskRoutes: [RegExp, string[]][] = [[/^tasks\/types$/, ["GET"]], [/^tasks\
 const storageGroupRoutes: [RegExp, string[]][] = [[/^storage_groups$/, ["GET", "POST"]], [/^storage_groups\/[1-9]\d*$/, ["PUT", "DELETE"]], [/^storage_groups\/products$/, ["GET", "PUT"]], [/^storage_groups\/hierarchy$/, ["GET", "PUT"]], [/^equipment_types$/, ["GET", "POST"]], [/^equipment_types\/[1-9]\d*$/, ["PUT", "DELETE"]], [/^equipment_models$/, ["GET", "POST"]], [/^equipment_models\/[1-9]\d*$/, ["PUT", "DELETE"]], [/^store_equipment$/, ["GET", "POST"]], [/^store_equipment\/stores$/, ["GET"]], [/^store_equipment\/[1-9]\d*$/, ["PUT", "DELETE"]]];
 const markdownRoutes: [RegExp, string[]][] = [[/^markdowns$/, ["GET", "POST"]], [/^markdowns\/product$/, ["GET"]], [/^markdowns\/[1-9]\d*\/(finish|withdraw|document)$/, ["PUT"]], [/^markdowns\/send$/, ["POST"]], [/^markdowns\/[1-9]\d*\/photos$/, ["POST"]], [/^markdowns\/photos\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i, ["GET"]],
   // «АРМ товароведа»: the requests of the stores for approval (RMS checks the application of the roles).
-  [/^goods_requests$/, ["GET"]], [/^goods_requests\/[1-9]\d*\/(approve|reject|check|revoke)$/, ["PUT"]],
+  [/^goods_requests$/, ["GET"]], [/^goods_requests\/[1-9]\d*\/(approve|reject|check|revoke|hold)$/, ["PUT"]],
+  // The search by a number of any age; the personal settings of the user.
+  [/^goods_requests\/search$/, ["GET"]], [/^goods_requests\/settings$/, ["PUT"]],
   // The history of a request; the stores assigned to the managers of the department (shared by the users of the application).
   [/^goods_requests\/[1-9]\d*\/history$/, ["GET"]], [/^goods_requests\/stores$/, ["GET"]], [/^goods_requests\/stores\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i, ["PUT"]],
   // «Сроки годности»: the shelf life and the rules of the products, the schemes, the settings, the store tasks.

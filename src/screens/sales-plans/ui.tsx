@@ -12,6 +12,7 @@ const icons = {
  lock: "<rect x=\"5\" y=\"11\" width=\"14\" height=\"10\" rx=\"2\"/><path d=\"M8 11V8a4 4 0 0 1 8 0v3\"/>",
  sheet: "<rect x=\"4\" y=\"3\" width=\"16\" height=\"18\" rx=\"2\"/><path d=\"M4 9h16M4 15h16M10 3v18\"/>",
  collapse: "<path d=\"M15 6l-6 6 6 6\"/>",
+ history: "<path d=\"M3 12a9 9 0 1 0 3-6.7L3 8\"/><path d=\"M3 3v5h5M12 7v5l3 2\"/>",
  close: "<path d=\"M6 6l12 12M18 6L6 18\"/>",
 } as const;
 export type IconName = keyof typeof icons;

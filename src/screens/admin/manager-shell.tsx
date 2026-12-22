@@ -24,7 +24,6 @@ const icons = {
  models: "<rect x=\"5\" y=\"2.5\" width=\"14\" height=\"19\" rx=\"1.5\"/><path d=\"M5 9h14M5 15h14M16 5v2\"/>",
  groups: "<path d=\"M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10\"/>",
  plans: "<rect x=\"4\" y=\"3\" width=\"16\" height=\"18\" rx=\"2\"/><path d=\"M4 9h16M4 15h16M10 3v18\"/>",
- planLog: "<path d=\"M3 12a9 9 0 1 0 3-6.7L3 8\"/><path d=\"M3 3v5h5M12 7v5l3 2\"/>",
  motivation: "<circle cx=\"12\" cy=\"9\" r=\"6\"/><path d=\"M8.5 14 7 22l5-3 5 3-1.5-8\"/>",
  users: "<circle cx=\"9\" cy=\"8\" r=\"3.5\"/><path d=\"M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.9.7 3.1 2.4 3.5 5.2\"/>",
  files: "<path d=\"M3 7V5h7l3 3h8v12H3z\"/>",
@@ -38,6 +37,7 @@ const icons = {
  regions: "<path d=\"M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z\"/><circle cx=\"12\" cy=\"9\" r=\"2.5\"/>",
  products: "<path d=\"M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10\"/><path d=\"M7.5 5l9 4\"/>",
  shelfLife: "<rect x=\"4\" y=\"5\" width=\"16\" height=\"16\" rx=\"2\"/><path d=\"M4 10h16M9 3v4M15 3v4M12 13v3l2 1.5\"/>",
+ documents: "<path d=\"M6 3h8l4 4v14H6z\"/><path d=\"M14 3v4h4M9 12h6M9 16h6\"/>",
  requests: "<path d=\"M9 6h11M9 12h11M9 18h11\"/><circle cx=\"4.5\" cy=\"6\" r=\"1\"/><circle cx=\"4.5\" cy=\"12\" r=\"1\"/><circle cx=\"4.5\" cy=\"18\" r=\"1\"/>",
  prices: "<path d=\"M3 12V4h8l10 10-8 8z\"/><circle cx=\"7.5\" cy=\"8.5\" r=\"1.3\"/>",
  pricingStores: "<path d=\"M3 9l1.5-5h15L21 9M4 9v11h16V9M3 9h18M9 20v-6h6v6\"/>",
@@ -67,9 +67,9 @@ export type MenuKey = keyof typeof icons;
 // The equipment sections live on /equipment and are chosen by ?section= (a store of «Оборудование» — by ?store=).
 export const equipmentSections = ["stores", "types", "models", "groups"] as const;
 export type EquipmentSection = typeof equipmentSections[number];
-// The sales plans live on /sales-plans: the table of a year, the journal by ?section=log, the motivation actions by
-// ?section=motivation.
-export const planSections = ["plans", "planLog", "motivation"] as const;
+// The sales plans live on /sales-plans: the table of a year (its journal of uploads opens by ?section=log), the motivation
+// actions by ?section=motivation.
+export const planSections = ["plans", "motivation"] as const;
 export type PlanSection = typeof planSections[number];
 // The administration lives on /admin: the users by default, the other sections by ?section= (as in the prototype: the
 // access, the directories, the system).
@@ -90,12 +90,12 @@ const services: Service[] = [
   { key: "stores", label: "Оборудование", href: "/equipment?section=stores" }, { key: "types", label: "Типы оборудования", href: "/equipment?section=types" },
   { key: "models", label: "Модели оборудования", href: "/equipment?section=models" }, { key: "groups", label: "Группы хранения", href: "/equipment?section=groups" }] },
  { key: "plans", name: "Планы продаж", note: "Планы и мотивация магазинов", color: "#2E7A4E", icon: glyphs.target, href: "/sales-plans", app: "sales-plans", items: [
-  { key: "plans", label: "Планы по месяцам", href: "/sales-plans" }, { key: "planLog", label: "Журнал загрузок", href: "/sales-plans?section=log" },
+  { key: "plans", label: "Планы по месяцам", href: "/sales-plans" },
   { key: "motivation", label: "Мотивационные акции", href: "/sales-plans?section=motivation" }] },
  // «АРМ товароведа» (from the «Уценки, возвраты, списания» prototype): the requests of the stores (their returns among them)
  // and «Сроки годности» — the shelf life, the rules of the network and the store tasks of its control.
  { key: "merchandiser", name: "АРМ товароведа", note: "Уценки, возвраты, списания", color: "#7B2FB0", icon: glyphs.merchandiser, href: "/merchandiser", app: "merchandiser", items: [
-  { key: "requests", label: "Заявки", href: "/merchandiser" }, { key: "shelfLife", label: "Сроки годности", href: "/merchandiser?section=shelf-life" }] },
+  { key: "requests", label: "Заявки", href: "/merchandiser" }, { key: "documents", label: "Документы", href: "/merchandiser?section=docs" }, { key: "shelfLife", label: "Сроки годности", href: "/merchandiser?section=shelf-life" }] },
  // «АРМ УФ»: the manager of a franchise — the monitoring of «АРМ ТУ» of the stores of the owner given to the user.
  { key: "franchise", name: "АРМ УФ", note: "Управляющий франшизой", color: "#0E7C86", icon: glyphs.armTu, href: "/franchise", app: "franchise", items: [
   { key: "franchiseMonitor", label: "Мониторинг магазинов", href: "/franchise" }] },
@@ -156,7 +156,7 @@ function setCollapsedStored(value: boolean) {
 }
 const phone = () => window.matchMedia("(max-width:820px)").matches;
 
-export function ManagerShell({ active, title, counts = {}, children }: { active: MenuKey; title: string; counts?: Partial<Record<MenuKey, number>>; children: (access: ReturnType<typeof useManagerAccess>) => ReactNode }) {
+export function ManagerShell({ active, title, counts = {}, overdue, children }: { active: MenuKey; title: string; counts?: Partial<Record<MenuKey, number>>; overdue?: MenuKey; children: (access: ReturnType<typeof useManagerAccess>) => ReactNode }) {
  const access = useManagerAccess();
  const { isDark, toggleTheme } = useTheme();
  const collapsed = useSyncExternalStore(subscribeCollapsed, () => localStorage.getItem(collapsedKey) === "1", () => false);
@@ -222,7 +222,7 @@ export function ManagerShell({ active, title, counts = {}, children }: { active:
    </div>
    <nav className="eq-nav" aria-label="Разделы">
     {!refused && current.items.map(item => [item.group && <div key={`g-${item.group}`} className="eq-nav-g eq-lbl">{item.group}</div>, <Link key={item.key} href={item.href} className={active === item.key ? "on" : ""} aria-current={active === item.key ? "page" : undefined} data-tip={item.label} onClick={close}>
-     <NavIcon markup={icons[item.key]} /><span className="eq-lbl">{item.label}</span>{counts[item.key] !== undefined && <span className="eq-cnt">{counts[item.key]}</span>}
+     <NavIcon markup={icons[item.key]} /><span className="eq-lbl">{item.label}</span>{counts[item.key] !== undefined && <span className={`eq-cnt${overdue === item.key ? " c" : ""}`}>{counts[item.key]}</span>}
     </Link>])}
    </nav>
    <div className="eq-foot">

@@ -2,7 +2,7 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import {
- documentKinds, isAuto, kindNames, queueNames, queueTone, requestDocument, requestSum, returnFailed, returnStatusNames,
+ documentKinds, isAuto, isDoneReturn, isHeld, isRevoked, kindNames, queueNames, queueTone, requestDocument, requestSum, returnStatusNames,
  type GoodsRequest, type RequestDocument, type RequestKind, type StoreReturn,
 } from "@/entities/goods-request/model";
 import { formatMoney, plural } from "@/entities/markdown/model";
@@ -34,20 +34,21 @@ export const Icon = ({ name, className }: { name: IconName; className?: string }
 export function StatusChip({ r }: { r: GoodsRequest }) {
  const chip = r.status === "pending" ? <span className="eq-chip w">На согласовании</span> : r.status === "approved" ? <span className="eq-chip g">Согласована</span>
   : r.status === "rejected" ? <span className="eq-chip c">Отклонена</span> : r.status === "cancelled" ? <span className="eq-chip n" title="Магазин отменил отправку на согласование">Отозвана магазином</span> : <span className="eq-chip n">Завершена</span>;
- return <span className="mr-st">{chip}{isAuto(r) && <AutoChip />}{r.status === "pending" && r.manual && <span className="eq-chip n" title={r.kind === "markdown" ? "Согласование отменено — автосогласования не будет" : "Согласование отменено"}>отменено согласование</span>}</span>;
+ return <span className="mr-st">{chip}{isAuto(r) && <AutoChip />}{isRevoked(r) && <span className="eq-chip n" title={r.kind === "markdown" ? "Согласование отменено — автосогласования не будет" : "Согласование отменено"}>отменено согласование</span>}{isHeld(r) && <span className="eq-chip n" title="Автосогласование остановлено — решает товаровед">без автосогласования</span>}</span>;
 }
 export const AutoChip = () => <span className="eq-chip mr-au" title="Никто не решил вовремя — RMS согласовала автоматически"><Icon name="bolt" />авто</span>;
 
 export const discountLabel = (r: GoodsRequest) => r.kind === "markdown" && r.discount !== null ? `−${r.discount}%` : "";
 export const sumLabel = (r: GoodsRequest) => { const s = requestSum(r); return s === null ? "нет цены" : formatMoney(s); };
 export const sumOf = (rows: GoodsRequest[]) => rows.reduce((a, r) => a + (requestSum(r) ?? 0), 0);
+export const dayWord = (n: number) => plural(n, "день", "дня", "дней");
 export const countLabel = (n: number) => `${n} ${plural(n, "заявка", "заявки", "заявок")}`;
 // A store of the lists: the name first, the code after it.
 export const storeLabel = (v: { store_code: string; store_name: string }) => `${v.store_name} ${v.store_code}`.trim();
 export const unitsLabel = (n: number) => `${n.toLocaleString("ru-RU", { maximumFractionDigits: 3 })} ед.`;
 
 export function ReturnStatusChip({ status }: { status: string }) {
- const cls = status === "COMPLETED" ? "g" : status === "CANCELLED" ? "n" : status === "NEW" ? "w" : "a";
+ const cls = isDoneReturn({ status }) ? "g" : status === "CANCELLED" ? "n" : status === "NEW" ? "w" : "a";
  return <span className={`eq-chip ${cls}`}>{returnStatusNames[status] ?? status}</span>;
 }
 export function QueueChip({ r }: { r: Pick<StoreReturn, "queue" | "error" | "attempts" | "max_attempts"> }) {
@@ -69,6 +70,10 @@ export function documentsOf(requests: GoodsRequest[]): Map<string, Doc> {
  return out;
 }
 export const docNumber = (d: Pick<Doc, "kind" | "number">) => d.number || (d.kind === "return" ? "номер 1С ещё не присвоен" : "без номера");
+// The number of a document in a table: opens the panel of the document.
+export function DocLink({ number, onOpen }: { number: string; onOpen: () => void }) {
+ return <button type="button" className="mr-docb" title="Открыть документ" onClick={e => { e.stopPropagation(); onOpen(); }} onKeyDown={e => e.stopPropagation()}><Icon name="doc" /><span>{number}</span></button>;
+}
 // The state of a document: a write-off is formed; a return goes as 1C answers.
 export function DocChip({ d }: { d: Pick<Doc, "kind" | "status" | "queue"> }) {
  if (d.kind === "writeoff") return <span className="eq-chip g">Сформирован</span>;
@@ -82,14 +87,5 @@ export function DocCard({ d, when, onOpen }: { d: Doc; when: (v: string) => stri
   <small>{storeLabel(d)} · {countLabel(d.requests.length)} · сформирован {when(d.at)}</small>
  </button>;
 }
-// A return of 1C made without a request (sent from 1C or the old window of the store) as a card of a document.
-export function ReturnCard({ v, when, onOpen }: { v: StoreReturn; when: (v: string) => string; onOpen: () => void }) {
- return <button type="button" className="mr-docc" onClick={onOpen}>
-  <span className="r1"><Icon name="doc" /><b>{documentKinds.return}</b><span className="num">{v.number || "без номера 1С"}</span><span className="sp" /><ReturnStatusChip status={v.status} /></span>
-  <small>{storeLabel(v)} · без заявки · {v.lines} {plural(v.lines, "строка", "строки", "строк")} · {when(v.date)}</small>
-  {returnFailed(v) && <small className="crit">1С: {v.error || "ошибка отправки"}</small>}
- </button>;
-}
-
 // A titled section of a card or a panel.
 export const Sec = ({ title, children }: { title: ReactNode; children: ReactNode }) => <section className="eq-sec"><h3 className="eq-sec-t">{title}</h3>{children}</section>;
