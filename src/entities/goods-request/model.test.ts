@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
  ageLabel, approvalMessage, decisionError, isAuto, isLate, isUnchecked, matchesFilter, returnMatchesFilter, returnFailed, matchesReturnSearch, matchesSearch, minutesSince, queueTone, requestSum,
- revokeWarning, sortRequests, whenLabel, isActionable, isFinished, matchesDecision, statusRank, withinDepth, requestDocument, inScope, returnWithinDepth,
+ revokeWarning, sortRequests, whenLabel, isActionable, isFinished, checkLabel, isHeld, isRevoked, shortWhen, withFound, statusRank, withinDepth, requestDocument, inScope, returnWithinDepth,
  type GoodsRequest, type StoreReturn,
 } from "./model";
 
@@ -15,8 +15,12 @@ const now = new Date(2026, 11, 9, 14, 30);
 
 describe("goods requests", () => {
  it("tells the markdowns approved automatically and not checked yet", () => {
-  const auto = row({ status: "approved", status_by: "", discount: 30 });
-  expect(isAuto(auto) && isUnchecked(auto)).toBe(true);
+  // RMS asks for no check now: what it approved is simply among the approved ones.
+  const plain = row({ status: "approved", status_by: "", discount: 30 });
+  expect([isAuto(plain), isUnchecked(plain), matchesFilter(plain, "unchecked"), matchesFilter(plain, "approved"), checkLabel(plain)]).toEqual([true, false, false, true, "без проверки"]);
+  const auto = { ...plain, check_required: true };
+  expect(isUnchecked(auto) && checkLabel(auto) === "не проверено").toBe(true);
+  expect(checkLabel({ ...auto, checked_at: "2026-12-09T12:00:00" })).toBe("проверено");
   expect(isUnchecked({ ...auto, checked_at: "2026-12-09T12:00:00" })).toBe(false);
   expect(isAuto(row({ status: "approved", status_by: "Ковалёва" }))).toBe(false);
   expect(isAuto(row({ status: "done", status_by: "" }))).toBe(true);
@@ -74,6 +78,8 @@ describe("store returns", () => {
   expect(returnMatchesFilter(ret({ status: "SENT" }), "pending")).toBe(true);
   expect(returnMatchesFilter(ret({ status: "COMPLETED" }), "pending")).toBe(false);
   expect(returnMatchesFilter(ret({ status: "COMPLETED" }), "done")).toBe(true);
+  expect(returnMatchesFilter(ret({ status: "PROCESSED" }), "done")).toBe(true);
+  expect(returnMatchesFilter(ret({ status: "PROCESSED" }), "pending")).toBe(false);
   expect(returnMatchesFilter(ret({ status: "CANCELLED" }), "done")).toBe(false);
   expect(returnMatchesFilter(ret({}), "approved")).toBe(false);
   expect(returnMatchesFilter(ret({}), "unchecked")).toBe(false);
@@ -93,14 +99,26 @@ describe("store returns", () => {
 });
 
 describe("the list of «Заявки»", () => {
- it("tells what may be acted on, the decision and the order of the statuses", () => {
-  const auto = row({ status: "approved", status_by: "" }), manual = row({ status: "approved", status_by: "Ковалёва" });
+ it("tells what may be acted on and the order of the statuses", () => {
+  const auto = row({ status: "approved", status_by: "", check_required: true });
   expect([row({}), auto, row({ status: "rejected" }), row({ status: "done" })].map(isActionable)).toEqual([true, true, false, false]);
   expect([row({ status: "done" }), row({ status: "cancelled" }), row({})].map(isFinished)).toEqual([true, true, false]);
-  expect([auto, manual, row({}), row({ status: "cancelled" })].map(r => matchesDecision(r, "auto"))).toEqual([true, false, false, false]);
-  expect([auto, manual, row({}), row({ status: "rejected" }), row({ status: "cancelled" })].map(r => matchesDecision(r, "manual"))).toEqual([false, true, false, true, false]);
-  expect(matchesDecision(row({}), "")).toBe(true);
   expect([row({}), auto, { ...auto, checked_at: "2026-12-09T12:00:00" }, row({ status: "rejected" }), row({ status: "done" }), row({ status: "cancelled" })].map(statusRank)).toEqual([0, 1, 2, 3, 4, 5]);
+ });
+ it("tells a cancelled approval from a stopped automatic one", () => {
+  const revoked = row({ manual: true, status_at: "2026-12-09T12:00:00" }), held = row({ manual: true });
+  expect([revoked, held, row({}), row({ manual: true, status: "approved" })].map(r => [isRevoked(r), isHeld(r)])).toEqual([[true, false], [false, true], [false, false], [false, false]]);
+ });
+ it("finds a document by its number with hyphens and without, adds the old ones found to the list", () => {
+  const r = row({ kind: "return", status: "done", code: "1", document: "ВП-000918" });
+  expect(["вп-000918", "вп000918", "000918", "-", "919"].map(q => matchesSearch(r, q))).toEqual([true, true, true, false, false]);
+  const fresh = row({ id: 1, status: "done" }), stale = row({ id: 1 }), old = row({ id: 2 });
+  expect(withFound([fresh], [stale, old])).toEqual([fresh, old]);
+  const list = [fresh];
+  expect(withFound(list, [stale])).toBe(list);
+ });
+ it("shortens the moments in the tables", () => {
+  expect(["2026-12-09T09:05:00", "2026-12-08T18:00:00", "2026-12-01T08:30:00"].map(v => shortWhen(v, now))).toEqual(["09:05", "вчера 18:00", "01.12 08:30"]);
  });
  it("shows the finished requests for the days chosen", () => {
   const done = row({ status: "done", status_at: "2026-12-07T15:00:00" });
@@ -108,6 +126,7 @@ describe("the list of «Заявки»", () => {
   expect(withinDepth(done, 1, now)).toBe(false);
   expect(withinDepth(row({ status_at: "2026-01-01T00:00:00" }), 1, now)).toBe(true);
   expect(returnWithinDepth({ status: "COMPLETED", date: "2026-12-01T10:00:00" }, 7, now)).toBe(false);
+  expect(returnWithinDepth({ status: "PROCESSED", date: "2026-12-01T10:00:00" }, 7, now)).toBe(false);
   expect(returnWithinDepth({ status: "SENT", date: "2026-12-01T10:00:00" }, 1, now)).toBe(true);
  });
  it("groups the returns and the write-offs by their documents", () => {

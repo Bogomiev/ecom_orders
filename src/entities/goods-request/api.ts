@@ -1,5 +1,5 @@
 import { authenticatedFetch } from "@/shared/api/auth";
-import type { GoodsRequest, RequestEvent, RequestStores, StoreReturn } from "./model";
+import type { GoodsRequest, RequestEvent, RequestSettings, RequestStores, StoreReturn } from "./model";
 
 // The requests of the stores (RMS opens them to the roles given «АРМ товароведа» and the admins). A request already
 // decided by someone else answers 409.
@@ -17,6 +17,11 @@ export const rejectGoodsRequest = (id: number, message: string) => request<Goods
 export const checkGoodsRequest = (id: number) => request<GoodsRequest>(`goods_requests/${id}/check`, "PUT");
 // Cancels the approval (automatic or not): the request is pending again and waits for the office.
 export const revokeGoodsRequest = (id: number) => request<GoodsRequest>(`goods_requests/${id}/revoke`, "PUT");
+// Stops the automatic approval of a pending markdown: the office decides it.
+export const holdGoodsRequest = (id: number) => request<GoodsRequest>(`goods_requests/${id}/hold`, "PUT");
+// The requests and the returns with this number (of the request or a part of the one of the document), however old.
+export const searchGoodsRequests = (query: string) => request<{ requests: GoodsRequest[]; returns: StoreReturn[] }>(`goods_requests/search?q=${encodeURIComponent(query)}`);
+export const saveRequestSettings = (settings: RequestSettings) => request<null>("goods_requests/settings", "PUT", settings);
 // The return requests of the stores (read only): the list and one with its lines and marking codes.
 export const loadStoreReturns = (days = 30) => request<StoreReturn[]>(`goods_requests/returns${period(days)}`);
 export const loadStoreReturn = (id: string) => request<StoreReturn>(`goods_requests/returns/${encodeURIComponent(id)}`);

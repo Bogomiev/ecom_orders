@@ -3,7 +3,7 @@ import { plural, type Markdown } from "../markdown/model";
 // The requests of the stores in «АРМ товароведа» (from the «Уценки, возвраты, списания» prototype): markdowns,
 // returns and write-offs, kept by RMS in the markdowns table (a batch of a product in a store with its photos). The
 // office approves a request (a markdown — with a discount) or rejects it with a message to the store. A markdown nobody
-// decided is approved by RMS automatically (status_by empty): the office checks it once. The store may withdraw its
+// decided is approved by RMS automatically (status_by empty). The store may withdraw its
 // request before the decision (cancelled): nothing is to be decided then. Moments are
 // YYYY-MM-DDTHH:MM:SS in the timezone of RMS (the same as the office's).
 export type GoodsRequest = Markdown;
@@ -17,7 +17,9 @@ export const kindNames: Record<RequestKind, { one: string; many: string; color: 
 
 // The answer is due in 4 hours; a request waiting longer is overdue.
 export const SLA_MINUTES = 240;
-export const discounts = [20, 30, 50, 70];
+// The variants of the discount (from the prototype); the default one is chosen first, approves many and is the discount
+// of an automatic approval.
+export const discountVariants = [{ value: 20, name: "Небольшая" }, { value: 30, name: "Стандартная" }, { value: 50, name: "Большая" }, { value: 70, name: "Максимальная" }];
 export const defaultDiscount = 30;
 export const maxMessage = 1000;
 // The quick reasons of a rejection by kind.
@@ -41,16 +43,22 @@ export function revokeWarning(r: Pick<GoodsRequest, "kind" | "status_by">) {
  return `Отменить ${r.status_by ? "согласование" : "автосогласование"}? Заявка вернётся в «На согласовании». ${what}`;
 }
 
-// The lists of the screen: by status; «unchecked» — the markdowns approved automatically and not checked yet. The
-// requests withdrawn by the store are only in «Все».
+// The lists of the screen, chosen by the tiles: by status; «unchecked» — approved automatically with a check asked and
+// not checked yet (they are among «Согласованы» too). The requests withdrawn by the store are only in «Все статусы».
 export type RequestFilter = "pending" | "unchecked" | "approved" | "rejected" | "done" | "all";
-export const requestFilters: [RequestFilter, string][] = [
- ["pending", "На согласовании"], ["unchecked", "Автосогласованы · не проверены"], ["approved", "Согласованы"],
- ["rejected", "Отклонены"], ["done", "Завершены"], ["all", "Все"],
-];
+export const filterNames: Record<RequestFilter, string> = {
+ pending: "На согласовании", unchecked: "Автосогласовано, не проверено", approved: "Согласованы", rejected: "Отклонено", done: "Завершено", all: "Все статусы",
+};
 export const isAuto = (r: Pick<GoodsRequest, "status" | "status_by">) => (r.status === "approved" || r.status === "done") && !r.status_by;
-export const isUnchecked = (r: Pick<GoodsRequest, "status" | "status_by" | "checked_at">) => r.status === "approved" && !r.status_by && !r.checked_at;
-export function matchesFilter(r: Pick<GoodsRequest, "status" | "status_by" | "checked_at">, filter: RequestFilter) {
+type AutoState = Pick<GoodsRequest, "status" | "status_by" | "checked_at" | "check_required">;
+export const isUnchecked = (r: AutoState) => r.status === "approved" && !r.status_by && !r.checked_at && r.check_required === true;
+// How an automatic approval stands with the check of an employee.
+export const checkLabel = (r: AutoState) => r.checked_at ? "проверено" : isUnchecked(r) ? "не проверено" : "без проверки";
+// A pending request the office took over: its approval was cancelled (the status changed since the store sent it) or the
+// automatic approval was stopped (it did not).
+export const isRevoked = (r: Pick<GoodsRequest, "status" | "manual" | "status_at" | "created_at">) => r.status === "pending" && Boolean(r.manual) && r.status_at !== r.created_at;
+export const isHeld = (r: Pick<GoodsRequest, "status" | "manual" | "status_at" | "created_at">) => r.status === "pending" && Boolean(r.manual) && r.status_at === r.created_at;
+export function matchesFilter(r: AutoState, filter: RequestFilter) {
  return filter === "all" || (filter === "unchecked" ? isUnchecked(r) : r.status === filter);
 }
 // A request is acted on in the list (selected, decided, checked, its approval cancelled) while pending or approved.
@@ -58,17 +66,9 @@ export const isActionable = (r: Pick<GoodsRequest, "status">) => r.status === "p
 // Finished: the store finished it (or a document of 1C did) or withdrew it.
 export const isFinished = (r: Pick<GoodsRequest, "status">) => r.status === "done" || r.status === "cancelled";
 
-// The filter «Решение»: by hand (decided by an employee) or automatically (by RMS).
-export type DecisionFilter = "" | "manual" | "auto";
-export function matchesDecision(r: Pick<GoodsRequest, "status" | "status_by">, decision: DecisionFilter) {
- if (!decision) return true;
- const auto = isAuto(r);
- return decision === "auto" ? auto : !auto && r.status !== "pending" && r.status !== "cancelled";
-}
-
 // The order of the requests of a kind in a store: pending, approved automatically and not checked, approved, rejected,
 // finished, withdrawn.
-export function statusRank(r: Pick<GoodsRequest, "status" | "status_by" | "checked_at">) {
+export function statusRank(r: AutoState) {
  return r.status === "pending" ? 0 : r.status === "approved" ? isUnchecked(r) ? 1 : 2 : r.status === "rejected" ? 3 : r.status === "done" ? 4 : 5;
 }
 
@@ -132,16 +132,32 @@ export function whenLabel(value: string, now: Date) {
  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
  return sameDay(d, now) ? `сегодня, ${time}` : sameDay(d, yesterday) ? `вчера, ${time}` : `${p2(d.getDate())}.${p2(d.getMonth() + 1)}, ${time}`;
 }
+// In a table: today the time only, «вчера 15:09», earlier «16.12 15:49».
+export function shortWhen(value: string, now: Date) {
+ return whenLabel(value, now).replace(/^сегодня, /, "").replace(",", "");
+}
+export const timeLabel = (value: string) => value.slice(11, 16);
 // The sum of a request at the regular price (null: no price).
 export function requestSum(r: Pick<GoodsRequest, "price" | "quantity">) {
  const p = Number(r.price ?? "");
  return r.price !== null && Number.isFinite(p) && p > 0 ? Math.round(p * r.quantity * 100) / 100 : null;
 }
 
-// The search: the product, its code, the number of the request, the store, the reason.
+// The number of a document is found with its hyphens and without them.
+const plain = (v: string) => v.toLowerCase().replaceAll("-", "");
+const hasNumber = (number: string, query: string) => plain(query) !== "" && plain(number).includes(plain(query));
+// The search: the product, its code, the number of the request, the store, the reason, the number of the document.
 export function matchesSearch(r: GoodsRequest, query: string) {
  const q = query.trim().toLowerCase();
- return !q || [r.name, r.code, r.barcode, String(r.id), r.store_code, r.store_name, r.reason, r.comment, r.document ?? ""].some(v => v.toLowerCase().includes(q));
+ return !q || [r.name, r.code, r.barcode, String(r.id), r.store_code, r.store_name, r.reason, r.comment].some(v => v.toLowerCase().includes(q)) || hasNumber(r.document ?? "", q);
+}
+// RMS is asked for the finished requests of any age only by what may be a number of a request or of a document.
+export const isNumberQuery = (query: string) => /\d/.test(query);
+// The requests (returns) of the lists with those found by a number; the lists are fresher.
+export function withFound<T extends { id: number | string }>(list: T[], found: T[]) {
+ const known = new Set(list.map(v => v.id));
+ const extra = found.filter(v => !known.has(v.id));
+ return extra.length ? [...list, ...extra] : list;
 }
 // The order of a list: the pending ones oldest first (the most overdue on top), the others newest decision first.
 export function sortRequests(rows: GoodsRequest[], filter: RequestFilter) {
@@ -175,12 +191,13 @@ export function queueTone(r: Pick<StoreReturn, "queue" | "error">) {
  return r.queue === "failed" ? "c" : r.queue === "done" ? "g" : r.error ? "w" : "";
 }
 // A return in the lists of the requests (the office decides nothing on it): an active one is with those «На
-// согласовании», a completed one with «Завершены», one the store cancelled only in «Все».
-export const isActiveReturn = (r: Pick<StoreReturn, "status">) => r.status !== "CANCELLED" && r.status !== "COMPLETED";
+// согласовании», a finished one (1C processed or completed it) with «Завершены», one the store cancelled only in «Все».
+export const isDoneReturn = (r: Pick<StoreReturn, "status">) => r.status === "PROCESSED" || r.status === "COMPLETED";
+export const isActiveReturn = (r: Pick<StoreReturn, "status">) => r.status !== "CANCELLED" && !isDoneReturn(r);
 export function returnMatchesFilter(r: Pick<StoreReturn, "status">, filter: RequestFilter) {
- return filter === "all" || (filter === "pending" ? isActiveReturn(r) : filter === "done" && r.status === "COMPLETED");
+ return filter === "all" || (filter === "pending" ? isActiveReturn(r) : filter === "done" && isDoneReturn(r));
 }
-// A return completed or cancelled is shown for the last days chosen, from its date.
+// A return finished or cancelled is shown for the last days chosen, from its date.
 export function returnWithinDepth(r: Pick<StoreReturn, "status" | "date">, days: number, now: Date) {
  return isActiveReturn(r) || minutesSince(r.date, now) <= days * 1440;
 }
@@ -188,12 +205,17 @@ export function returnWithinDepth(r: Pick<StoreReturn, "status" | "date">, days:
 export const returnFailed = (r: Pick<StoreReturn, "queue" | "error">) => r.queue === "failed" || (r.queue !== "done" && Boolean(r.error));
 export function matchesReturnSearch(r: StoreReturn, query: string) {
  const q = query.trim().toLowerCase();
- return !q || [r.number, r.product, r.store_code, r.store_name, r.manager, r.seller, r.id].some(v => v.toLowerCase().includes(q));
+ return !q || [r.product, r.store_code, r.store_name, r.manager, r.seller, r.id].some(v => v.toLowerCase().includes(q)) || hasNumber(r.number, q);
 }
 
 // The stores of the application with their managers (merchandiser_id null — not assigned), the managers of the
 // department and the user.
 export type RequestStore = { id: string; code: string; name: string; merchandiser_id: number | null };
-export type RequestStores = { stores: RequestStore[]; managers: { id: number; name: string }[]; me: number };
-// A change of a request: the status it got, who (empty — RMS), when (a moment of RMS).
+// settings — the personal ones of the user (null — not changed yet).
+export type RequestStores = { stores: RequestStore[]; managers: { id: number; name: string }[]; me: number; settings?: RequestSettings | null };
+// The personal settings, kept by RMS: whose stores are shown (empty — not chosen), the favourite stores, the finished
+// requests shown among all the statuses and for how many days.
+export type RequestSettings = { scope: StoreScope | ""; favorites: string[]; show_done: boolean; depth: number };
+export const defaultSettings: RequestSettings = { scope: "", favorites: [], show_done: false, depth: defaultDepth };
+// A change of a request: the status it got (held — the automatic approval was stopped), who (empty — RMS), when (a moment of RMS).
 export type RequestEvent = { status: string; by: string; at: string };

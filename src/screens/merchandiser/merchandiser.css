@@ -1,5 +1,5 @@
-/* «АРМ товароведа» → «Заявки»: the parts of the prototype the office screens do not have (the kind of a request, the
-   status chips with counts, the decision and the verdicts); the rest is the layout of the office services. */
+/* «АРМ товароведа» → «Заявки», «Документы»: the parts of the prototype the office screens do not have (the kind of a request, the
+   decision and the verdicts); the rest is the layout of the office services. */
 .mr-page{display:grid;gap:16px;min-width:0}
 .mr-page .crit{color:var(--crit)}.mr-page .warn{color:var(--warn)}.mr-page .good{color:var(--good)}
 .eq-tile.c .v{color:var(--crit)}.eq-tile.click.c{background:var(--crit-soft);border-color:transparent}
@@ -14,7 +14,6 @@
 .mr-fc:hover{border-color:var(--accent)}
 .mr-fc .n{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:600}
 .mr-fc.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}.mr-fc.on .n{color:inherit;opacity:.85}
-.mr-q{flex:1 1 220px;max-width:340px}
 .mr-t td.nm small{display:block}
 .mr-t .mr-wrap{min-width:180px;max-width:320px;white-space:normal}
 .mr-t td{white-space:nowrap}
@@ -39,7 +38,7 @@
 .mr-verd.c{background:var(--crit-soft)}.mr-verd.c>b{color:var(--crit)}
 .mr-verd.a{background:var(--accent-soft)}.mr-verd.a>b{color:var(--accent)}
 .mr-verd.n{background:var(--panel-2);color:var(--muted)}
-@media (max-width:640px){.mr-kvg{grid-template-columns:repeat(2,minmax(0,1fr))}.mr-q{max-width:none}}
+@media (max-width:640px){.mr-kvg{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* The marking codes of a request or a return line. */
 .mr-marks{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:2px;max-height:200px;overflow:auto}
 .mr-marks li{font:12px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--ink-2,inherit);word-break:break-all}
@@ -55,10 +54,6 @@
 .eq-btn.sm{padding:3px 9px;font-size:12px}
 .mr-fc.sm{font-size:12px;padding:3px 9px}
 .mr-fc.wn{box-shadow:inset 0 0 0 1px var(--warn)}
-.mr-dv{width:1px;align-self:stretch;background:var(--line);margin:2px 4px}
-.mr-mgrb{border-bottom:1px solid var(--line)}
-.mr-mgrb .mr-fchips{align-items:center}
-.mr-lab2{font-size:12px;color:var(--muted);margin-right:2px}
 .mr-dts{display:inline-flex;gap:6px;align-items:center;color:var(--muted);font-size:13px;white-space:nowrap;cursor:pointer}
 .mr-dts input[type=checkbox]{width:15px;height:15px;accent-color:var(--accent);margin:0}
 .mr-sel{width:auto;padding:5px 7px;font-size:12.5px}.mr-sel:disabled{opacity:.5}
@@ -90,7 +85,7 @@
 .mr-t tbody tr.mr-grt td>*{vertical-align:middle;margin-right:10px}
 .mr-t tbody tr.mr-grd td{padding:5px 10px 5px 48px;font-size:12.5px;border-bottom:1px dashed var(--line);cursor:pointer;white-space:normal}
 .mr-t tbody tr.mr-grd td>*{vertical-align:middle;margin-right:6px}
-.mr-t tbody tr.mr-grd svg{width:14px;height:14px;stroke:var(--muted);fill:none;stroke-width:1.8}
+.mr-t tbody tr.mr-grd svg{display:inline-block;width:14px;height:14px;stroke:var(--muted);fill:none;stroke-width:1.8}
 .mr-t tbody tr.mr-grd:hover td,.mr-t tbody tr.mr-grd.cur td{background:var(--panel-2)}
 .mr-t tbody tr.mr-grd:focus-visible td{outline:2px solid var(--accent);outline-offset:-2px}
 .mr-t tbody tr.mr-grd.nodoc td{cursor:default;font-size:12px}.mr-t tbody tr.mr-grd.nodoc:hover td{background:none}
@@ -101,7 +96,6 @@
 .mr-kind i{border-radius:3px}
 .mr-t td.mr-why{white-space:normal;min-width:120px;max-width:170px;font-size:12.5px}
 .mr-t td.mr-stc{white-space:normal;min-width:110px;max-width:190px}
-.mr-chk{margin-top:4px}
 .mr-phc{display:inline-flex;align-items:center;gap:4px;color:var(--muted);font-size:12.5px}
 .mr-phc svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8}
 .mr-phc.none{color:var(--crit)}
@@ -113,9 +107,7 @@
 .mr-note{font-size:12.5px;color:var(--muted);margin:0}
 .mr-dec.box{border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:13px}
 .mr-dec .sp,.mr-row .sp{flex:1}
-.mr-kvg.box{background:var(--panel-2);border-radius:10px;padding:12px 14px}
 /* A document of 1C, the history of a request. */
-.mr-docs{display:grid;gap:8px}
 .mr-docc{all:unset;box-sizing:border-box;cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:6px;width:100%}
 .mr-docc:hover{border-color:var(--accent)}.mr-docc:focus-visible{outline:2px solid var(--accent)}
 .mr-docc .r1{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
@@ -137,7 +129,6 @@
   --good-soft:color-mix(in srgb,var(--good) 14%,var(--panel));--warn-soft:color-mix(in srgb,var(--warn) 14%,var(--panel));--crit-soft:color-mix(in srgb,var(--crit) 12%,var(--panel));
   font-size:14px;line-height:1.45}
 .mr-modal{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:16px 18px;display:grid;gap:12px;width:min(520px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto}
-.mr-modal.wide{width:min(820px,calc(100vw - 32px))}
 .mr-modal h3{margin:0;display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;flex-wrap:wrap}.mr-modal h3 .sp{flex:1}
 .mr-mf{display:flex;gap:8px;justify-content:flex-end}
 /* «Настройки → Магазины и менеджеры». */
@@ -150,8 +141,33 @@
 .mr-starb.on{color:#D99A1B}.mr-starb.on svg{fill:currentColor}
 .mr-starb:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .mr-starb.sm{width:24px;height:24px;margin:-4px 8px -4px -6px;vertical-align:middle}.mr-starb.sm svg{width:15px;height:15px}
-/* The filter rows of the list: one size for the chips, the tabs, the search and the selects (the office buttons inherit
-   the font, so the size is set here). */
-.mr-bar .mr-fc,.mr-bar .eq-seg button,.mr-bar .eq-inp,.mr-bar .mr-sel,.mr-bar .mr-dts,.mr-bar .mr-lab2{font-size:13px}
-.mr-bar .mr-fc{padding:5px 11px}.mr-bar .mr-lab2{margin-right:4px}
-.mr-bar .mr-qin .eq-inp{padding-top:5px;padding-bottom:5px}
+/* The filters of the page in the row of its title: the search, the kind, the stores, the settings; the office buttons
+   inherit the font, so the size is set here. */
+.mr-head{align-items:center}
+.mr-hctl{flex:1;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px}
+.mr-hctl .mr-qin{flex:1 1 170px;min-width:150px;max-width:340px}
+.mr-stores{width:210px}
+.mr-hctl .eq-seg button,.mr-hctl .eq-inp,.mr-hctl .eq-btn{font-size:13px}
+.mr-hctl .eq-inp,.mr-hctl .eq-btn{padding-top:6px;padding-bottom:6px}.mr-hctl .mr-qin .eq-inp{padding-left:30px}
+@media (max-width:1240px){.mr-hctl .bt{display:none}}
+/* A narrow screen: the search and the settings next to the title, the kind and the stores in the second row. */
+@media (max-width:1180px){.mr-hctl{display:contents}.mr-hctl .mr-qin{order:1;flex:1 1 300px;max-width:none}.mr-hctl>.eq-btn{order:2}.mr-hctl>.eq-seg{order:3}.mr-hctl>.mr-stores{order:4}}
+/* The tiles choose the status. */
+.mr-tiles{grid-template-columns:repeat(5,minmax(0,1fr))}.mr-tiles .eq-tile{align-content:start}
+.mr-tiles .s>span{display:block}
+@media (max-width:900px){.mr-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.mr-stn{font-size:14px}
+.mr-aw{color:var(--accent)}.mr-t td.nm small.mr-aw{color:var(--accent);white-space:nowrap}
+.mr-aw svg{display:inline-block;width:11px;height:11px;fill:currentColor;vertical-align:-1px;margin-right:2px}
+.mr-dn{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+.mr-dseg button{display:inline-grid;justify-items:center;line-height:1.25;gap:0}.mr-dseg b{font-weight:600}.mr-dseg small{font-size:11px;font-weight:400;opacity:.85}
+.mr-verd .eq-btn{justify-self:start;margin-top:4px}
+/* The document of a request in the list: opens the panel of the document. */
+.mr-page .mr-docb{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--accent);margin-top:2px}
+.mr-docb svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8;flex:none}
+.mr-docb span{text-decoration:underline;text-underline-offset:2px}.mr-docb:hover span{text-decoration-thickness:2px}.mr-docb:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+/* What the store filled in. */
+.mr-fill{display:grid;gap:12px;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.mr-fl{display:grid;gap:4px}.mr-fl>span{font-size:11.5px;color:var(--muted)}.mr-fl>b{font-weight:500;font-size:13.5px}
+/* One size in the row over the list. */
+.mr-bar .eq-inp,.mr-bar .mr-sel,.mr-bar .mr-dts{font-size:13px}

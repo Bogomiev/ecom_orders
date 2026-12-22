@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { editPlan, loadPlanDays, loadPlanLog, loadPlanYear } from "@/entities/sales-plan/api";
 import {
  daySales, daysIn, delta, millions, moment, monthClosed, monthDative, monthGenitive, monthLower, monthNames, monthProgress, monthShort, networkDays, parseCellAmount,
@@ -15,7 +15,7 @@ import { GenerateDialog } from "./generate-dialog";
 import { ImportDialog } from "./import-dialog";
 import { MotivationList } from "./motivation-page";
 import { SplitDialog } from "./split-dialog";
-import { Icon, saveXlsx } from "./ui";
+import { Icon, Modal, saveXlsx } from "./ui";
 import "./sales-plans.css";
 
 // «Планы продаж» (from the «Планы продаж магазинов» prototype): the plans of the stores by month, uploaded from
@@ -23,9 +23,8 @@ import "./sales-plans.css";
 // is corrected right in its cell; a month opens by day (the sales of each day against its plan) and its plans are
 // split by day. Past months are closed. For admins only (the shell refuses everyone else, RMS too).
 export function SalesPlansPage() {
- const section = useSearchParams().get("section");
- const active = section === "log" ? "planLog" : section === "motivation" ? "motivation" : "plans";
- return <ManagerShell active={active} title="Планы продаж">{() => active === "planLog" ? <PlanLog /> : active === "motivation" ? <MotivationList /> : <PlanTable />}</ManagerShell>;
+ const active = useSearchParams().get("section") === "motivation" ? "motivation" : "plans";
+ return <ManagerShell active={active} title="Планы продаж">{() => active === "motivation" ? <MotivationList /> : <PlanTable />}</ManagerShell>;
 }
 
 const thisYear = () => new Date().getFullYear();
@@ -39,7 +38,7 @@ function YearSwitch({ year, onChange }: { year: number; onChange: (y: number) =>
  const now = thisYear();
  return <div className="eq-seg" role="radiogroup" aria-label="Год">{[now - 1, now, now + 1].map(y => <button key={y} type="button" role="radio" aria-checked={y === year} className={y === year ? "on" : ""} onClick={() => onChange(y)}>{y}</button>)}</div>;
 }
-type Dialog = { kind: "import"; year: number; month: number } | { kind: "split" } | { kind: "generate" } | null;
+type Dialog = { kind: "import"; year: number; month: number } | { kind: "split" } | { kind: "generate" } | { kind: "log" } | null;
 
 function PlanTable() {
  const [year, setYear] = useState(thisYear);
@@ -50,7 +49,9 @@ function PlanTable() {
  const [error, setError] = useState("");
  const [onlyMissing, setOnlyMissing] = useState(false);
  const [editing, setEditing] = useState<{ store: string; month: number } | null>(null);
- const [dialog, setDialog] = useState<Dialog>(null);
+ // The journal of the uploads opens by its button or by the old link (?section=log), which its closing drops.
+ const byLink = useSearchParams().get("section") === "log", router = useRouter();
+ const [dialog, setDialog] = useState<Dialog>(() => byLink ? { kind: "log" } : null);
  const [selected, setSelected] = useState<Set<string>>(() => new Set());
  const [toast, setToast] = useToast();
  const [version, setVersion] = useState(0);
@@ -190,6 +191,7 @@ function PlanTable() {
      <button type="button" role="radio" aria-checked={showMissing} className={showMissing ? "on" : ""} disabled={!missing.length} onClick={() => setOnlyMissing(true)}>Без плана на {label}{missing.length > 0 && <b className="sp-cnt num">{missing.length}</b>}</button>
     </div>
     <span className="sp" />
+    <button type="button" className="eq-btn" title="Все загрузки, сформированные планы и ручные правки за год" onClick={() => setDialog({ kind: "log" })}><Icon name="history" />Журнал загрузок</button>
     <button type="button" className="eq-btn" disabled={!plan || closed(month)} title={closed(month) ? `${monthNames[month - 1]} ${year} — прошедший месяц, формировать план нельзя` : `Сформировать план на ${monthLower(month)} ${year} как коэффициент от другого месяца`} onClick={openGenerate}><Icon name="stats" />Сформировать</button>
     <button type="button" className="eq-btn pri" disabled={!plan} title={`${loaded ? "Загрузить заново" : "Загрузить"} план на ${monthLower(month)} ${year}`} onClick={() => setDialog({ kind: "import", year, month })}><Icon name="upload" />Загрузить из Excel</button>
    </div>
@@ -254,6 +256,7 @@ function PlanTable() {
   </div>
   {dialog?.kind === "import" && plan && <ImportDialog stores={stores} initial={dialog} onClose={() => setDialog(null)} onDone={(y, m, text) => { setDialog(null); setYear(y); setMonth(m); setToast(text); reload(); }} />}
   {dialog?.kind === "split" && plan && <SplitDialog year={year} month={month} plan={plan} stores={stores} selected={selected} onClose={() => setDialog(null)} onDone={done} />}
+  {dialog?.kind === "log" && <PlanLog year={year} onClose={() => { setDialog(null); if (byLink) router.replace("/sales-plans"); }} />}
   {dialog?.kind === "generate" && data && <GenerateDialog year={year} month={month} years={[data.plan, data.previous]} stores={stores} selected={selected} onClose={() => setDialog(null)} onDone={done} />}
   {toast && <div className="eq-toast" role="status">{toast}</div>}
  </>;
@@ -307,8 +310,8 @@ function CellInput({ value, onDone }: { value: number | null; onDone: (raw: stri
 
 // The journal of a year: uploads (the last one of a month is in force), plans formed from another month and edits
 // by hand; an upload for a closed month shows its reason.
-function PlanLog() {
- const [year, setYear] = useState(thisYear);
+function PlanLog({ year: initial, onClose }: { year: number; onClose: () => void }) {
+ const [year, setYear] = useState(initial);
  const [data, setData] = useState<{ year: number; list: PlanUpload[] } | null>(null);
  const [error, setError] = useState("");
  useEffect(() => {
@@ -317,8 +320,7 @@ function PlanLog() {
   return () => { active = false; };
  }, [year]);
  const list = data?.year === year ? data.list : null;
- return <>
-  <div className="eq-head"><div><h1>Журнал загрузок <Help><p>Все загрузки планов из Excel, сформированные планы и ручные правки за год. Действует последняя загрузка по месяцу, предыдущие помечены как заменённые. Загрузка за прошедший месяц отмечена «задним числом», причина — при наведении.</p></Help></h1></div></div>
+ return <Modal label="Журнал загрузок" title={<>Журнал загрузок <Help><p>Все загрузки планов из Excel, сформированные планы и ручные правки за год. Действует последняя загрузка по месяцу, предыдущие помечены как заменённые. Загрузка за прошедший месяц отмечена «задним числом», причина — при наведении.</p></Help></>} icon="history" width={1100} onClose={onClose}>
   {error && <p role="alert" className="eq-error">{error}</p>}
   <div className="eq-card">
    <div className="sp-bar"><YearSwitch year={year} onChange={setYear} /></div>
@@ -335,5 +337,5 @@ function PlanLog() {
     </tr>)}</tbody>
    </table></div>}
   </div>
- </>;
+ </Modal>;
 }
