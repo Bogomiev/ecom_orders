@@ -1,4 +1,7 @@
+import { classifierMatch } from "../classifier/model";
 import { plural } from "../markdown/model";
+import { categoryTree } from "../product-catalog/categories";
+import { hierarchyIndex } from "../storage-group/model";
 
 // «АРМ ценообразователя» in its operational version (from the «АРМ ценообразователя» prototype): the prices of 1C by
 // the pricing models and the stores. A model is a price type of 1C the stores sell by; 1C sends no names, the office
@@ -68,35 +71,31 @@ export const formatDay = (v: string) => v ? `${v.slice(8, 10)}.${v.slice(5, 7)}.
 export const daysFrom = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 864e5);
 export const recent = (p: ModelPrice | undefined, today: string) => !!p?.changed_at && p.prev !== null && daysFrom(p.changed_at, today) <= RECENT_DAYS;
 
-// The filters of the prices: the search (the name or the code), the own product hierarchy, the flags of the prices (in
+// The filters of the prices: the search (the name or the code), node — the choice in the own product hierarchy, the flags of the prices (in
 // some model, or in the chosen one), the archived and inactive products (hidden by default).
 export type PriceFlag = "all" | "recent" | "promo" | "next";
-export type PriceFilter = { q: string; category: string; grp: string; subgroup: string; flag: PriceFlag; hidden: boolean };
-export const emptyFilter: PriceFilter = { q: "", category: "", grp: "", subgroup: "", flag: "all", hidden: false };
+export type PriceFilter = { q: string; node: string; flag: PriceFlag; hidden: boolean };
+export const emptyFilter: PriceFilter = { q: "", node: "", flag: "all", hidden: false };
 export const priceFlags: [PriceFlag, string][] = [["all", "Все"], ["recent", `Изменились за ${RECENT_DAYS} дней`], ["promo", "В акции"], ["next", "Новая цена запланирована"]];
-export const NO_GROUP = "(не указана)";
-const level = (v: string) => v || NO_GROUP;
 
 function flagMatch(p: ModelPrice | undefined, flag: PriceFlag, today: string) {
  if (!p) return false;
  return flag === "recent" ? recent(p, today) : flag === "promo" ? p.promo !== null : flag === "next" ? p.next !== null : true;
 }
 // models: the price types the flags look at (the chosen model, or all of them); stores: the store columns shown too.
-export function filterProducts(list: PricedProduct[], f: PriceFilter, models: string[], today: string, stores: PricingStore[] = []) {
- const q = f.q.trim().toLowerCase();
+export function filterProducts(list: PricedProduct[], f: PriceFilter, models: string[], today: string, stores: PricingStore[] = [], tree: PriceTree = priceTree(list)) {
+ const q = f.q.trim().toLowerCase(), inNode = classifierMatch(f.node, tree.index);
  const cells = (p: PricedProduct) => [...models.map(m => p.prices[m]), ...stores.map(s => storePrice(p, s))];
  return list.filter(p => (f.hidden || (!p.archived && !p.inactive)) &&
-  (!f.category || level(p.category) === f.category) && (!f.grp || level(p.grp) === f.grp) && (!f.subgroup || level(p.subgroup) === f.subgroup) &&
+  inNode(tree.leafOf.get(p.code)) &&
   (!q || p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q)) &&
   (f.flag === "all" ? models.some(m => p.prices[m]) : cells(p).some(v => flagMatch(v, f.flag, today))));
 }
-// The levels of the hierarchy under the chosen ones with the number of products: categories, groups of the category,
-// subgroups of the group.
-export function hierarchy(list: PricedProduct[], f: Pick<PriceFilter, "category" | "grp">) {
- const count = (values: string[]) => [...values.reduce((m, v) => m.set(v, (m.get(v) ?? 0) + 1), new Map<string, number>())].sort((a, b) => a[0] === NO_GROUP ? 1 : b[0] === NO_GROUP ? -1 : a[0].localeCompare(b[0], "ru"));
- const inCat = f.category ? list.filter(p => level(p.category) === f.category) : [];
- const inGrp = f.grp ? inCat.filter(p => level(p.grp) === f.grp) : [];
- return { categories: count(list.map(p => level(p.category))), groups: count(inCat.map(p => level(p.grp))), subgroups: count(inGrp.map(p => level(p.subgroup))) };
+// The own product hierarchy of the products (category → group → subgroup) and the node of each of them by its code.
+export type PriceTree = ReturnType<typeof priceTree>;
+export function priceTree(list: PricedProduct[]) {
+ const { nodes, leafOf } = categoryTree(list.map(p => ({ code: p.code, category: p.category, group: p.grp, subgroup: p.subgroup })));
+ return { index: hierarchyIndex(nodes, true), leafOf };
 }
 
 // The history of a product by model: the regular and the promotional records, the newest first.

@@ -1,4 +1,5 @@
 import { daysBetween, plural } from "../markdown/model";
+import { hierarchyIndex } from "../storage-group/model";
 
 // «Сроки годности» (from the prototypes «АРМ товароведа — сроки годности» and «Задание магазина — контроль сроков
 // годности»): the shelf life of the producer is set by the office per product, the rules of the network per group of
@@ -56,6 +57,13 @@ export function effectiveRule(own: ShelfLifeRule, parent: string | null, groups:
  }
  return { rule, from };
 }
+// The parts of the rules a product has nowhere: neither its own nor from the groups above it.
+export const unsetParts = (p: Pick<ShelfLifeProduct, "rule" | "parent_id">, groups: Map<string, ShelfLifeGroup>) => {
+ const { from } = effectiveRule(p.rule, p.parent_id, groups);
+ return ruleParts.filter(k => !from[k]);
+};
+// The groups as the tree of the classifier.
+export const shelfLifeTree = (groups: ShelfLifeGroup[]) => hierarchyIndex(groups.map(g => ({ id: g.id, parent_id: g.parent_id, code: g.code, name: g.name, level: g.level, marked: false, storage_group_id: null })), true);
 export const groupIndex = (groups: ShelfLifeGroup[]) => new Map(groups.map(g => [g.id, g]));
 
 // The class of a shelf life: the first class on whose days it does not exceed (the last one on takes the rest); a class

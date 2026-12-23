@@ -11,18 +11,6 @@
 .pc-tree{display:grid;gap:1px;border:1px solid var(--border);border-radius:12px;padding:8px;max-height:calc(100vh - 220px);overflow:auto;position:sticky;top:12px}
 .pc-tree-bar{display:flex;align-items:center;gap:4px;padding:2px 6px 8px}.pc-tree-bar b{flex:1;font-size:13px;font-weight:650}
 .admin-panel .pc-tree-bar button.sd-link{font-size:12.5px}
-.pc-node{display:flex;align-items:center;gap:2px;padding-left:calc(var(--ind,0) * 16px);border-radius:8px;min-width:0}
-.admin-panel button.pc-node,.admin-panel .pc-node>button.pc-pick{display:flex;align-items:center;gap:6px;border:0;border-radius:8px;padding:6px 8px;text-align:left;font-size:13.5px;min-width:0;background:none;color:var(--text)}
-.admin-panel button.pc-node{width:100%}
-.admin-panel .pc-node>button.pc-pick{flex:1}
-.pc-node.on,.admin-panel button.pc-node.on{background:color-mix(in srgb,var(--blue) 14%,var(--panel))}
-.pc-node.on .pc-nm{color:var(--blue);font-weight:600}
-.pc-node.off .pc-nm{color:var(--muted);text-decoration:line-through}
-.pc-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pc-n{flex:none;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-.admin-panel button.pc-car{display:inline-grid;place-items:center;width:22px;height:22px;flex:none;padding:0;border:0;border-radius:6px;color:var(--muted);font-size:16px;line-height:1;transition:transform .15s}
-.pc-car.open{transform:rotate(90deg)}.pc-car-sp{width:22px;flex:none}
-.pc-out .pc-nm{color:var(--pc-warn)}
 .pc-empty{padding:8px;font-size:13px}
 .pc-list{min-width:0}
 .pc-list-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;background:var(--panel-soft);border-radius:12px;margin-bottom:10px}

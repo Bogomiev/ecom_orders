@@ -1,0 +1,30 @@
+/* The filter by a classifier (the prototype «АРМ товароведа», «Правила и сроки»): a button with a tree in a popover; the
+   tree alone is the side panel of the goods directory. The selectors are longer than those of the buttons of the pages. */
+.clf{position:relative;display:inline-flex;max-width:100%}
+.clf button.clf-b.clf-b{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:8px;height:33px;max-width:270px;padding:0 11px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--ink);font-size:13px}
+.clf button.clf-b.clf-b:hover,.clf button.clf-b.clf-b[aria-expanded=true]{border-color:var(--accent)}
+.clf-b svg{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+.clf-b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.clf button.clf-b.clf-b.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600;padding-right:32px}
+.clf button.clf-c.clf-c{all:unset;cursor:pointer;position:absolute;right:4px;top:5px;width:24px;height:23px;display:grid;place-items:center;border-radius:5px;color:var(--accent);font-size:12px}
+.clf button.clf-c.clf-c:hover{background:var(--panel)}
+.clf button.clf-b.clf-b:focus-visible,.clf button.clf-c.clf-c:focus-visible,.clf-row button.clf-i.clf-i:focus-visible{outline:2px solid var(--accent);outline-offset:-1px}
+.clf-pop{position:absolute;z-index:30;left:0;top:calc(100% + 6px);width:min(380px,calc(100vw - 48px));background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--drawer-shadow);padding:8px}
+.clf-tree{display:grid;gap:6px;min-width:0}
+.clf-tree input.clf-q.clf-q{width:100%;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;padding:6px 9px;font:inherit;font-size:13px}
+.clf-tree input.clf-q.clf-q:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.clf-list{overflow:auto;min-width:0}
+.clf-pop .clf-list{max-height:min(420px,60vh)}
+.clf-row{display:flex;align-items:stretch;border-radius:6px;padding-left:calc(var(--depth) * 20px)}
+.clf-row:hover{background:var(--panel-2)}.clf-row.on{background:var(--accent-soft)}
+.clf-row .clf-x.clf-x{all:unset;flex:none;width:28px;min-height:32px;display:grid;place-items:center}
+.clf-row button.clf-x.clf-x{cursor:pointer;color:var(--muted)}.clf-row button.clf-x.clf-x:hover{color:var(--accent)}
+.clf-x svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2}.clf-x.open svg{transform:rotate(90deg)}
+.clf-row button.clf-i.clf-i{all:unset;box-sizing:border-box;cursor:pointer;flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:5px 9px 5px 2px;font-size:13px;line-height:1.35;border-radius:5px;color:var(--ink)}
+.clf-i span{flex:1;min-width:0;overflow-wrap:anywhere}
+.clf-row.root .clf-i span{font-weight:600}.clf-row.on .clf-i span{color:var(--accent);font-weight:600}
+.clf-row.none .clf-i span{color:var(--muted)}.clf-row.off .clf-i span{color:var(--muted);text-decoration:line-through}
+.clf-i mark{background:var(--warn-soft);color:inherit;border-radius:2px;padding:0 1px}
+.clf-i b{flex:none;font-size:11.5px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--muted);min-width:18px;text-align:right}
+.clf-i i{flex:none;font-size:11px;font-weight:600;font-style:normal;font-variant-numeric:tabular-nums;color:var(--crit);background:var(--crit-soft);border-radius:8px;padding:1px 6px}
+.clf-empty{margin:0;padding:12px 8px;color:var(--muted);font-size:13px}

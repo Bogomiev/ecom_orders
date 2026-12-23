@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { deleteMarkdownScheme, loadShelfLifeSetup, loadShelfLifeTasks, saveMarkdownScheme, saveShelfLifeRule, saveShelfLifeSettings } from "@/entities/shelf-life/api";
 import {
- acceptText, classColors, classOf, classRange, daysLabel, effectiveRule, groupIndex, isLateTask, markdownText, returnText, ruleParts, ruleSteps, ruleWarnings, schemeName, stepsError,
- taskState, taskStateOrder, taskStates, taskText, writeoffText,
+ acceptText, classColors, classOf, classRange, daysLabel, effectiveRule, groupIndex, isLateTask, markdownText, returnText, ruleParts, ruleSteps, ruleWarnings, schemeName, shelfLifeTree, stepsError,
+ taskState, taskStateOrder, taskStates, taskText, unsetParts, writeoffText,
  type EffectiveRule, type MarkdownScheme, type MarkdownStep, type RulePart, type ShelfLifeClass, type ShelfLifeGroup, type ShelfLifeProduct, type ShelfLifeRule, type ShelfLifeSetup, type ShelfLifeTaskRow, type ShelfLifeTasks,
 } from "@/entities/shelf-life/model";
+import { classifierCounts, classifierMatch } from "@/entities/classifier/model";
+import { ClassifierFilter } from "@/entities/classifier/ui";
 import { displayName, formatDate, plural } from "@/entities/markdown/model";
 import { Drawer } from "../equipment/drawer";
 import { Help } from "../equipment/equipment-ui";
@@ -79,26 +81,32 @@ function ClassBar({ setup, lives, value, onChange, onSettings }: { setup: ShelfL
 
 function ItemsView({ setup, onSaved, onToast }: { setup: ShelfLifeSetup; onSaved: () => void; onToast: (t: string) => void }) {
  const [query, setQuery] = useState("");
- const [group, setGroup] = useState("all");
+ const [node, setNode] = useState("");
+ // Which rules the products have: all of them, those a part is set nowhere for (any or one), those with their own.
+ const [rules, setRules] = useState<"all" | "unset" | "own" | RulePart>("all");
  const [cls, setCls] = useState<number | "all" | "none">("all");
  const [openID, setOpenID] = useState<string | null>(null);
  const [settings, setSettings] = useState(false);
  const groups = useMemo(() => groupIndex(setup.groups), [setup.groups]);
- const roots = useMemo(() => setup.groups.filter(g => !g.parent_id || !groups.has(g.parent_id)), [setup.groups, groups]);
- // The category of a product: the top group above it.
- const rootOf = useCallback((id: string | null) => { let g = id ? groups.get(id) : undefined; const seen = new Set<string>(); while (g?.parent_id && groups.has(g.parent_id) && !seen.has(g.id)) { seen.add(g.id); g = groups.get(g.parent_id); } return g?.id ?? ""; }, [groups]);
+ const tree = useMemo(() => shelfLifeTree(setup.groups), [setup.groups]);
+ const unset = useMemo(() => new Map(setup.products.map(p => [p.id, unsetParts(p, groups)])), [setup.products, groups]);
+ const isUnset = (p: ShelfLifeProduct, part?: RulePart) => { const v = unset.get(p.id) ?? []; return part ? v.includes(part) : v.length > 0; };
+ const counts = useMemo(() => classifierCounts(setup.products.map(p => p.parent_id), tree), [setup.products, tree]);
+ const unsetCounts = useMemo(() => classifierCounts(setup.products.filter(p => unset.get(p.id)?.length).map(p => p.parent_id), tree), [setup.products, unset, tree]);
+ const inNode = useMemo(() => classifierMatch(node, tree), [node, tree]);
  const q = query.trim().toLowerCase();
  const own = (p: ShelfLifeProduct) => Object.keys(p.rule).length > 0;
  const base = setup.products.filter(p => (!q || displayName(p.name).toLowerCase().includes(q) || p.code.toLowerCase().includes(q))
-  && (group === "all" || group === "own" && own(p) || group === "" && !rootOf(p.parent_id) || rootOf(p.parent_id) === group));
+  && inNode(p.parent_id) && (rules === "all" || (rules === "own" ? own(p) : isUnset(p, rules === "unset" ? undefined : rules))));
  const list = base.filter(p => cls === "all" || cls === "none" && p.shelf_life === null || typeof cls === "number" && p.shelf_life !== null && classOf(p.shelf_life, setup.classes) === cls);
  const open = openID ? setup.products.find(p => p.id === openID) ?? null : null;
- const noGroup = setup.products.filter(p => !rootOf(p.parent_id)).length;
+ const partCounts = ruleParts.map(k => [k, setup.products.filter(p => isUnset(p, k)).length] as const).filter(v => v[1] > 0);
  return <>
   <div className="eq-toolbar">
+   <ClassifierFilter index={tree} counts={counts} warn={unsetCounts} warnTitle="Товаров, у которых установлены не все правила" value={node} onChange={setNode} />
    <input type="search" className="eq-inp eq-search" placeholder="Найти товар: название или код" aria-label="Найти товар" value={query} onChange={e => setQuery(e.target.value)} />
-   <select className="eq-inp" aria-label="Категория" value={group} onChange={e => setGroup(e.target.value)}><option value="all">Все категории</option>{roots.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
-    {noGroup > 0 && <option value="">Без группы иерархии · {noGroup}</option>}<option value="own">Только со своими правилами · {setup.products.filter(own).length}</option></select>
+   <select className="eq-inp" aria-label="Правила" value={rules} onChange={e => setRules(e.target.value as typeof rules)}><option value="all">Все правила</option><option value="unset">Не установлено · {setup.products.filter(p => isUnset(p)).length}</option>
+    {partCounts.map(([k, n]) => <option key={k} value={k}>{"\u00a0\u00a0\u00a0"}не установлено: {partTitles[k][0].toLowerCase()} · {n}</option>)}<option value="own">Свои правила у товара · {setup.products.filter(own).length}</option></select>
   </div>
   <ClassBar setup={setup} lives={base.map(p => p.shelf_life)} value={cls} onChange={setCls} onSettings={() => setSettings(true)} />
   <div className="eq-card"><div className="eq-tw"><table className="eq-t sl-t">
@@ -114,7 +122,7 @@ function ItemsView({ setup, onSaved, onToast }: { setup: ShelfLifeSetup; onSaved
      <td className="sl-wrap"><RuleCell eff={eff} part="writeoff" text={writeoffText(eff.rule.writeoff)} /></td>
     </tr>; })}</tbody>
   </table>
-  {!list.length ? <p className="eq-empty">Ничего не найдено</p> : list.length > SHOWN && <p className="eq-empty">Показаны первые {SHOWN} из {list.length} — уточните поиск или выберите категорию</p>}</div></div>
+  {!list.length ? <p className="eq-empty">Ничего не найдено</p> : list.length > SHOWN && <p className="eq-empty">Показаны первые {SHOWN} из {list.length} — уточните поиск или выберите группу в классификаторе</p>}</div></div>
   {open && <RuleDrawer key={open.id} kind="products" id={open.id} title={displayName(open.name)} sub={[open.code, open.storage_group].filter(Boolean).join(" · ")} life={open.shelf_life} own={open.rule} parent={open.parent_id} setup={setup} groups={groups}
    onClose={() => setOpenID(null)} onSaved={() => { setOpenID(null); onSaved(); onToast("Правила товара сохранены"); }} />}
   {settings && <SettingsDrawer setup={setup} onClose={() => setSettings(false)} onSaved={() => { setSettings(false); onSaved(); onToast("Настройки сохранены"); }} />}

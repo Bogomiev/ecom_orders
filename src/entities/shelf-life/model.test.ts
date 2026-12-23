@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionBlock, classOf, classRange, earliestOf, effectiveRule, groupIndex, isLateTask, leftOf, lotErrors, markdownPercent, recommend, ruleWarnings, schemeName, stepsError, taskState, toneOf,
+import { actionBlock, classOf, classRange, earliestOf, effectiveRule, groupIndex, isLateTask, leftOf, lotErrors, markdownPercent, recommend, ruleWarnings, schemeName, shelfLifeTree, stepsError, taskState, toneOf, unsetParts,
  type ShelfLifeClass, type ShelfLifeGroup, type ShelfLifeTaskItem, type ShelfLifeTaskRow } from "./model";
 
 const classes: ShelfLifeClass[] = [{ name: "Ультракороткий", days: 5, on: true }, { name: "Короткий", days: 15, on: true }, { name: "Средний", days: 60, on: false }, { name: "Длительный", days: 180, on: true }, { name: "Сверхдлительный", on: true }];
@@ -18,6 +18,10 @@ describe("shelf life", () => {
   expect(r.rule).toEqual({ task: { mode: "left", days: 7 }, return: { mode: "approve", days: 10 } });
   expect(r.from).toEqual({ task: "own", return: "Икра" });
   expect(effectiveRule({}, null, groupIndex(groups)).rule).toEqual({});
+  // The parts set nowhere: neither by the product nor by the groups above it.
+  expect(unsetParts({ rule: { accept: { mode: "pct", value: 70 } }, parent_id: "sub" }, groupIndex(groups))).toEqual(["markdown", "writeoff"]);
+  expect(unsetParts({ rule: {}, parent_id: null }, groupIndex(groups)).length).toBe(5);
+  expect(shelfLifeTree(groups).children.get("root")?.map(g => g.id)).toEqual(["sub"]);
  });
  it("classifies a shelf life, a class not on giving its range to the next", () => {
   expect([3, 10, 40, 100, 400].map(d => classOf(d, classes))).toEqual([0, 1, 3, 3, 4]);

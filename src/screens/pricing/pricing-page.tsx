@@ -4,9 +4,11 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type K
 import { useSearchParams } from "next/navigation";
 import { loadPriceHistory, loadPriceModels, loadPrices, loadPricingStores, savePriceModel } from "@/entities/pricing/api";
 import {
- COLUMNS_KEY, daysFrom, delta, emptyFilter, filterProducts, formatDay, formatDelta, formatRub, hierarchy, historyOf, isOpen, maxModelName, modelName, PAGE_SIZE, priceFlags, recent, RECENT_DAYS, searchStores, storeColumns, storePrice, storeStatus,
+ COLUMNS_KEY, daysFrom, delta, emptyFilter, filterProducts, formatDay, formatDelta, formatRub, historyOf, isOpen, maxModelName, modelName, PAGE_SIZE, priceFlags, priceTree, recent, RECENT_DAYS, searchStores, storeColumns, storePrice, storeStatus,
  type ModelPrice, type PriceFilter, type PriceModel, type PriceRecord, type PricedProduct, type PricingStore,
 } from "@/entities/pricing/model";
+import { classifierCounts } from "@/entities/classifier/model";
+import { ClassifierFilter } from "@/entities/classifier/ui";
 import { displayName, localToday, plural } from "@/entities/markdown/model";
 import { ManagerShell } from "../admin/manager-shell";
 import { Drawer } from "../equipment/drawer";
@@ -54,16 +56,17 @@ function PricesView() {
  const added = useMemo(() => storeColumns(cols, stores, models), [cols, stores, models]);
  const current = models.find(m => m.price_type === model) ?? models[0];
  const shown = useMemo(() => (mode === "model" && current ? [current] : models).map(m => m.price_type), [mode, current, models]);
- const list = useMemo(() => filterProducts(products, f, shown, today, mode === "cmp" ? added : []), [products, f, shown, today, mode, added]);
+ const tree = useMemo(() => priceTree(products), [products]);
+ const list = useMemo(() => filterProducts(products, f, shown, today, mode === "cmp" ? added : [], tree), [products, f, shown, today, mode, added, tree]);
  // The columns of the matrix: each model (its flagship stands for it), then the stores of the model added by hand.
  const columns = models.flatMap(m => [{ key: m.price_type, m, store: null as PricingStore | null }, ...added.filter(v => v.price_type === m.price_type).map(v => ({ key: v.id, m, store: v as PricingStore | null }))]);
  const addable = models.map(m => ({ m, list: stores.filter(v => v.price_type === m.price_type && isOpen(v) && v.id !== m.flagship_store_id && !added.some(a => a.id === v.id)) })).filter(g => g.list.length);
- const levels = useMemo(() => hierarchy(products.filter(p => f.hidden || (!p.archived && !p.inactive)), f), [products, f]);
+ const counts = useMemo(() => classifierCounts(products.filter(p => f.hidden || (!p.archived && !p.inactive)).map(p => tree.leafOf.get(p.code)), tree.index), [products, f.hidden, tree]);
  const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE)), at = Math.min(page, pages - 1);
  const rows = list.slice(at * PAGE_SIZE, at * PAGE_SIZE + PAGE_SIZE);
  const storeName = (id: string) => { const s = stores.find(v => v.id === id); return s ? s.name : ""; };
  const set = (patch: Partial<PriceFilter>) => { setF(v => ({ ...v, ...patch })); setPage(0); };
- const filtered = f.q || f.category || f.flag !== "all" || f.hidden;
+ const filtered = f.q || f.node || f.flag !== "all" || f.hidden;
  const unnamed = models.filter(m => !m.name).length;
  return <div className="pr-page">
   <div className="eq-head"><div><h1>Цены <Help>
@@ -81,12 +84,8 @@ function PricesView() {
    {mode === "model" && models.length > 0 && <div className="pr-bar"><span className="dim small">Модель</span>
     <div className="eq-seg" role="radiogroup" aria-label="Модель">{models.map(m => <button key={m.price_type} type="button" role="radio" aria-checked={current?.price_type === m.price_type} className={current?.price_type === m.price_type ? "on" : ""} onClick={() => { setModel(m.price_type); setPage(0); }}>{modelName(m)} <span className="num dim">{m.stores}</span></button>)}</div></div>}
    <div className="pr-bar">
+    <ClassifierFilter index={tree.index} counts={counts} value={f.node} onChange={node => set({ node })} />
     <input type="search" className="eq-inp pr-q" placeholder="Название или код товара" aria-label="Поиск товара" value={f.q} onChange={e => set({ q: e.target.value })} />
-    <select className="eq-inp" aria-label="Категория" value={f.category} onChange={e => set({ category: e.target.value, grp: "", subgroup: "" })}><option value="">Все категории</option>{levels.categories.map(([v, n]) => <option key={v} value={v}>{v} ({n})</option>)}</select>
-    <span className="dim" aria-hidden="true">›</span>
-    <select className="eq-inp" aria-label="Группа" value={f.grp} disabled={!f.category} onChange={e => set({ grp: e.target.value, subgroup: "" })}><option value="">{f.category ? "Все группы" : "Группа"}</option>{levels.groups.map(([v, n]) => <option key={v} value={v}>{v} ({n})</option>)}</select>
-    <span className="dim" aria-hidden="true">›</span>
-    <select className="eq-inp" aria-label="Подгруппа" value={f.subgroup} disabled={!f.grp} onChange={e => set({ subgroup: e.target.value })}><option value="">{f.grp ? "Все подгруппы" : "Подгруппа"}</option>{levels.subgroups.map(([v, n]) => <option key={v} value={v}>{v} ({n})</option>)}</select>
     <label className="eq-inline small"><input type="checkbox" checked={f.hidden} onChange={e => set({ hidden: e.target.checked })} /> архивные и неактивные</label>
     {filtered && <button type="button" className="eq-btn ghost" onClick={() => { setF(emptyFilter); setPage(0); }}>Сбросить</button>}
    </div>

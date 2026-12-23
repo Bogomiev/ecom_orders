@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { delta, emptyFilter, filterProducts, formatDay, formatDelta, formatRub, hierarchy, historyOf, isOpen, modelName, recent, searchStores, storeColumns, storePrice, type ModelPrice, type PricedProduct, type PricingStore } from "./model";
+import { delta, emptyFilter, filterProducts, formatDay, formatDelta, formatRub, historyOf, isOpen, modelName, priceTree, recent, searchStores, storeColumns, storePrice, type ModelPrice, type PricedProduct, type PricingStore } from "./model";
 
 const price = (patch: Partial<ModelPrice>): ModelPrice => ({ price: 100, changed_at: "2026-11-01", prev: null, next: null, next_at: "", promo: null, promo_end: "", ...patch });
 const product = (patch: Partial<PricedProduct>): PricedProduct => ({ id: "1", code: "00-1", name: "Икра горбуши", is_weight: false, inactive: false, archived: false, category: "Икра", grp: "Икра красная", subgroup: "Горбуша", prices: { a: price({}) }, promos: {}, ...patch });
@@ -29,14 +29,15 @@ describe("pricing", () => {
   expect(ids({})).toEqual(["1", "2", "4"]);
   expect(ids({ hidden: true })).toEqual(["1", "2", "3", "4"]);
   expect(ids({ q: "00-2" })).toEqual(["2"]);
-  expect(ids({ category: "(не указана)" })).toEqual(["2"]);
+  const node = (name: string) => [...priceTree(list).index.byID.values()].find(n => n.name === name)!.id;
+  expect(ids({ node: node("Икра") })).toEqual(["1", "4"]);
+  expect(ids({ node: node("Горбуша"), q: "кета" })).toEqual(["4"]);
+  // Outside the hierarchy.
+  expect(ids({ node: "-" })).toEqual(["2"]);
   expect(ids({ flag: "promo" })).toEqual(["2"]);
   expect(ids({ flag: "promo" }, ["a"])).toEqual([]);
   expect(ids({ flag: "next" })).toEqual(["4"]);
   expect(ids({}, ["b"])).toEqual(["2"]);
-  const h = hierarchy(list, { category: "Икра", grp: "Икра красная" });
-  expect(h.categories).toEqual([["Икра", 3], ["(не указана)", 1]]);
-  expect(h.subgroups).toEqual([["Горбуша", 3]]);
  });
  it("prices a store column by its model and its own promotional price type", () => {
   const p = product({ prices: { a: price({ promo: 90, promo_end: "2026-12-12" }) }, promos: { pa: { price: 90, end: "2026-12-12" }, pc: { price: 80, end: "" } } });
