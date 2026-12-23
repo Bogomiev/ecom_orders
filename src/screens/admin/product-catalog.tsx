@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { loadCatalogGroups, loadCatalogProducts, loadCategories, saveCategories } from "@/entities/product-catalog/api";
 import { categoryTree, inCategories, levelCounts, readCategorySheet, type CategoryCatalog, type CategorySheet } from "@/entities/product-catalog/categories";
 import { allFlags, barcodeOrder, catalogIndex, catalogProducts, groupCounts, isMarkingCode, markingName, ungroupedNode, type CatalogBarcode, type CatalogGroup, type CatalogProduct, type FlagFilter, type ProductFlagsFilter } from "@/entities/product-catalog/model";
+import { ClassifierTree } from "@/entities/classifier/ui";
 import { readXlsxSheets } from "@/entities/sales-plan/xlsx";
-import { branchIDs, hierarchyIndex, nodeName, nodePath, plural, treeRows } from "@/entities/storage-group/model";
+import { branchIDs, hierarchyIndex, nodePath, plural } from "@/entities/storage-group/model";
 import { RefreshButton } from "./admin-controls";
 import "./store-directory.css";
 import "./product-catalog.css";
@@ -94,7 +95,6 @@ export function ProductCatalog() {
  const outside = counts.get(ungroupedNode) ?? 0;
  const outsideName = "Без группы иерархии";
  const choose = (id: string) => { setGroup(id); setShown(pageSize); };
- const toggle = (id: string) => setOpen(v => { const next = new Set(v); if (next.has(id)) next.delete(id); else next.add(id); return next; });
  const switchTo = (next: Mode) => { setMode(next); setGroup(""); setOpen(new Set()); setShown(pageSize); try { localStorage.setItem(modeKey, next); } catch { /* the choice is not kept */ } };
  const title = group === "" ? "Все товары" : group === ungroupedNode ? outsideName : nodePath(group, index);
 
@@ -167,12 +167,7 @@ export function ProductCatalog() {
   <div className="pc-body">
    <nav className="pc-tree" aria-label="Иерархия товаров">
     <div className="pc-tree-bar"><b>{own ? "Своя иерархия" : "Иерархия 1С"}</b><button type="button" className="sd-link" disabled={!index.byID.size} onClick={() => setOpen(new Set(branchIDs(index)))}>раскрыть</button><button type="button" className="sd-link" disabled={!open.size} onClick={() => setOpen(new Set())}>свернуть</button></div>
-    <button type="button" className={`pc-node${group === "" ? " on" : ""}`} onClick={() => choose("")}><span className="pc-car-sp" /><span className="pc-nm">Все товары</span><span className="pc-n">{products.length}</span></button>
-    {treeRows(index, open).map(({ node, depth, leaf }) => <div key={node.id} className={`pc-node${group === node.id ? " on" : ""}${node.marked ? " off" : ""}`} style={{ "--ind": depth } as CSSProperties}>
-     {leaf ? <span className="pc-car-sp" /> : <button type="button" className={`pc-car${open.has(node.id) ? " open" : ""}`} aria-expanded={open.has(node.id)} aria-label={`${open.has(node.id) ? "Свернуть" : "Раскрыть"} «${nodeName(node)}»`} onClick={() => toggle(node.id)}>›</button>}
-     <button type="button" className="pc-pick" title={node.marked ? "Помечена на удаление в 1С" : node.code || nodeName(node)} onClick={() => choose(node.id)}><span className="pc-nm">{nodeName(node)}</span><span className="pc-n">{counts.get(node.id) ?? 0}</span></button>
-    </div>)}
-    {outside > 0 && <button type="button" className={`pc-node pc-out${group === ungroupedNode ? " on" : ""}`} onClick={() => choose(ungroupedNode)}><span className="pc-car-sp" /><span className="pc-nm">{outsideName}</span><span className="pc-n">{outside}</span></button>}
+    {index.byID.size > 0 && <ClassifierTree index={index} counts={counts} value={group} onChange={choose} allName="Все товары" outsideName={outsideName} expanded={open} onExpanded={setOpen} />}
     {!loading && !index.byID.size && <p className="pc-empty">{own ? "Своя иерархия ещё не загружена." : "Иерархии пока нет: она приходит из 1С вместе с товарами."}</p>}
    </nav>
    <section className="pc-list" aria-label="Товары">
