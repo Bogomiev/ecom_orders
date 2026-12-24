@@ -172,3 +172,27 @@ it("lets only admins load the own product hierarchy", async () => {
   expect(proxyRMS).toHaveBeenCalledWith(expect.any(Request), "/product_categories", false, 60_000);
   expect((await call("DELETE", "product_categories")).status).toBe(404);
 });
+it.each<[Method, string]>([
+  ["GET", "supplies/setup"], ["GET", "supplies/schedule?month=2026-12"], ["GET", "supplies/store?store_id=s"], ["GET", "supplies/picking"],
+  ["POST", "supplies/items"], ["PUT", "supplies/items/3"], ["DELETE", "supplies/items/3"], ["PUT", "supplies/items/3/settings"], ["PUT", "supplies/categories/2/move"],
+  ["PUT", "supplies/groups/2/restore"], ["DELETE", "supplies/windows/4"], ["GET", "supplies/requests?month=2026-12"], ["PUT", "supplies/requests/next"], ["POST", "supplies/requests/print"],
+  ["GET", "supplies/requests/1001"], ["PUT", "supplies/requests/1001/extend"], ["PUT", "supplies/store/1001/accept"], ["GET", "supplies/picking/1001"], ["PUT", "supplies/picking/1001/lines/3"], ["PUT", "supplies/picking/1001/ship"],
+])("passes %s %s of the supplies to RMS", async (method, path) => {
+  vi.mocked(requireSession).mockResolvedValueOnce(new NextResponse(null, { status: 401 }));
+  expect((await call(method, path)).status).toBe(401);
+  expect(proxyRMS).not.toHaveBeenCalled();
+  expect((await call(method, path)).status).toBe(200);
+  expect(proxyRMS).toHaveBeenCalledWith(expect.any(Request), `/${path}`);
+});
+it.each<[Method, string]>([["POST", "supplies/setup"], ["GET", "supplies/items"], ["DELETE", "supplies/store/1001/draft"], ["GET", "supplies/store/1001/draft"], ["PUT", "supplies/picking"], ["PUT", "supplies/picking/0/ship"], ["PUT", "supplies/requests/1001"], ["POST", "supplies/items/3/photo"], ["GET", "supplies/x"]])("rejects %s %s of the supplies", async (method, path) => {
+  expect((await call(method, path)).status).toBe(404);
+  expect(proxyRMS).not.toHaveBeenCalled();
+});
+it("keeps the photo of a position with the browser and closes it to a guest", async () => {
+  vi.mocked(requireSession).mockResolvedValueOnce(new NextResponse(null, { status: 401 }));
+  expect((await call("GET", "supplies/items/3/photo?v=1")).status).toBe(401);
+  const response = await call("GET", "supplies/items/3/photo?v=1");
+  expect(proxyRMS).toHaveBeenCalledWith(expect.any(Request), "/supplies/items/3/photo");
+  expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+  expect(response.headers.get("Cache-Control")).toContain("private");
+});

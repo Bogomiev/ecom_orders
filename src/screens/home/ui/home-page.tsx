@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AUTH_CHANGED_EVENT, getCurrentUser } from "@/shared/api/auth";
-import { isOfficeOnly } from "@/shared/lib/permissions";
+import { isOfficeOnly, isPickerOnly, PICKING_PATH } from "@/shared/lib/permissions";
 import { useOrderHistoryDays } from "@/entities/order";
 import { PageShell } from "@/shared/ui/page-shell";
 import { WidgetPanel } from "@/shared/ui/widget-panel";
@@ -21,9 +21,14 @@ export function HomePage() {
   const [isHistoryEnabled, setIsHistoryEnabled] = useState(false);
   const historyDays = useOrderHistoryDays();
   const router = useRouter();
-  // A manager sees only stopper management, also right after logging in by a link with a token.
+  // A manager sees only stopper management, also right after logging in by a link with a token; a picker of the warehouse
+  // sees only the picking.
   useEffect(() => {
-    const redirect = () => { if (isOfficeOnly(getCurrentUser())) router.replace("/services"); };
+    const redirect = () => {
+      const user = getCurrentUser();
+      if (isPickerOnly(user)) router.replace(PICKING_PATH);
+      else if (isOfficeOnly(user)) router.replace("/services");
+    };
     redirect();
     window.addEventListener(AUTH_CHANGED_EVENT, redirect);
     return () => window.removeEventListener(AUTH_CHANGED_EVENT, redirect);

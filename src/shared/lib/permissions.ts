@@ -43,11 +43,15 @@ export function usePermissions() {
 const isAdminUser = (user: User | null) => user?.role === "admin" || (user?.roles ?? []).some(r => r.name === "admin");
 // The office applications a role may open (given to the roles in the administration; the administration itself is for
 // the admins): «Стопперы», «АРМ ТУ», «Оборудование», «Планы продаж».
-export const OFFICE_APPS = ["stoppers", "territory", "equipment", "sales-plans", "merchandiser", "pricing", "franchise"] as const;
+export const OFFICE_APPS = ["stoppers", "territory", "equipment", "sales-plans", "merchandiser", "pricing", "franchise", "supplies"] as const;
 export type OfficeApp = typeof OFFICE_APPS[number];
 // The applications hidden for now: not in the panel, not given to the roles in the administration («АРМ УФ»).
 export const HIDDEN_APPS: readonly OfficeApp[] = [];
-export const OFFICE_APP_NAMES: Record<OfficeApp, string> ={ stoppers: "Стопперы", territory: "АРМ ТУ", equipment: "Оборудование", "sales-plans": "Планы продаж", merchandiser: "АРМ товароведа", pricing: "АРМ ценообразователя", franchise: "АРМ УФ" };
+export const OFFICE_APP_NAMES: Record<OfficeApp, string> ={ stoppers: "Стопперы", territory: "АРМ ТУ", equipment: "Оборудование", "sales-plans": "Планы продаж", merchandiser: "АРМ товароведа", pricing: "АРМ ценообразователя", franchise: "АРМ УФ", supplies: "Хозснабжение" };
+// «Сборка хозтоваров»: the screen of the pickers of the warehouse, a page of its own (/picking), not in the office panel.
+export const PICKING_APP = "supplies-picking";
+export const PICKING_APP_NAME = "Сборка хозтоваров";
+export const PICKING_PATH = "/picking";
 // The office applications of the user: of the roles of the position. A user signed in before RMS sent the applications
 // of the roles (no apps in them) keeps the old rule: the marketing role (manager before) opens «Стопперы». «Магазин» is
 // not an office application (the services of the store on the home page).
@@ -76,6 +80,12 @@ export function hasOfficeAccess(user: User | null): boolean {
 }
 // The shield of the home page opens the office services: for a user of a store who has some of them too.
 export const showsOfficeServices = (user: User | null) => hasStoreAccess(user) && hasOfficeAccess(user);
+const hasPickingApp = (user: { roles?: Pick<Role, "apps">[] } | null) => (user?.roles ?? []).some(r => r.apps?.includes(PICKING_APP));
+export const canPick = (user: User | null) => isAdminUser(user) || hasPickingApp(user);
+// A picker only (no other application, no store) goes from the home page to the picking.
+export function isPickerOnly(user: User | null): boolean {
+ return hasPickingApp(user) && userApps(user).length === 0 && !isAdminUser(user) && !hasStoreAccess(user) && user?.store_selection_available !== true;
+}
 // A user of the office only (applications of the roles, no admin rights, no role of the store side, no choice of a
 // store) goes from the home page to the applications (a manager — to the stoppers, as before). A user whose position
 // chooses a store (a franchise manager among them) stays on the page of the store.

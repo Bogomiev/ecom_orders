@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { authenticatedFetch } from "@/shared/api/auth";
-import { HIDDEN_APPS, OFFICE_APP_NAMES, OFFICE_APPS, STORE_APP, type OfficeApp } from "@/shared/lib/permissions";
+import { HIDDEN_APPS, OFFICE_APP_NAMES, OFFICE_APPS, PICKING_APP, PICKING_APP_NAME, STORE_APP, type OfficeApp } from "@/shared/lib/permissions";
 import { AdminDialog as Dialog, RefreshButton, SaveActions, shouldCloseAfterSave } from "./admin-controls";
 import { OfficeAppIcon } from "./manager-shell";
 import { loadOwners } from "@/entities/store-directory/api";
@@ -25,10 +25,10 @@ const roleLabel = (r: Role) => r.title ? `${r.title} (${r.name})` : r.name;
 // The name of a role or a position for people: its title, else its code.
 const titleOf = (r: Role) => r.title?.trim() || r.name;
 // The applications a role gives: «Магазин» (the services of the store on the home page) and the office applications
-// (but the hidden ones).
-type RoleApp = typeof STORE_APP | OfficeApp;
-const ROLE_APPS: readonly RoleApp[] = [STORE_APP, ...OFFICE_APPS.filter(a => !HIDDEN_APPS.includes(a))];
-const ROLE_APP_NAMES: Record<RoleApp, string> = { [STORE_APP]: "Магазин", ...OFFICE_APP_NAMES };
+// (but the hidden ones), «Сборка хозтоваров» — the page of the pickers of the warehouse.
+type RoleApp = typeof STORE_APP | OfficeApp | typeof PICKING_APP;
+const ROLE_APPS: readonly RoleApp[] = [STORE_APP, ...OFFICE_APPS.filter(a => !HIDDEN_APPS.includes(a)), PICKING_APP];
+const ROLE_APP_NAMES: Record<RoleApp, string> = { [STORE_APP]: "Магазин", ...OFFICE_APP_NAMES, [PICKING_APP]: PICKING_APP_NAME };
 const appNames = (r: Role) => (r.apps ?? []).map(a => ROLE_APP_NAMES[a as RoleApp] ?? a).join(", ");
 const roleApps = (r: Role) => ROLE_APPS.filter(a => r.apps?.includes(a));
 // The applications of a role: the icons as in the panel with the names; the admin role opens all of them and the
