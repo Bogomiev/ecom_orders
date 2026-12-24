@@ -1,0 +1,65 @@
+/* The preview and the sheets of «Хозснабжение»: A4 landscape, black on white in either theme. */
+.sp-print{position:fixed;inset:0;z-index:200;overflow:auto;background:#5d6a72;color:#111;color-scheme:light;font:14px/1.4 "Golos Text","Segoe UI",system-ui,sans-serif}
+.sp-print .bar{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 16px;background:#13242c;color:#dfe8ea;font-size:13px}
+.sp-print .bar>i{flex:1}
+.sp-print .bar button{all:unset;box-sizing:border-box;cursor:pointer;padding:8px 14px;border-radius:7px;font-weight:600;font-size:13.5px;border:1px solid #47606a}
+.sp-print .bar button:focus-visible{outline:2px solid #7fd0ff;outline-offset:1px}
+.sp-print .bar button:disabled{opacity:.45;cursor:default}
+.sp-print .seg{display:flex;gap:2px;background:#0b171d;border-radius:8px;padding:2px}
+.sp-print .bar .seg button{border-color:transparent}
+.sp-print .bar .seg .on{background:#fff;color:#13242c}
+.sp-print .bar .go{background:#0b6b70;border-color:#0b6b70;color:#fff}
+.sp-print .bar label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.sp-print .bar input{width:16px;height:16px;margin:0;accent-color:#0b6b70}
+.sp-print .sheets{padding:16px;display:grid;gap:16px;justify-content:center;zoom:var(--z,1)}
+.sp-print .nothing{color:#fff}
+.sp-print .sheet{width:297mm;height:210mm;background:#fff;display:grid;grid-template-columns:1fr 1fr;overflow:hidden;page:supplies-sheet;break-after:page;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sp-print .sheet:last-child{break-after:auto}
+.sp-print .half{box-sizing:border-box;min-width:0;height:210mm;padding:8mm;display:flex;flex-direction:column;overflow:hidden}
+.sp-print .half:first-child{border-right:.3mm dashed #999}
+.sp-print .qr{display:block;width:31mm;height:31mm;flex:none;margin:-3.5mm -4mm 0 0;fill:#000}
+/* an invoice */
+.sp-print .head{display:flex;justify-content:space-between;gap:4mm;height:29mm;border-bottom:.4mm solid #000;margin-bottom:2mm}
+.sp-print .head>div{min-width:0}
+.sp-print .store{font-size:21pt;font-weight:700;line-height:1.1;overflow-wrap:anywhere}
+.sp-print .store.long{font-size:16pt}
+.sp-print .grp{font-size:9pt;color:#444;min-height:4.4mm;margin:.6mm 0 1.2mm}
+.sp-print .head .no{font-size:10.5pt;line-height:1.4}
+.sp-print table{width:100%;border-collapse:collapse;table-layout:fixed}
+.sp-print th{text-align:left;font-weight:600;font-size:8pt;color:#444;height:6mm;border-bottom:.3mm solid #000;padding:0 1mm}
+.sp-print td{height:5.7mm;box-sizing:border-box;padding:0 1mm;font-size:9pt;line-height:4.4mm;border-bottom:.2mm solid #bbb}
+.sp-print .w2 td{height:11.4mm}
+.sp-print .g td{font-weight:600;font-size:8.5pt;background:#eee}
+.sp-print th:nth-child(1){width:6mm}.sp-print th:nth-child(3){width:9mm}.sp-print th:nth-child(4),.sp-print th:nth-child(5){width:19mm}
+.sp-print .c{text-align:center}
+.sp-print .q{text-align:right}
+.sp-print tr:not(.g) td:last-child{border-left:.2mm solid #bbb}
+.sp-print .foot{margin-top:auto;padding-top:2mm;font-size:9pt}
+.sp-print .foot p{margin:0 0 1mm;line-height:4.6mm}
+.sp-print .foot.next{color:#444}
+.sp-print .tot{display:flex;justify-content:space-between;align-items:end}
+.sp-print .place{display:flex;gap:2mm;align-items:end}
+.sp-print .place i{width:13mm;border-bottom:.3mm solid #000}
+.sp-print .sign{display:flex;gap:5mm;margin-top:5mm}
+.sp-print .sign span{flex:1;display:flex;align-items:end;gap:2mm;white-space:nowrap}
+.sp-print .sign span::after{content:"";flex:1;border-bottom:.3mm solid #000}
+/* a marker of a box */
+.sp-print .marks{grid-template-rows:repeat(4,52.5mm)}
+.sp-print .mark{box-sizing:border-box;min-width:0;height:52.5mm;padding:3mm 6mm 3mm 8mm;display:flex;gap:4mm;align-items:center;justify-content:space-between;overflow:hidden;border:0 dashed #999}
+.sp-print .mark:nth-child(odd){border-right-width:.3mm}
+.sp-print .mark:nth-child(n+3){border-top-width:.3mm}
+.sp-print .mark>div{min-width:0}
+.sp-print .mark .store{font-size:25pt;line-height:1.08}
+.sp-print .mark .store.long{font-size:20pt}
+.sp-print .mark .no{font-size:17pt;margin-top:2.5mm;display:flex;gap:3mm;align-items:baseline;white-space:nowrap}
+.sp-print .mark .no span{font-size:10pt}
+.sp-print .due{font-size:11.5pt;margin-top:1mm}
+.sp-print .mark .qr{width:46mm;height:46mm;margin:0}
+@page supplies-sheet{size:A4 landscape;margin:0}
+@media print{
+  html.supplies-printing body>*:not(.sp-print){display:none!important}
+  html.supplies-printing,html.supplies-printing body{height:auto!important;min-height:0!important;overflow:visible!important;background:#fff}
+  .sp-print{position:static;overflow:visible;background:none}
+  .sp-print .bar{display:none}
+  .sp-print .sheets{display:block;padding:0;zoom:1}
+}

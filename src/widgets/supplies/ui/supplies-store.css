@@ -1,0 +1,101 @@
+/* «Хозснабжение» in the panel of the store: the tile in «Сервис-деск» and the window of a request. */
+.sw-tile{display:flex;align-items:center;gap:12px;width:100%;text-align:left;cursor:pointer;border:1px solid var(--line);border-radius:12px;background:var(--panel-2);padding:12px;transition:border-color .15s}
+.sw-tile:hover{border-color:var(--pc)}
+.sw-tile.act{border-color:var(--pc);background:var(--pc-soft)}
+.sw-tile:focus-visible{outline:2px solid var(--pc);outline-offset:1px}
+.sw-tile .ico,.sw-head .ico{width:36px;height:36px;flex:none;border-radius:8px;display:grid;place-items:center;background:var(--pc-soft);color:var(--pc)}
+.sw-tile.act .ico{background:var(--pc);color:var(--on)}
+.sw-tile .ico .sup-ic{width:20px;height:20px}
+.sw-tile .txt{flex:1;min-width:0}
+.sw-tile b{display:block;font-weight:600;font-size:14px}
+.sw-tile small{display:block;font-size:12px;color:color-mix(in srgb,var(--ink) 65%,var(--muted))}
+.sw-tile>.sup-ic{color:var(--muted)}
+.sup .sw-bad,.sup.sw-tile .sw-bad{color:var(--crit)}
+.sup .sw-wrn{color:var(--warn)}
+/* the window */
+.sw{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:min(720px,100%);height:min(720px,100%);display:flex;flex-direction:column;box-shadow:0 24px 70px rgb(0 0 0 / 35%);overflow:hidden}
+.sw.small{width:min(520px,100%);height:auto;max-height:100%}
+.sw-head{display:flex;align-items:center;gap:11px;padding:13px 16px;border-bottom:1px solid var(--line)}
+.sw-head .ico{width:32px;height:32px}
+.sw-head>div{flex:1;min-width:0}
+.sw-head h2{margin:0;font-size:15px;font-weight:700;line-height:1.3}
+.sw-head small{display:block;font-size:12px;color:var(--muted)}
+.sw-x{width:36px;height:36px;flex:none;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);display:grid;place-items:center;cursor:pointer}
+.sw-x:hover{border-color:var(--crit);color:var(--crit)}
+.sw button:focus-visible,.sw input:focus-visible,.sw textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.sw-list{display:grid;gap:9px;padding:14px 16px 16px;overflow:auto}
+.sw-list button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel-2);text-align:left;cursor:pointer}
+.sw-list button:hover{border-color:var(--pc)}
+.sw-list b{font-weight:600}.sw-list .sup-st{justify-self:end}
+.sw-list small{font-size:12px;color:var(--muted)}.sw-list .r{text-align:right}
+.sw-find{display:flex;gap:9px;padding:10px 16px;background:var(--panel-2);border-bottom:1px solid var(--line);align-items:center}
+.sw-find label{flex:1;min-width:0;display:flex;align-items:center;gap:9px;background:var(--panel);border:1px solid var(--line-2);border-radius:8px;padding:0 11px;color:var(--muted)}
+.sw-find label:focus-within{border-color:var(--accent)}
+.sw-find input{flex:1;min-width:0;border:0;background:transparent;padding:9px 0;color:var(--ink)}
+.sw .sw-find input:focus-visible{outline:none}
+.sw-way{padding:12px 16px 10px;border-bottom:1px solid var(--line)}
+.sw-body{flex:1;overflow-y:auto;padding:0 16px 14px}
+.sw-cat{position:sticky;top:33px;z-index:2;box-shadow:2px 0 0 var(--panel);margin:0;background:var(--panel);font-weight:700;font-size:13px;padding:12px 0 7px;border-bottom:1px solid var(--line)}
+.sw-ln{display:grid;align-items:center;gap:4px 12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.sw-ln.c3{grid-template-columns:38px minmax(0,1fr) 92px 142px}
+.sw-ln.c4{grid-template-columns:38px minmax(0,1fr) 84px 64px 142px}
+.sw-ln.v1{grid-template-columns:38px minmax(0,1fr) 88px}
+.sw-ln.v2{grid-template-columns:38px minmax(0,1fr) 82px 82px}
+.sw-ln.v3{grid-template-columns:38px minmax(0,1fr) 78px 82px 78px}
+/* A little over the edges: a row under it must not show through on a fractional scale of the screen. */
+.sw-ln.hd{position:sticky;top:-2px;z-index:3;height:36px;background:var(--panel);box-shadow:2px 0 0 var(--panel);font-size:12px;font-weight:700;color:var(--muted);padding:2px 0 0}
+.sw-ln .r{text-align:right;white-space:nowrap;color:var(--muted);font-variant-numeric:tabular-nums}.sw-ln .r b{color:var(--ink);font-weight:700}
+.sw-ln .r.sw-wrn b{color:var(--warn)}.sw-ln .r.sw-bad b{color:var(--crit)}
+.sw-ln .c{text-align:center}
+.sw-ln .sup-th{width:38px;height:38px}
+.sw-ln .nm{font-weight:600;font-size:13.5px;line-height:1.3;overflow-wrap:anywhere}
+.sw-ln .nm small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
+/* What the column of a wide window already tells. */
+.sw-ln .nm .mob{display:none}
+.sw-ln.has{background:linear-gradient(90deg,var(--pc-soft),transparent 70%);box-shadow:-16px 0 0 var(--pc-soft)}
+.sw-ln.lack{background:linear-gradient(90deg,var(--crit-soft),transparent 80%);box-shadow:-16px 0 0 var(--crit-soft)}
+.sw-ln .rest{height:40px;width:100%;text-align:center;border:1px solid var(--line-2);background:var(--panel);border-radius:8px;font-weight:600;font-size:15px}
+.sw-ln.need .rest{border-color:var(--crit);box-shadow:0 0 0 1px var(--crit)}
+.sw-step{display:grid;grid-template-columns:40px 54px 40px;gap:4px;justify-content:end}
+.sw-step button{height:40px;border:1px solid var(--line-2);background:var(--panel);border-radius:8px;font-size:19px;line-height:1;cursor:pointer}
+.sw-step button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.sw-step button:disabled{opacity:.35;cursor:default}
+.sw-step input{height:40px;width:54px;text-align:center;border:1px solid var(--line);background:var(--panel-2);border-radius:8px;font-weight:700;font-size:15px}
+.has .sw-step input{background:var(--panel);border-color:var(--pc)}
+.lack .sw-step input{background:var(--panel);border-color:var(--crit);color:var(--crit)}
+.sw-note{font-size:13px;border-radius:8px;padding:9px 12px;margin-top:12px;background:var(--panel-2)}
+.sw-note.w{background:var(--warn-soft);color:var(--warn)}
+.sw-cm{display:grid;gap:5px;font-size:12.5px;font-weight:600;padding-top:14px}
+.sw-cm textarea{border:1px solid var(--line-2);border-radius:8px;background:var(--panel-2);padding:9px 11px;min-height:58px;resize:vertical;font-weight:400;font-size:13.5px}
+.sw-foot{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--line);background:var(--panel-2)}
+.sw-foot>div{flex:1;min-width:0;font-weight:600;font-size:13.5px}
+.sw-foot small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.sw-btn{border:1px solid var(--line-2);background:var(--panel);border-radius:8px;cursor:pointer;white-space:nowrap}
+.sup .sw-btn{font-weight:600;font-size:13px;padding:9px 14px}
+.sup .sw-foot .sw-btn{font-size:14px;padding:11px 16px}
+.sw-btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.sup .sw-btn.done{background:var(--good);border-color:var(--good);color:var(--on)}
+.sw-btn.done:hover:not(:disabled){filter:brightness(1.08)}
+.sw-btn:disabled{opacity:.45;cursor:not-allowed}
+.sw-empty{text-align:center;color:var(--muted);padding:30px 16px;margin:0}
+.sw-toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:300;border-radius:10px;padding:11px 16px;font-weight:600;box-shadow:0 12px 34px rgb(0 0 0 / 30%);max-width:calc(100% - 32px)}
+.sup.sw-toast{background:var(--ink);color:var(--panel);font-size:13.5px}
+@media (max-width:640px){
+  .sw-ln{gap:4px 8px}
+  .sw-ln .nm .mob{display:block}
+  .sw-ln .sup-th,.sw-ln .pv,.sw-ln.hd>:first-child{display:none}
+  .sw-ln.c3{grid-template-columns:minmax(0,1fr) auto}
+  .sw-ln.c4{grid-template-columns:minmax(0,1fr) 56px auto}
+  .sw-ln.c3.hd,.sw-ln.c4.hd{grid-template-columns:minmax(0,1fr) auto}
+  .sw-ln.c4.hd{grid-template-columns:minmax(0,1fr) 56px 142px}
+  .sw-ln.v1{grid-template-columns:minmax(0,1fr) 78px}
+  .sw-ln.v2{grid-template-columns:minmax(0,1fr) 66px 68px}
+  .sw-ln.v3{grid-template-columns:minmax(0,1fr) 58px 66px 62px}
+  .sw-find .sw-btn{padding:9px 10px}
+}
+@media (max-width:420px){
+  .sw-step{grid-template-columns:34px 42px 34px;gap:3px}
+  .sw-step input{width:42px}
+  .sw-ln.c4{grid-template-columns:minmax(0,1fr) 46px auto}
+  .sw-ln.c4.hd{grid-template-columns:minmax(0,1fr) 46px 116px}
+}

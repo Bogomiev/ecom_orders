@@ -50,8 +50,9 @@ export function Dialog({
     const previouslyFocused = document.activeElement as HTMLElement | null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    // React does not render autoFocus into the page: a field of a window asks for the focus by data-autofocus.
     const autofocusElement = contentRef.current?.querySelector<HTMLElement>(
-      "[autofocus]"
+      "[autofocus],[data-autofocus]"
     );
     const firstFocusableElement = contentRef.current?.querySelector<HTMLElement>(
       FOCUSABLE_SELECTOR
