@@ -111,7 +111,7 @@ export function sellerState(v: MonitorSeller): { tone: "g" | "w" | ""; text: str
  return v.in ? { tone: "g", text: "в магазине" } : { tone: "w", text: "без отметки" };
 }
 export type MonitorFilter = "all" | "problems" | "low" | "tasks" | "ok";
-export type MonitorSort = "pct" | "pctd" | "risk" | "rev" | "name";
+export type MonitorSort = "pct" | "pctd" | "risk" | "rev" | "ecomd" | "ecom" | "name";
 export type MonitorLayout = "cards" | "table";
 
 // The sales of a store today: the receipts and the e-com orders delivered today.
@@ -171,7 +171,7 @@ export function filterStores(stores: MonitorStore[], filter: MonitorFilter, now 
  if (filter === "ok") return stores.filter(s => !belowPlan(s) && !openTasks(s).length);
  return stores;
 }
-// % плана ↑ by default (the stores without a plan last), % плана ↓, by the sales, by the name.
+// % плана ↑ by default (the stores without a plan last), % плана ↓, by the sales, by the share of e-com ↓ and ↑ (the stores without sales last), by the name.
 export function sortStores(stores: MonitorStore[], sort: MonitorSort, now = "") {
  const list = [...stores];
  // The problems first: the critical ones weigh more; then the lower pace.
@@ -180,6 +180,8 @@ export function sortStores(stores: MonitorStore[], sort: MonitorSort, now = "") 
  if (sort === "pct") list.sort((a, b) => (done(a) ?? 9) - (done(b) ?? 9));
  if (sort === "pctd") list.sort((a, b) => (done(b) ?? -1) - (done(a) ?? -1));
  if (sort === "rev") list.sort((a, b) => fact(b) - fact(a));
+ if (sort === "ecomd") list.sort((a, b) => (ecomShare(b) ?? -1) - (ecomShare(a) ?? -1));
+ if (sort === "ecom") list.sort((a, b) => (ecomShare(a) ?? 9) - (ecomShare(b) ?? 9));
  if (sort === "name") list.sort((a, b) => a.name.localeCompare(b.name, "ru"));
  return list;
 }

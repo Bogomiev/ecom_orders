@@ -58,7 +58,7 @@ function Monitor({ section, franchise = false }: { section: "monitor" | "tasks";
  const [franchiseOwner, setFranchiseOwner] = useState<string | null>(null);
  const [error, setError] = useState("");
  const [filter, setFilter] = useState<MonitorFilter>("all");
- const [sort, setSortState] = useState<MonitorSort>(() => stored(sortKey, ["pct", "pctd", "risk", "rev", "name"], "pct"));
+ const [sort, setSortState] = useState<MonitorSort>(() => stored(sortKey, ["pct", "pctd", "risk", "rev", "ecomd", "ecom", "name"], "pct"));
  const setSort = (v: MonitorSort) => { setSortState(v); remember(sortKey, v); };
  const [layout, setLayoutState] = useState<MonitorLayout>(() => stored(layoutKey, ["cards", "table"], "table"));
  const setLayout = (v: MonitorLayout) => { setLayoutState(v); remember(layoutKey, v); };
@@ -181,7 +181,7 @@ function Monitor({ section, franchise = false }: { section: "monitor" | "tasks";
     <div className="eq-seg" role="radiogroup" aria-label="Вид">{([["cards", "Карточки"], ["table", "Таблица"]] as [MonitorLayout, string][]).map(([k, l]) =>
      <button key={k} type="button" role="radio" aria-checked={layout === k} className={layout === k ? "on" : ""} onClick={() => setLayout(k)}>{l}</button>)}</div>
     <select className="eq-inp" aria-label="Сортировка" value={sort} onChange={e => setSort(e.target.value as MonitorSort)}>
-     <option value="pct">% плана ↑</option><option value="pctd">% плана ↓</option>{today && <option value="risk">Сначала проблемные</option>}<option value="rev">По выручке</option><option value="name">По названию</option>
+     <option value="pct">% плана ↑</option><option value="pctd">% плана ↓</option>{today && <option value="risk">Сначала проблемные</option>}<option value="rev">По выручке</option><option value="ecomd">Доля e-com ↓</option><option value="ecom">Доля e-com ↑</option><option value="name">По названию</option>
     </select>
    </div>
    {query.trim() && <p className="mon-found">Поиск по всем магазинам: {list.length ? `найдено ${list.length}` : "ничего не найдено"}{filter !== "all" && " (с фильтром)"} · <button type="button" className="mon-link" onClick={() => setQuery("")}>сбросить</button></p>}

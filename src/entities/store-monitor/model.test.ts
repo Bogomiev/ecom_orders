@@ -89,6 +89,10 @@ describe("store monitor", () => {
   expect(sortStores(all, "pctd").map(s => s.store_id)).toEqual(["busy", "ok", "low", "none"]);
   expect(sortStores(all, "rev").map(s => s.store_id)).toEqual(["none", "busy", "ok", "low"]);
   expect(sortStores(all, "name").map(s => s.store_id)).toEqual(["busy", "low", "ok", "none"]);
+  // By the share, not by the sum of e-com; a store without sales has no share.
+  const shares = [store({ store_id: "empty" }), store({ store_id: "zero", retail: channel(5_000) }), store({ store_id: "half", retail: channel(5_000), ecom: channel(5_000) }), store({ store_id: "tenth", retail: channel(90_000), ecom: channel(10_000) })];
+  expect(sortStores(shares, "ecomd").map(s => s.store_id)).toEqual(["half", "tenth", "zero", "empty"]);
+  expect(sortStores(shares, "ecom").map(s => s.store_id)).toEqual(["zero", "tenth", "half", "empty"]);
  });
  it("sums the network: sales against the plans, the usual share by now weighted by the plans", () => {
   const a = store({ plan: 100_000, pace: 0.5, retail: channel(40_000, 20), ecom: channel(10_000, 2) });
