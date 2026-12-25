@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { withoutCash, byPeople, peopleOf, UNSET, cardFacts, specialText, weekHours, dayBars, hourBars, openedAt, openingSummary, sellerState, storeIssues, storeState, taskBoard, taskList, taskState, searchStores, belowPlan, done, ecomShare, filterStores, forDay, inScope, isFavorite, networkSummary, openTasks, pace, paceTone, sellersOf, sellerTimes, sortStores, taskLine, toggleFavorite, type MonitorSeller, type MonitorStore, type MonitorTask } from "./model";
+import { closedWhy, isOk, noReceipts, receiptGap, storeLevel, tasksLeft, withSales, withoutCash, byPeople, peopleOf, UNSET, cardFacts, specialText, weekHours, dayBars, hourBars, openedAt, sellerState, storeIssues, storeState, taskBoard, taskList, taskState, searchStores, belowPlan, done, ecomShare, fact, filterStores, forDay, inScope, isFavorite, networkSummary, openTasks, pace, paceTone, sellersOf, sellerTimes, sortStores, taskLine, toggleFavorite, type MonitorSeller, type MonitorStore, type MonitorTask } from "./model";
 
 const channel = (sum: number, count = 0) => ({ sum, count, lines: count * 3 });
 const store = (patch: Partial<MonitorStore>): MonitorStore => ({ store_id: "s", code: "10001", name: "01_Рогожский", address: "", plan: 100_000, retail: channel(0), ecom: channel(0), last_receipt: "", pace: 0.5, tasks: [], ...patch });
@@ -98,17 +98,29 @@ describe("store monitor", () => {
   const a = store({ plan: 100_000, pace: 0.5, retail: channel(40_000, 20), ecom: channel(10_000, 2) });
   const b = store({ plan: 300_000, pace: 0.3, retail: channel(60_000, 30), tasks: [task({})] });
   const c = store({ plan: null, pace: 0.4, retail: channel(5_000, 5) });
-  expect(networkSummary([a, b, c])).toEqual({ fact: 115_000, ecom: 10_000, ecomShare: 10_000 / 115_000, plan: 400_000, done: 0.275, expected: 0.35, monthPlan: 0, monthDone: null, checks: 55, average: 105_000 / 55, orders: 2, planned: 2, below: 1, withTasks: 1 });
+  expect(networkSummary([a, b, c])).toEqual({ fact: 115_000, plan: 400_000, done: 0.275, expected: 0.35, retail: 105_000, checks: 55, average: 105_000 / 55, ecom: 10_000, orders: 2, averageOrder: 5_000, ecomShare: 10_000 / 115_000 });
   expect([ecomShare(a), ecomShare(b), ecomShare(store({ retail: channel(0) }))]).toEqual([0.2, 0, null]);
  });
  it("sums the month against the plan of the month", () => {
-  const a = store({ plan: 100_000, month_plan: 1_000_000, retail: channel(150_000) });
-  const b = store({ plan: 50_000, month_plan: 500_000, retail: channel(0) });
-  const sum = networkSummary([a, b, store({ plan: null, retail: channel(10_000) })]);
-  expect([sum.monthPlan, sum.monthDone, sum.done]).toEqual([1_500_000, 0.1, 1]);
+  const a = store({ plan: 100_000, month_plan: 1_000_000, pace: 0.8, retail: channel(150_000) });
+  const b = store({ plan: 50_000, month_plan: 500_000, pace: null, retail: channel(0) });
+  const { stores } = forDay({ day: "month", now: "14:00", date: "2026-12-03", stores: [a, b, store({ plan: null, retail: channel(10_000) })] });
+  // The share usually done by now is of the plan of the month; the pace itself stays the same.
+  expect(stores.map(s => [s.plan, s.pace])).toEqual([[1_000_000, 0.08], [500_000, null], [null, 0.5]]);
+  expect(pace(stores[0])).toBeCloseTo(pace(a)!);
+  const sum = networkSummary(stores);
+  expect([sum.plan, sum.done, sum.expected]).toEqual([1_500_000, 0.1, 0.08]);
+ });
+ it("takes the sales of the period and the rest of now", () => {
+  const now = [store({ store_id: "a", last_receipt: "14:20", report: false, retail: channel(5_000, 3), tasks: [task({})] }), store({ store_id: "new", retail: channel(1_000, 1) })];
+  const was = [store({ store_id: "a", plan: 70_000, pace: 1, last_receipt: "21:55", retail: channel(60_000, 40), ecom: channel(4_000, 2) }), store({ store_id: "gone" })];
+  const [a, b] = withSales(now, was);
+  expect(a).toEqual({ ...now[0], plan: 70_000, pace: 1, retail: channel(60_000, 40), ecom: channel(4_000, 2) });
+  expect([b.store_id, fact(b), b.plan]).toEqual(["new", 0, null]);
  });
  it("finds a store by the name, the code or the address", () => {
-  const all = [store({ store_id: "a", name: "01_Рогожский", code: "10001", address: "Москва, Рогожский вал" }), store({ store_id: "b", name: "56_Тихий", code: "10056", address: "Троицк" })];
+  const all = [store({ store_id: "a", name: "01_Рогожский", code: "10001", address: "Москва, Рогожский вал" }), store({ store_id: "b", name: "56_Тихий", code: "10056", address: "Троицк", owner: "ИП Чепец" })];
+  expect(searchStores(all, "чепец").map(s => s.store_id)).toEqual(["b"]);
   expect(searchStores(all, " рогож").map(s => s.store_id)).toEqual(["a"]);
   expect(searchStores(all, "10056").map(s => s.store_id)).toEqual(["b"]);
   expect(searchStores(all, "троицк").map(s => s.store_id)).toEqual(["b"]);
@@ -144,7 +156,7 @@ describe("the state of the stores", () => {
  const seller = (patch: Partial<MonitorSeller>): MonitorSeller => ({ seller_id: "1", name: "Ольга", in: "", out: "", ...patch });
  it("tells the state by the hours and the first signs of work", () => {
   expect(storeState(at({}), "09:30")).toMatchObject({ k: "before", label: "Закрыт", sub: "открытие в 10:00" });
-  expect(storeState(at({}), "10:45")).toMatchObject({ k: "late", label: "Не открыт", sub: "открытие в 10:00 · опоздание 45 мин", tone: "c" });
+  expect(storeState(at({}), "10:45")).toMatchObject({ k: "late", label: "Закрыт", sub: "открытие в 10:00", tone: "c" });
   expect(storeState(at({}), "22:30")).toMatchObject({ k: "late", label: "Не работал" });
   expect(storeState(at({ first_receipt: "10:02" }), "12:00")).toMatchObject({ k: "open", sub: "до 22:00", tone: "g" });
   expect(storeState(at({ first_receipt: "10:02" }), "22:10")).toMatchObject({ k: "closed", sub: "работал до 22:00" });
@@ -154,18 +166,37 @@ describe("the state of the stores", () => {
   expect(openedAt(at({ first_receipt: "10:05", sellers: [seller({ in: "09:48" })] }))).toBe("09:48");
  });
  it("finds the problems and sums the opening", () => {
-  expect(storeIssues(at({}), "10:45")).toEqual([{ kind: "late", tone: "c", text: "Магазин не открыт" }]);
+  expect(storeIssues(at({}), "10:45")).toEqual([{ kind: "late", tone: "c", text: "Магазин не открыт · опоздание 45 мин" }]);
   expect(storeIssues(at({ first_receipt: "11:10" }), "12:00")).toEqual([{ kind: "late_open", tone: "w", text: "Позднее открытие на 1 ч 10 мин" }, { kind: "seller", tone: "w", text: "Продавец не отметился" }]);
   expect(storeIssues(at({ first_receipt: "10:03", sellers: [seller({ in: "09:50" })] }), "12:00")).toEqual([]);
   expect(storeIssues(at({}), "")).toEqual([]);
-  // No ОРП of yesterday for a store that sold yesterday; nothing when it is in or the store did not sell.
-  const working = { first_receipt: "10:03", sellers: [seller({ in: "09:50" })] };
-  expect(storeIssues(at({ ...working, report: false }), "12:00")).toEqual([{ kind: "report", tone: "w", text: "Нет ОРП за вчера" }]);
-  expect(storeIssues(at({ ...working, report: true }), "12:00")).toEqual([]);
   const stores = [at({ store_id: "a", first_receipt: "10:00" }), at({ store_id: "b" }), at({ store_id: "c", opens: "15:00" }), at({ store_id: "d", day_off: true })];
-  expect(openingSummary(stores, "12:00")).toEqual({ opened: 1, expected: 3, late: 1, before: 1 });
+  expect(stores.map(s => closedWhy(s, "12:00"))).toEqual(["seller", "late", "", ""]);
+  expect(filterStores(stores, "closed", "12:00").map(s => s.store_id)).toEqual(["a", "b"]);
   expect(filterStores(stores, "problems", "12:00").map(s => s.store_id)).toEqual(["a", "b"]);
   expect(sortStores(stores, "risk", "12:00")[0].store_id).toBe("b");
+ });
+ it("finds the stores with no ОРП and no receipts for more than two hours", () => {
+  const working = (patch: Partial<MonitorStore>) => at({ first_receipt: "10:03", last_receipt: "12:00", sellers: [seller({ in: "09:50" })], ...patch });
+  expect([receiptGap(working({}), "14:00"), noReceipts(working({}), "14:00"), noReceipts(working({}), "14:01")]).toEqual([120, false, true]);
+  // No receipts yet — since the opening, not since the badge scanned before it; a store not open is not counted.
+  expect([receiptGap(at({ sellers: [seller({ in: "08:30" })] }), "12:30"), receiptGap(at({}), "13:00"), receiptGap(working({}), "22:30")]).toEqual([150, null, null]);
+  const list = [working({ store_id: "ok", report: true }), working({ store_id: "orp", report: false }), working({ store_id: "quiet", last_receipt: "10:03" }), working({ store_id: "none" })];
+  expect(filterStores(list, "reports", "13:00").map(s => s.store_id)).toEqual(["orp", "quiet"]);
+  expect(filterStores(list, "ok", "13:00").map(s => s.store_id)).toEqual(["ok", "none"]);
+  // They are not problems, but the stripe is yellow; below the plan or not open — red.
+  expect(list.map(s => [storeIssues(s, "13:00").length, storeLevel(s, "13:00")])).toEqual([[0, ""], [0, "w"], [0, "w"], [0, ""]]);
+  expect([storeLevel(at({}), "13:00"), storeLevel(working({ pace: 0.5 }), "13:00")]).toEqual(["c", "c"]);
+ });
+ it("asks nothing of a store before it opens", () => {
+  const cash: MonitorTask = { name: "Стопперы", short_name: "Стопперы", service: "stoppers", status: "new", start: "09:00", pending: null };
+  const early = at({ store_id: "early", opens: "15:00", tasks: [cash] }), off = at({ store_id: "off", day_off: true, tasks: [cash] }), late = at({ store_id: "late", tasks: [cash] });
+  expect([early, off, late].map(s => tasksLeft(s, "12:00").length)).toEqual([0, 0, 1]);
+  expect([early, off].map(s => taskLine(s, "12:00").text)).toEqual(["Задания дня — после открытия в 15:00", "Сегодня магазин не работает"]);
+  expect([isOk(early, "12:00"), isOk(late, "12:00")]).toEqual([true, false]);
+  // Not open yet — at the end of the list by the plan; its sales of a past period count.
+  expect(sortStores([early, late], "pct", "12:00").map(s => s.store_id)).toEqual(["late", "early"]);
+  expect(sortStores([late, { ...early, retail: { sum: 90_000, count: 9, lines: 9 } }], "pctd", "12:00")[0].store_id).toBe("early");
  });
  it("draws the hours from the opening to the closing with the plan of the hour", () => {
   const hours = Array.from({ length: 24 }, (_, hour) => ({ hour, fact: hour === 10 ? 5000 : 0, usual: hour >= 10 && hour < 22 ? 1 / 12 : 0 }));
