@@ -1,10 +1,16 @@
 /* «Мониторинг магазинов» (from the «АРМ территориального управляющего» prototype): the tiles, the filters, the cards
    and the table of the stores. The tokens and the tiles are those of the office shell (equipment.css). */
-.mon-tiles .eq-tile .v small{font-size:13px;font-weight:500;color:var(--muted)}
+.mon-tiles{grid-template-columns:repeat(6,minmax(0,1fr))}
+.mon-tiles .eq-tile{align-content:start;min-width:0}.mon-tiles .eq-tile .v{font-size:21px;white-space:nowrap}
+.mon-tiles .eq-tile .v small{font-size:12px;font-weight:500;color:var(--muted)}
+@media (max-width:1240px){.mon-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:760px){.mon-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.mon-tiles .mon-t-rev{grid-column:1/-1}.mon-tiles .mon-t-f{display:none}}
+.mon-failed{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .mon-tiles .eq-tile.c .v{color:var(--crit)}.mon-tiles .eq-tile.click.c{background:var(--crit-soft);border-color:transparent}
 .mon-tiles .eq-tile.sel{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.mon-filters,.mon-scope,.mon-tiles,.mon-cards,.mon-tw{min-width:0}
 .mon-filters{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
-.mon-filters .sp{flex:1}
+.mon-frow{display:flex;gap:8px;margin-left:auto}.mon-frow select{min-width:0;max-width:170px}
 .mon-c{margin-left:4px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
 .eq-seg button.on .mon-c{color:inherit}
 
@@ -16,42 +22,48 @@
 .mon-pct{font-weight:700;font-variant-numeric:tabular-nums}
 .mon-pct.g{color:var(--good)}.mon-pct.w{color:var(--warn)}.mon-pct.c{color:var(--crit)}
 
-/* The cards: a grid that fills the width; the stripe on the left — below the plan (red) or tasks not done (yellow). */
+/* The cards: a grid that fills the width; the stripe on the left — below the plan or not open (red), another problem (yellow). */
 .mon-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
-.mon-card{position:relative;display:grid;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px 12px 16px;min-width:0;overflow:hidden}
+.mon-card{position:relative;display:grid;gap:10px;align-content:start;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px 12px 16px;min-width:0;overflow:hidden}
 .mon-card.lv-c::before,.mon-card.lv-w::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--warn)}
 .mon-card.lv-c::before{background:var(--crit)}
+.mon-card:hover{border-color:var(--accent)}
+.mon-card.late{border-color:var(--crit);background:color-mix(in srgb,var(--crit) 6%,var(--panel))}
 .mon-h{display:flex;align-items:flex-start;gap:10px}
 .mon-nm{display:grid;min-width:0;flex:1}
 .mon-nm b{font-size:14px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* The cards: the name first — up to two lines, the status chip beside it stays small. */
+/* The cards: the name first — up to two lines. */
 .mon-card .mon-nm b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;line-height:1.25}
-.mon-stc-s{padding:2px 7px;border-radius:6px;max-width:42%}.mon-stc-s b{font-size:11.5px;overflow:hidden;text-overflow:ellipsis}
 .mon-nm small{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mon-st{display:grid;justify-items:end;flex-shrink:0;font-size:11px;color:var(--muted)}
-.mon-st b{font-weight:500}.mon-st small{font-size:13px;font-weight:600;color:var(--ink)}
-.mon-st.none b{color:var(--warn);font-weight:600}
-.mon-sales{display:grid;gap:2px}
+.mon-card .mon-stc{justify-items:end;max-width:45%}
+.mon-sales{display:grid;gap:4px;background:var(--panel-2);border-radius:8px;padding:9px 10px}
+.mon-card.late .mon-sales{background:color-mix(in srgb,var(--panel) 70%,transparent)}
 .mon-sr{display:flex;align-items:baseline;gap:8px}
 .mon-f{font-size:17px;font-weight:700}
 .mon-p{margin-left:auto;font-size:12px;color:var(--muted)}
 .mon-meta{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted)}
 .mon-meta b{color:var(--ink);font-weight:600}
+.mon-meta b.no,.mon-t td b.no{color:var(--crit)}
+.mon-pill{padding:1px 6px;border-radius:5px;font-size:12px;background:var(--panel)}.mon-pill.g{background:var(--good-soft)}.mon-pill.w{background:var(--warn-soft)}.mon-pill.c{background:var(--crit-soft)}
 .mon-task{display:flex;align-items:center;gap:8px;min-width:0;font-size:12.5px;border-radius:7px;padding:6px 9px;background:var(--panel-2);color:var(--muted)}
 .mon-task span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mon-task svg{flex:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .mon-task.w{background:var(--warn-soft);color:var(--warn)}.mon-task.g{background:var(--good-soft);color:var(--good)}
-.mon-task em{margin-left:auto;font-style:normal;font-size:11px;font-weight:600;white-space:nowrap;opacity:.85}
+.mon-card .mon-task{padding:4px 8px}.mon-card .mon-task.g{background:none;padding-left:0}
+.mon-task em{flex:none;margin-left:auto;padding:0 7px;border-radius:9px;background:color-mix(in srgb,currentColor 13%,transparent);font-style:normal;font-size:11px;font-weight:600;white-space:nowrap;opacity:.85}
 
-/* The table: fixed columns, the text cut, the numbers in two lines. */
-.mon-t{table-layout:fixed}
+/* The table: fixed columns, the text cut, the numbers in two lines; a narrow window scrolls it. */
+.mon-tw{overflow-x:auto}
+.mon-t{table-layout:fixed;min-width:1130px}.mon-t th,.mon-t td{padding-inline:6px}.mon-t th{white-space:normal;line-height:1.25;vertical-align:bottom}
+.mon-t tbody tr{cursor:pointer}
 .mon-t td{vertical-align:top}
 .mon-t td b,.mon-t td small{display:block}
 .mon-t td small{font-size:11.5px}
-.mon-t td small.mon-esh{white-space:nowrap}
+.mon-t td small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mon-t td small.mon-rep{font-weight:600;color:var(--muted)}.mon-t td small.mon-rep.g{color:var(--good)}.mon-t td small.mon-rep.c{color:var(--crit)}
 .mon-t .r{text-align:right}
 .mon-cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mon-t tr.lv-c td:first-child{box-shadow:inset 3px 0 0 var(--crit)}.mon-t tr.lv-w td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
-/* A narrow screen keeps the main columns of the table: e-com and the last receipt go. */
 /* «Все / Мои», the star of a favourite store and the choice of «Мои магазины». */
 .mon-scope{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
 .mon-star svg,.mon-pin svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
@@ -67,28 +79,27 @@
 .mon-mine-r{display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border-top:1px solid var(--line);cursor:pointer}.mon-mine-r:first-child{border-top:0}
 .mon-mine-r input{margin-top:3px;accent-color:var(--accent)}.mon-mine-r span{display:grid;min-width:0}.mon-mine-r small{font-size:11.5px;color:var(--muted)}
 .mon-mine-f{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.mon-mine-f .sp{flex:1}
-/* The sellers of a store: avatar, name, when came in and went out (gone — dimmed). */
-.mon-crew{display:grid;gap:6px;min-width:0}
-.mon-crew.none{font-size:12px;color:var(--muted);padding:6px 9px;border-radius:7px;background:var(--panel-2)}
-.mon-crew.none.w{color:var(--warn);background:var(--warn-soft)}
-.mon-seller{display:flex;align-items:center;gap:8px;min-width:0}
+/* The sellers of a store: one is shown, the picture of the next one is under his; gone — grey, not in — red. */
+.mon-crew{display:flex;align-items:center;gap:9px;min-width:0}
 .mon-av{flex-shrink:0;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:10.5px;font-weight:700;background:var(--accent-soft);color:var(--accent)}
-.mon-sn{display:grid;min-width:0;line-height:1.25}.mon-sn b{font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mon-sn small{font-size:11px;color:var(--muted)}
-.mon-seller.out .mon-av{background:var(--panel-2);color:var(--muted)}.mon-seller.out .mon-sn b{color:var(--muted)}
-.mon-more{font-style:normal;font-size:11px;font-weight:600;color:var(--muted)}
-@media (max-width:1100px){.mon-t .mon-x{display:none}.mon-t col.mon-x{width:0}}
+.mon-av.off{background:var(--panel-2);color:var(--muted)}.mon-av.none{background:var(--crit-soft);color:var(--crit)}
+.mon-avs{position:relative;flex:none;width:32px;height:32px}.mon-avs.two{width:44px;height:40px}
+.mon-avs .mon-av{position:absolute;left:0;top:0;z-index:1;width:28px;height:28px;border:2px solid var(--panel);box-sizing:content-box;background-clip:padding-box}
+.mon-avs .mon-av.bk{left:19px;top:15px;z-index:0;width:21px;height:21px;font-size:9px}
+.mon-sn{display:grid;flex:1;min-width:0;line-height:1.25}.mon-sn b{font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mon-sn small{font-size:12px;color:var(--muted)}
+.mon-sn i{font-style:normal;font-size:10.5px;font-weight:600;color:var(--muted);margin-left:6px}
+.mon-sn small.w{color:var(--warn)}.mon-sn small.c{color:var(--crit)}
+.mon-t .mon-crew{align-items:flex-start;gap:7px}.mon-t td .mon-sn small{white-space:normal}
 @media (max-width:760px){.mon-cards{grid-template-columns:1fr}}
 
 /* The search of a store and its result line */
-.mon-filters .mon-search{width:min(240px,100%)}
+.mon-filters .mon-search{flex:1 1 130px;min-width:0;max-width:230px}
+.mon-filters .eq-seg button{padding-inline:9px}
+@media (max-width:760px){.mon-filters .mon-search{flex-basis:100%;max-width:none}.mon-filters .eq-seg{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%}.mon-filters .eq-seg button{flex:none}.mon-frow{width:100%}.mon-frow select{flex:1;max-width:none}.mon-pick{flex:1 1 40%;min-width:0}}
 .mon-found{font-size:13px;color:var(--muted);margin:-4px 0 0}
 .mon-link{border:0;background:none;padding:0;color:var(--accent);font:inherit;cursor:pointer}
 .mon-link:hover{text-decoration:underline}
 
-/* The task line opens all the tasks of the store */
-button.mon-task{width:100%;border:0;font:inherit;font-size:12.5px;text-align:left;cursor:pointer}
-button.mon-task:hover{filter:brightness(.96)}
-button.mon-task:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .mon-tk{display:flex;align-items:center;gap:10px;padding:9px 10px;border-top:1px solid var(--line)}.mon-tk:first-child{border-top:0}
 .mon-tk-n{display:grid;min-width:0;flex:1}.mon-tk-n b{font-weight:600;font-size:13.5px}.mon-tk-n small{font-size:11.5px;color:var(--muted)}
 .mon-tk-s{font-size:12px;font-weight:600;border-radius:999px;padding:3px 9px;white-space:nowrap;background:var(--panel-2);color:var(--muted)}
@@ -98,9 +109,9 @@ button.mon-task:focus-visible{outline:2px solid var(--accent);outline-offset:1px
  --good-soft:color-mix(in srgb,var(--good) 14%,var(--panel));--warn-soft:color-mix(in srgb,var(--warn) 14%,var(--panel));--drawer-shadow:0 12px 40px rgb(16 32 40 / 18%);font-size:14px;line-height:1.45}
 :root[data-theme="dark"] .mon-mine{--good:#5dc08b;--warn:#e2b54a;--drawer-shadow:0 12px 40px rgb(0 0 0 / 50%)}
 
-/* The sellers of a store open all of them */
+/* A press shows the next seller */
 button.mon-crew{width:100%;border:0;background:none;padding:2px;margin:-2px;border-radius:7px;font:inherit;color:inherit;text-align:left;cursor:pointer}
-button.mon-crew:hover{background:var(--panel-2)}
+button.mon-crew:hover{background:var(--panel-2)}.mon-t button.mon-crew:hover{background:none}
 button.mon-crew:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .mon-sl{align-items:flex-start}.mon-sl .mon-tk-s{margin-top:2px}
 .mon-sl-t{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;color:var(--muted);margin-top:2px}.mon-sl-t b{font-weight:600;color:var(--ink);font-size:12px}
@@ -111,12 +122,11 @@ button.mon-crew:focus-visible{outline:2px solid var(--accent);outline-offset:1px
 .mon-stc b{font-size:12px;font-weight:600}.mon-stc small{font-size:10.5px;color:var(--muted)}
 .mon-stc.g{background:var(--good-soft)}.mon-stc.g b{color:var(--good)}
 .mon-stc.w{background:var(--warn-soft)}.mon-stc.w b{color:var(--warn)}
-.mon-stc.c{background:var(--crit-soft,#dc444418)}.mon-stc.c b{color:var(--crit,#dc4444)}
+.mon-stc.c{background:var(--crit,#dc4444)}.mon-stc.c b,.mon-stc.c small{color:#fff}
 button.mon-open{border:0;background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;min-width:0}
 button.mon-open:hover b{text-decoration:underline}
 button.mon-open:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
 .mon-task.c{background:var(--crit-soft,#dc444418);color:var(--crit,#dc4444)}
-.mon-sub-h{font-weight:600;margin:0}
 .mon-sheet{width:min(760px,calc(100vw - 24px))}
 .mon-sheet .mon-mine-h{flex-wrap:wrap}.mon-sheet .mon-mine-h h3{min-width:120px}
 .mon-sheet-b{flex:1;min-height:0;overflow:auto;display:grid;gap:16px;align-content:start;padding-right:2px}
@@ -176,14 +186,10 @@ button.mon-open:focus-visible{outline:2px solid var(--accent);outline-offset:2px
 .mon-tb-ok{display:flex;align-items:center;gap:6px;color:var(--good)}
 .mon-mine{--good:#2e7a4e;--crit:#dc4444;--crit-soft:color-mix(in srgb,var(--crit) 12%,var(--panel))}
 @media(max-width:640px){.mon-kpi{grid-template-columns:1fr}}
-.mon-t .mon-stc{white-space:normal;max-width:100%;display:grid}.mon-t .mon-stc small{overflow-wrap:anywhere}
+.mon-t .mon-stc{display:grid;min-width:0}
 /* The choice of the territorial manager and the owner (next to «Мои»). */
 .mon-pick{max-width:240px}
 .mon-pick.on{border-color:var(--accent);color:var(--accent);font-weight:600}
-/* ОРП of yesterday: in (green) or missing (amber). */
-.mon-orp{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;line-height:1.5}
-.mon-orp.g{background:var(--good-soft);color:var(--good)}.mon-orp.w{background:var(--warn-soft);color:var(--warn)}
-.mon-t th.c,.mon-t td.c{text-align:center}
 .mon-hours.mon-days,.mon-hlab.mon-days{gap:2px}.mon-hlab.mon-days span{font-size:9.5px}
 /* E-com next to the receipts: the store card and the days of the month (two columns a day). */
 .mon-mine{--ecom:#db6d16}:root[data-theme="dark"] .mon-mine{--ecom:#f0964a}
