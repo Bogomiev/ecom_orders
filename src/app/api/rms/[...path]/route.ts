@@ -53,7 +53,9 @@ const equipmentRequestRoutes: [RegExp, string[]][] = [[/^equipment_requests$/, [
   [/^admin\/executors$/, ["GET"]], [/^admin\/executors\/(technicians|pickers)$/, ["POST"]], [/^admin\/executors\/(technicians|pickers)\/[1-9]\d*$/, ["PUT"]]];
 const supplyPhoto = /^supplies\/items\/[1-9]\d*\/photo$/;
 // A seller of a store comes in or out (the site of the store); the favourite stores of the user («АРМ ТУ»).
-const territoryRoutes: [RegExp, string[]][] = [[/^sellers\/(events|activity)$/, ["POST"]], [/^favorite_stores$/, ["GET", "PUT"]]];
+const territoryRoutes: [RegExp, string[]][] = [[/^sellers\/(events|activity)$/, ["POST"]], [/^favorite_stores$/, ["GET", "PUT"]],
+  // A testing store sees what is hidden from the others.
+  [/^stores\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\/testing$/i, ["GET"]]];
 const stopperRoutes: [RegExp, string[]][] = [[/^stoppers$/, ["GET", "POST"]], [/^stoppers\/[1-9]\d*$/, ["PUT", "DELETE"]], [/^stoppers\/positions$/, ["GET", "POST"]], [/^stoppers\/positions\/(stopper|period)$/, ["PUT"]], [/^stoppers\/products$/, ["GET"]]];
 const returnID = "[\\da-f]{8}(?:-[\\da-f]{4}){3}-[\\da-f]{12}";
 const returnRoutes: [RegExp, string[]][] = [

@@ -10,6 +10,8 @@ export type DirectoryStore = {
  created_at: string; updated_at: string;
  status: StoreStatus; status_date: string; format: string; region_id: number | null; tu_user_id: number | null; owner_id: number | null;
  hours: DayHours[] | null; special_days: SpecialDay[];
+ // testing: the site of the store shows what is still hidden from the others (an RMS before it sends none).
+ testing?: boolean;
 };
 export type StoreOwner = { id: number; name: string; legal_entity: string; franchise: boolean };
 // A region of the stores (a directory of the administration); stores — how many stores it has.
@@ -19,7 +21,7 @@ export type StoreDirectory = { stores: DirectoryStore[]; owners: StoreOwner[]; r
 // The card of a store in «АРМ ТУ»: the store of the directory with the lists to choose from.
 export type StoreCard = { store: DirectoryStore; owners: StoreOwner[]; regions: Region[]; users: DirectoryUser[] };
 // What the administration fills in a store: the card edits it, a group change sends only some of it.
-export type StoreFields = Pick<DirectoryStore, "sale_point_tag" | "status" | "status_date" | "format" | "region_id" | "tu_user_id" | "owner_id" | "hours" | "special_days">;
+export type StoreFields = Pick<DirectoryStore, "sale_point_tag" | "status" | "status_date" | "format" | "region_id" | "tu_user_id" | "owner_id" | "hours" | "special_days" | "testing">;
 export type StorePatch = Partial<Omit<StoreFields, "tu_user_id" | "owner_id" | "region_id" | "hours">> & { tu_user_id?: number; owner_id?: number; region_id?: number; hours?: DayHours[] };
 
 export const statuses: [StoreStatus, string][] = [["opening", "Открывается"], ["on", "Работает"], ["arch", "Архивный"]];
@@ -147,7 +149,7 @@ export function fieldErrors(v: Pick<StoreFields, "hours" | "special_days" | "sal
 
 export const fieldsOf = (s: DirectoryStore): StoreFields => ({
  sale_point_tag: s.sale_point_tag, status: s.status, status_date: s.status_date, format: s.format, region_id: s.region_id,
- tu_user_id: s.tu_user_id, owner_id: s.owner_id, hours: s.hours, special_days: s.special_days,
+ tu_user_id: s.tu_user_id, owner_id: s.owner_id, hours: s.hours, special_days: s.special_days, testing: s.testing,
 });
 // The card sends all its fields: null clears the manager and the owner (0), no hours — all the days off; a working store
 // keeps no date.

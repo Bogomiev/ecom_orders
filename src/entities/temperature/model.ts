@@ -28,7 +28,7 @@ export type TemperatureLog = { today: string; from: string; unit: TemperatureUni
 export type CheckInput = { store_id: string; slot: SlotName | "control"; fix: boolean; employee: string; room: number | null; readings: { unit_id: number; value: number | null; off: boolean; reported: boolean; request: boolean; comment: string }[] };
 
 // The task of the stores and their requests are hidden for now: true shows them in «Задания» and «Сервис-деск» (and only then
-// they are loaded).
+// they are loaded). A testing store (its card in «Администрирование») has them already.
 export const TEMPERATURE_TASK_SHOWN: boolean = false;
 
 // The limits of a typed temperature, °C (as in RMS).
