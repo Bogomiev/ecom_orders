@@ -131,6 +131,7 @@ it.each<[Method, string, string]>([
   ["POST", "sellers/events", "/sellers/events"],
   ["GET", "favorite_stores", "/favorite_stores"],
   ["PUT", "favorite_stores", "/favorite_stores"],
+  ["GET", "stores/11111111-1111-1111-1111-111111111111/testing", "/stores/11111111-1111-1111-1111-111111111111/testing"],
   ["GET", "sales/rating?period=today", "/sales/rating?period=today"],
   ["GET", "tasks/types", "/tasks/types"],
   ["POST", "tasks/manual", "/tasks/manual"],

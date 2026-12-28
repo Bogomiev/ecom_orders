@@ -149,7 +149,7 @@ function StoreRow({ store: s, owners, users, checked, onCheck, onOpen }: {
     <td onClick={e => e.stopPropagation()}><input type="checkbox" aria-label={`Отметить ${s.name}`} checked={checked} onChange={onCheck} /></td>
     <td className="sd-code">{s.code}</td>
     <td className="sd-name">
-      <b>{s.name}</b>{status && <> <span className={`sd-chip ${s.status === "opening" ? "sd-w" : "sd-muted"}`}>{status}</span></>}
+      <b>{s.name}</b>{status && <> <span className={`sd-chip ${s.status === "opening" ? "sd-w" : "sd-muted"}`}>{status}</span></>}{s.testing && <> <span className="sd-chip sd-muted" title="Видит то, что пока скрыто от остальных магазинов">Тестовая</span></>}
       {s.address && <small>{s.address}</small>}
     </td>
     <td>{s.format ? formatName(s.format) : s.status === "arch" ? "—" : <Warn>Не указан</Warn>}</td>

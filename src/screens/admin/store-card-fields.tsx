@@ -48,7 +48,7 @@ export const likeMonday = (h: DayHours[]) => h.map(() => h[0] && [h[0][0], h[0][
 // The lists the card chooses from.
 export type CardLists = { owners: StoreOwner[]; regions: Pick<Region, "id" | "name">[]; users: DirectoryUser[] };
 
-// The status and the links (the sale point tag — in the administration only, tag), the hours and the special days.
+// The status and the links (the sale point tag and the testing — in the administration only, tag), the hours and the special days.
 export function StoreCardFields({ v, set, lists, tag = false, onOwners }: {
   v: StoreFields; set: (patch: Partial<StoreFields>) => void; lists: CardLists; tag?: boolean; onOwners?: () => void;
 }) {
@@ -79,6 +79,9 @@ export function StoreCardFields({ v, set, lists, tag = false, onOwners }: {
         </label>
         {tag && <label className="sd-fld"><span>Метка точки продаж</span><input maxLength={tagMaxLength} value={v.sale_point_tag} onChange={e => set({ sale_point_tag: e.target.value })} />
           <small className="sd-mute">для скидок точки продаж</small></label>}
+        {tag && <div className="sd-fld"><span>Тестовая точка</span>
+          <label className="sd-switch"><input type="checkbox" role="switch" aria-label="Тестовая точка" checked={v.testing === true} onChange={e => set({ testing: e.target.checked })} />{v.testing ? "Да" : "Нет"}</label>
+          <small className="sd-mute">видит то, что пока скрыто от остальных: журнал температур, заявки на ремонт, хозснабжение</small></div>}
       </div>
     </section>
 
