@@ -2,8 +2,9 @@ import { plural, type Markdown } from "../markdown/model";
 
 // The requests of the stores in «АРМ товароведа» (from the «Уценки, возвраты, списания» prototype): markdowns,
 // returns and write-offs, kept by RMS in the markdowns table (a batch of a product in a store with its photos). The
-// office approves a request (a markdown — with a discount) or rejects it with a message to the store. A markdown nobody
-// decided is approved by RMS automatically (status_by empty). The store may withdraw its
+// office approves a request (a markdown — with a discount) or rejects it with a message to the store. RMS approves
+// some automatically (status_by empty): by the rules of «Правила и сроки», or — while they are off — any markdown nobody
+// decided. The store may withdraw its
 // request before the decision (cancelled): nothing is to be decided then. Moments are
 // YYYY-MM-DDTHH:MM:SS in the timezone of RMS (the same as the office's).
 export type GoodsRequest = Markdown;
@@ -17,10 +18,8 @@ export const kindNames: Record<RequestKind, { one: string; many: string; color: 
 
 // The answer is due in 4 hours; a request waiting longer is overdue.
 export const SLA_MINUTES = 240;
-// The variants of the discount (from the prototype); the default one is chosen first, approves many and is the discount
-// of an automatic approval.
-export const discountVariants = [{ value: 20, name: "Небольшая" }, { value: 30, name: "Стандартная" }, { value: 50, name: "Большая" }, { value: 70, name: "Максимальная" }];
-export const defaultDiscount = 30;
+// The discount of an automatic approval while the rules are off (RMS); the variants are in «Правила и сроки».
+export const AUTO_DISCOUNT = 30;
 export const maxMessage = 1000;
 // The quick reasons of a rejection by kind.
 export const quickReasons: Record<RequestKind, string[]> = {
@@ -38,20 +37,20 @@ export const approvalTemplates: Record<RequestKind, string> = {
 
 // What cancelling the approval does, told before it is done.
 export function revokeWarning(r: Pick<GoodsRequest, "kind" | "status_by">) {
- // Only markdowns are approved automatically: a cancelled one is not any more.
- const what = r.kind === "markdown" ? "Скидка снимется, магазин увидит, что уценка снова ждёт решения. Автоматически она больше не согласуется — решите её вручную." : "Магазин увидит, что заявка снова ждёт решения.";
+ // A cancelled approval is not made automatically any more.
+ const what = `${r.kind === "markdown" ? "Скидка снимется, магазин увидит, что уценка снова ждёт решения." : "Магазин увидит, что заявка снова ждёт решения."} Автоматически она больше не согласуется — решите её вручную.`;
  return `Отменить ${r.status_by ? "согласование" : "автосогласование"}? Заявка вернётся в «На согласовании». ${what}`;
 }
 
-// The lists of the screen, chosen by the tiles: by status; «unchecked» — approved automatically with a check asked and
+// The lists of the screen, chosen by the tiles: by status; «unchecked» — approved by a rule asking for the check and
 // not checked yet (they are among «Согласованы» too). The requests withdrawn by the store are only in «Все статусы».
 export type RequestFilter = "pending" | "unchecked" | "approved" | "rejected" | "done" | "all";
 export const filterNames: Record<RequestFilter, string> = {
  pending: "На согласовании", unchecked: "Автосогласовано, не проверено", approved: "Согласованы", rejected: "Отклонено", done: "Завершено", all: "Все статусы",
 };
 export const isAuto = (r: Pick<GoodsRequest, "status" | "status_by">) => (r.status === "approved" || r.status === "done") && !r.status_by;
-type AutoState = Pick<GoodsRequest, "status" | "status_by" | "checked_at" | "check_required">;
-export const isUnchecked = (r: AutoState) => r.status === "approved" && !r.status_by && !r.checked_at && r.check_required === true;
+type AutoState = Pick<GoodsRequest, "status" | "status_by" | "checked_at" | "rule" | "review">;
+export const isUnchecked = (r: AutoState) => r.status === "approved" && !r.status_by && !r.checked_at && Boolean(r.rule) && r.review === true;
 // How an automatic approval stands with the check of an employee.
 export const checkLabel = (r: AutoState) => r.checked_at ? "проверено" : isUnchecked(r) ? "не проверено" : "без проверки";
 // A pending request the office took over: its approval was cancelled (the status changed since the store sent it) or the
@@ -217,5 +216,6 @@ export type RequestStores = { stores: RequestStore[]; managers: { id: number; na
 // requests shown among all the statuses and for how many days.
 export type RequestSettings = { scope: StoreScope | ""; favorites: string[]; show_done: boolean; depth: number };
 export const defaultSettings: RequestSettings = { scope: "", favorites: [], show_done: false, depth: defaultDepth };
-// A change of a request: the status it got (held — the automatic approval was stopped), who (empty — RMS), when (a moment of RMS).
-export type RequestEvent = { status: string; by: string; at: string };
+// A change of a request: the status it got (held — the automatic approval was stopped), who (empty — RMS),
+// when (a moment of RMS), the code of the rule that approved it.
+export type RequestEvent = { status: string; by: string; at: string; rule?: string };

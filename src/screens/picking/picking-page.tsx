@@ -1,15 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { findPicking, loadPicking, markPicking, shipPicking, undoPicking } from "@/entities/supply/api";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { clearStoredCurrentSeller, normalizeSellerBarcode, setStoredCurrentSeller, useCurrentSeller } from "@/entities/seller";
+import { findPicker, findPicking, loadPicking, markPicking, shipPicking, undoPicking } from "@/entities/supply/api";
 import {
  byCategory, byDue, deliverText, findRequests, kindNames, leaving, needOf, numberOf, numberQuery, pastDue, pickRows, positions, refusal, S, shortDay, withMark,
  type SupplyRequest, type SupplyRow, type SupplyView,
 } from "@/entities/supply/model";
 import { SupplyGlyph, SupplyIconView, SupplyThumb } from "@/entities/supply/ui";
 import { StoreSelector } from "@/features/store-selector";
-import { AUTH_CHANGED_EVENT, getCurrentUser, logout, USER_STORAGE_KEY, type User } from "@/shared/api/auth";
-import { canPick } from "@/shared/lib/permissions";
+import { logout } from "@/shared/api/auth";
+import { canPick, needsBadge } from "@/shared/lib/permissions";
+import { useOpened } from "@/shared/lib/use-opened";
+import { useSignedUser } from "@/shared/lib/use-signed-user";
 import { useTheme } from "@/shared/lib/use-theme";
 import { Dialog } from "@/shared/ui/dialog";
 import "@/entities/supply/supply.css";
@@ -20,53 +23,68 @@ const REFRESH_MS = 30_000;
 const SCAN_GAP_MS = 80;
 const CODE = /^\d{8}$/;
 
-function subscribeUser(changed: () => void) {
- window.addEventListener(AUTH_CHANGED_EVENT, changed); window.addEventListener("storage", changed);
- return () => { window.removeEventListener(AUTH_CHANGED_EVENT, changed); window.removeEventListener("storage", changed); };
-}
-// The page of the pickers of the warehouse (/picking), out of the office panel: opened by the personal link of a user with
-// the position «Сборщик», signed in by the PIN. For the roles given «Сборка хозтоваров» and the admins (RMS checks it).
+// The device leaves the user of the warehouse: the picker goes out too.
+const signOut = () => { clearStoredCurrentSeller(); void logout(); };
+// The page of the pickers of the warehouse (/picking), out of the office panel. A device signs in once by the link and the
+// PIN of the user of the warehouse (the position «Сборщик»), as a store does; then every picker comes in by the badge. The
+// pickers and their badges are kept in «Администрирование» → «Исполнители». For
+// the roles given «Сборка хозтоваров» and the admins (RMS checks it).
 export function PickingPage() {
  useTheme();
- const stored = useSyncExternalStore(subscribeUser, () => localStorage.getItem(USER_STORAGE_KEY), () => null);
- const user = useMemo(() => stored === null ? null : getCurrentUser(), [stored]);
+ const user = useSignedUser(), seller = useCurrentSeller(), badge = needsBadge(user);
+ // The one who came in by the badge is kept as the seller of a store is, under the id of the user.
+ const picker = badge && seller && /^[1-9]\d*$/.test(seller.id) ? { id: Number(seller.id), name: seller.name } : null;
  return <div className="sup pk">
-  {user && canPick(user) ? <Picking user={user} /> : <main className="pk-in"><span className="pk-logo"><SupplyIconView icon="box" /></span><h1>Сборка заявок</h1>
-   <p>{user ? "У вашей должности нет доступа к сборке. Его даёт администратор: должность «Сборщик» или роль с приложением «Сборка хозтоваров»." : "Откройте личную ссылку сборщика и введите PIN. Ссылку и PIN выдаёт администратор."}</p>
-   {user && <button type="button" className="pk-btn" onClick={() => void logout()}>Выйти</button>}</main>}
+  {user && canPick(user) ? badge && !picker ? <Badge onSignOut={signOut} />
+   : <Picking name={picker?.name ?? user.name ?? ""} picker={picker?.id ?? 0} onLeave={badge ? clearStoredCurrentSeller : signOut} /> : <main className="pk-in"><span className="pk-logo"><SupplyIconView icon="box" /></span><h1>Сборка заявок</h1>
+   <p>{user ? "У вашей должности нет доступа к сборке. Его даёт администратор: должность «Сборщик» или роль с приложением «Сборка хозтоваров»." : "Откройте ссылку склада и введите PIN. Ссылку и PIN выдаёт администратор."}</p>
+   {user && <button type="button" className="pk-btn" onClick={signOut}>Выйти</button>}</main>}
   {/* The sign-in by a link with a token and the PIN is the one of the whole site. */}
   <StoreSelector hideTrigger />
  </div>;
 }
 
-// The request opened is in the address (#1001): «Назад» of a phone returns to the list, a reload keeps the request.
-const subscribeHash = (changed: () => void) => { window.addEventListener("hashchange", changed); return () => window.removeEventListener("hashchange", changed); };
-const hashID = () => Number(/^#(\d{1,9})$/.exec(window.location.hash)?.[1] ?? 0);
-// The state is null for the router of Next to take the new address (with its own state it would put the old one back).
-function setHash(id: number, push: boolean) {
- const url = id ? `#${id}` : window.location.pathname;
- if (push) window.history.pushState(null, "", url); else window.history.replaceState(null, "", url);
- window.dispatchEvent(new HashChangeEvent("hashchange"));
-}
-function useOpened(): [number, (id: number) => void] {
- const id = useSyncExternalStore(subscribeHash, hashID, () => 0), pushed = useRef(false);
- const open = useCallback((next: number) => {
-  const now = hashID();
-  if (next === now) return;
-  if (next) { if (!now) pushed.current = true; setHash(next, !now); }
-  else if (pushed.current) { pushed.current = false; window.history.back(); }
-  else setHash(0, false);
+// The badge of a picker, given in «Исполнители». The picker stays in till «Выйти» or the end of the
+// day (23:30).
+function Badge({ onSignOut }: { onSignOut: () => void }) {
+ const [barcode, setBarcode] = useState(""), [error, setError] = useState(""), [busy, setBusy] = useState(false);
+ const field = useRef<HTMLInputElement>(null);
+ // A scan with the cursor out of the field goes into the field.
+ useEffect(() => {
+  field.current?.focus();
+  const key = (e: KeyboardEvent) => { if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey && !(e.target instanceof HTMLInputElement)) field.current?.focus(); };
+  window.addEventListener("keydown", key, true);
+  return () => window.removeEventListener("keydown", key, true);
  }, []);
- return [id, open];
+ async function find(e: FormEvent) {
+  e.preventDefault();
+  const code = barcode.trim();
+  if (!code || busy) return;
+  setBusy(true); setError("");
+  let why = "Бейдж не найден. Сборщиков и их бейджи заводит администратор в разделе «Исполнители»";
+  try {
+   const picker = await findPicker(code);
+   if (picker) { setStoredCurrentSeller({ id: String(picker.id), name: picker.name, userId: String(picker.id) }); return; }
+  } catch { why = "Не удалось проверить бейдж. Попробуйте ещё раз"; }
+  // The next scan replaces the wrong one.
+  setBarcode(""); setError(why); setBusy(false); field.current?.focus();
+ }
+ return <main className="pk-in"><span className="pk-logo"><SupplyIconView icon="box" /></span><h1>Сборка заявок</h1><p>Отсканируйте свой бейдж, чтобы начать сборку.</p>
+  <form className="pk-badge" onSubmit={e => void find(e)}><label className="pk-scan"><SupplyGlyph name="qr" /><input ref={field} lang="en" autoCapitalize="none" autoComplete="off" spellCheck={false} readOnly={busy} enterKeyHint="go" placeholder="Штрихкод на бейдже" aria-label="Штрихкод на бейдже" value={barcode} onChange={e => { setBarcode(normalizeSellerBarcode(e.target.value)); setError(""); }} /></label>
+   <p role={error ? "alert" : "status"} className={error ? "bad" : ""}>{error || (busy ? "Проверяем бейдж…" : "")}</p>
+   <button type="submit" className="pk-btn go" disabled={busy || !barcode.trim()}>Начать</button></form>
+  <button type="button" className="pk-off" onClick={onSignOut}>Отключить устройство</button></main>;
 }
 
-function Picking({ user }: { user: User }) {
+// name — who gathers, picker — who came in by the badge (0 — the user signed in).
+function Picking({ name, picker, onLeave }: { name: string; picker: number; onLeave: () => void }) {
  const [view, setView] = useState<SupplyView | null>(null);
  const [error, setError] = useState("");
  const [query, setQuery] = useState("");
  const [toast, setToast] = useState("");
  const [version, setVersion] = useState(0);
- const [opened, open] = useOpened();
+ const [hash, setOpened] = useOpened(), opened = /^\d{1,9}$/.test(hash) ? Number(hash) : 0;
+ const open = useCallback((id: number) => setOpened(id ? String(id) : ""), [setOpened]);
  // The changes are sent one after another; while some are under way the answers of the older ones are not shown over the
  // newer marks.
  const chain = useRef<Promise<void>>(Promise.resolve()), pending = useRef(0);
@@ -138,16 +156,16 @@ function Picking({ user }: { user: User }) {
  if (!view) return <main className="pk-in">{error ? <><p role="alert">{error}</p><button type="button" className="pk-btn" onClick={reload}>Повторить</button></> : <p role="status">Загружаем заявки…</p>}</main>;
  return <>
   {current ? <Order key={current.id} request={current} view={view} say={setToast} onBack={() => open(0)}
-    onMark={(item, picked, amount) => { replace(withMark(current, item, picked, amount)); void send(() => markPicking(current.id, item, picked, amount)); }}
-    onShip={() => send(() => shipPicking(current.id))} onUndo={() => send(() => undoPicking(current.id))} />
-   : <Queue view={view} user={user} query={query} error={error} onQuery={v => { if (CODE.test(v.trim())) void scan(v.trim()); else setQuery(v); }} onOpen={open} onScan={code => void scan(code)} />}
+    onMark={(item, picked, amount) => { replace(withMark(current, item, picked, amount)); void send(() => markPicking(current.id, item, picked, amount, picker)); }}
+    onShip={() => send(() => shipPicking(current.id, picker))} onUndo={() => send(() => undoPicking(current.id, picker))} />
+   : <Queue view={view} name={name} onLeave={onLeave} query={query} error={error} onQuery={v => { if (CODE.test(v.trim())) void scan(v.trim()); else setQuery(v); }} onOpen={open} onScan={code => void scan(code)} />}
   {toast && <div className="pk-toast" role="status">{toast}</div>}
  </>;
 }
 
 /* ---------- the queue ---------- */
 const initials = (name = "") => name.split(/\s+/).filter(Boolean).slice(0, 2).map(v => v[0].toUpperCase()).join("") || "?";
-function Queue({ view, user, query, error, onQuery, onOpen, onScan }: { view: SupplyView; user: User; query: string; error: string; onQuery: (v: string) => void; onOpen: (id: number) => void; onScan: (code: string) => void }) {
+function Queue({ view, name, onLeave, query, error, onQuery, onOpen, onScan }: { view: SupplyView; name: string; onLeave: () => void; query: string; error: string; onQuery: (v: string) => void; onOpen: (id: number) => void; onScan: (code: string) => void }) {
  const field = useRef<HTMLInputElement>(null);
  // The cursor waits for a scan; on a phone it would open the keyboard.
  useEffect(() => { if (window.matchMedia("(pointer:fine)").matches) field.current?.focus({ preventScroll: true }); }, []);
@@ -164,7 +182,7 @@ function Queue({ view, user, query, error, onQuery, onOpen, onScan }: { view: Su
  return <>
   <header className="pk-head"><span className="pk-logo"><SupplyIconView icon="box" /></span><div className="ttl"><b>Сборка заявок</b><small>Канцелярия и хозтовары</small></div>
    <details className="pk-help"><summary aria-label="Пояснение">?</summary><div><p>Отсканируйте QR на накладной или маркере либо выберите магазин в списке.</p><p>Отмечайте позиции по мере сборки. Если нужного количества нет, нажмите «Не хватает» и укажите, сколько есть.</p><p>Когда всё собрано, нажмите «Собрано, отгрузить» и прикрепите маркер к коробке или пакету. Магазин увидит, что заявка отгружена.</p></div></details>
-   <div className="pk-me"><span>{initials(user.name)}</span><div><b>{user.name}</b><button type="button" onClick={() => void logout()}>Выйти</button></div></div></header>
+   <div className="pk-me"><span>{initials(name)}</span><div><b>{name}</b><button type="button" onClick={onLeave}>Выйти</button></div></div></header>
   <main className="pk-main">
    {error && <div className="pk-note c" role="alert">{error}</div>}
    <label className="pk-scan"><SupplyGlyph name="qr" /><input ref={field} autoComplete="off" enterKeyHint="search" placeholder="Сканируйте QR или найдите магазин" aria-label="Сканируйте QR или найдите магазин" value={query} onChange={e => onQuery(e.target.value)} onKeyDown={e => { if (e.key === "Enter") enter(); }} /></label>

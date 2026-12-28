@@ -33,6 +33,6 @@ export function RequestPanels({ data, requests, returns, docs, opened, onOpen }:
  const r = requests.find(v => v.id === opened.id);
  if (!r) return null;
  const key = requestDocument(r)?.key;
- return <RequestDrawer key={r.id} r={r} doc={key ? docs.get(key) ?? null : null} now={now} today={localToday(now)} onClose={close} onChanged={v => { replace(v); close(); }} onReopened={replace} onToast={say} onConflict={reload}
+ return <RequestDrawer key={r.id} r={r} doc={key ? docs.get(key) ?? null : null} now={now} rules={data.rules} discounts={data.discounts} today={localToday(now)} onClose={close} onChanged={v => { replace(v); close(); }} onReopened={replace} onToast={say} onConflict={reload}
   onCheck={() => void act(r, checkGoodsRequest, `№ ${r.id} отмечена проверенной`)} onHold={() => void act(r, holdGoodsRequest, `№ ${r.id}: автосогласование остановлено`)} acting={busy} onOpenDoc={d => onOpen({ kind: "document", key: d.key })} />;
 }

@@ -36,6 +36,11 @@ describe("markdown form", () => {
   expect(batchErrors({ ...ok, comment: " " }, product, opts).missing).toEqual(["комментарий"]);
   expect(batchErrors({ ...ok, comment: "" }, product, { ...opts, mobile: true }).missing).toEqual(["фото"]);
   expect(batchErrors({ ...ok, comment: "" }, product, { ...opts, mobile: true, photos: 1 }).ok).toBe(true);
+  // The reason — when the rules are on; «Другое» is described in the comment.
+  const asked = { ...opts, mobile: true, photos: 1, reasons: [{ id: 1, other: false }, { id: 2, other: true }] }, bare = { ...ok, comment: "" };
+  expect([null, 1, 2, 9].map(reason => batchErrors({ ...bare, reason }, product, asked).missing)).toEqual([["причина"], [], ["комментарий"], ["причина"]]);
+  expect(batchInput({ ...ok, reason: 2 }, product, "s").reason_id).toBe(2);
+  expect(batchInput(ok, product, "s")).not.toHaveProperty("reason_id");
  });
  it("checks the dates: not in the future, the expiry after production and not passed", () => {
   expect(batchErrors({ ...ok, produced: "2026-11-30" }, product, opts).wrong).toContain("Дата производства не может быть в будущем");

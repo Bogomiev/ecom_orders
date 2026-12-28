@@ -15,11 +15,12 @@ const now = new Date(2026, 11, 9, 14, 30);
 
 describe("goods requests", () => {
  it("tells the markdowns approved automatically and not checked yet", () => {
-  // RMS asks for no check now: what it approved is simply among the approved ones.
+  // Approved without a rule: simply among the approved ones.
   const plain = row({ status: "approved", status_by: "", discount: 30 });
   expect([isAuto(plain), isUnchecked(plain), matchesFilter(plain, "unchecked"), matchesFilter(plain, "approved"), checkLabel(plain)]).toEqual([true, false, false, true, "без проверки"]);
-  const auto = { ...plain, check_required: true };
+  const auto = { ...plain, rule: "У-1", review: true };
   expect(isUnchecked(auto) && checkLabel(auto) === "не проверено").toBe(true);
+  expect(isUnchecked({ ...auto, review: false })).toBe(false);
   expect(checkLabel({ ...auto, checked_at: "2026-12-09T12:00:00" })).toBe("проверено");
   expect(isUnchecked({ ...auto, checked_at: "2026-12-09T12:00:00" })).toBe(false);
   expect(isAuto(row({ status: "approved", status_by: "Ковалёва" }))).toBe(false);
@@ -66,7 +67,7 @@ describe("goods requests", () => {
  });
  it("tells what cancelling the approval does", () => {
   expect(revokeWarning({ kind: "markdown", status_by: "" })).toMatch(/^Отменить автосогласование?.*Скидка снимется.*больше не согласуется/);
-  expect(revokeWarning({ kind: "return", status_by: "Ковалёва" })).toBe("Отменить согласование? Заявка вернётся в «На согласовании». Магазин увидит, что заявка снова ждёт решения.");
+  expect(revokeWarning({ kind: "return", status_by: "Ковалёва" })).toBe("Отменить согласование? Заявка вернётся в «На согласовании». Магазин увидит, что заявка снова ждёт решения. Автоматически она больше не согласуется — решите её вручную.");
  });
 });
 
@@ -100,7 +101,7 @@ describe("store returns", () => {
 
 describe("the list of «Заявки»", () => {
  it("tells what may be acted on and the order of the statuses", () => {
-  const auto = row({ status: "approved", status_by: "", check_required: true });
+  const auto = row({ status: "approved", status_by: "", rule: "У-1", review: true });
   expect([row({}), auto, row({ status: "rejected" }), row({ status: "done" })].map(isActionable)).toEqual([true, true, false, false]);
   expect([row({ status: "done" }), row({ status: "cancelled" }), row({})].map(isFinished)).toEqual([true, true, false]);
   expect([row({}), auto, { ...auto, checked_at: "2026-12-09T12:00:00" }, row({ status: "rejected" }), row({ status: "done" }), row({ status: "cancelled" })].map(statusRank)).toEqual([0, 1, 2, 3, 4, 5]);

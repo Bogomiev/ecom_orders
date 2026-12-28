@@ -17,6 +17,11 @@ export const kindKeys = Object.keys(kindLabels) as EquipmentKind[];
 export const classLabels: Record<EquipmentClass, string> = { cool: "Охлаждение", low: "Низкотемпературное", frz: "Заморозка", none: "Без охлаждения" };
 export const typeColors = { teal: "Бирюзовый", blue: "Синий", purple: "Фиолетовый", pink: "Розовый", green: "Зелёный", yellow: "Жёлтый", brown: "Коричневый", orange: "Оранжевый", red: "Красный", gray: "Серый" } as const;
 export type TypeColor = keyof typeof typeColors;
+// Print colors of the types (background, text): for the labels and the panel of the store, where the office theme is not available.
+export const typePrintColors: Record<TypeColor, [string, string]> = {
+ teal: ["#DFEFEF", "#0B6B70"], blue: ["#DCE8F8", "#1D5FA8"], purple: ["#E4E3F8", "#4840A8"], pink: ["#F9E0EC", "#A3245F"], green: ["#E0F1E4", "#2E7A4E"],
+ yellow: ["#F7EFC4", "#7A6200"], brown: ["#EFE5DC", "#7A4A2A"], orange: ["#FBEADB", "#C8641A"], red: ["#F8E1DE", "#BC3A2C"], gray: ["#EEF2F3", "#13232A"],
+};
 export const typeColorKeys = Object.keys(typeColors) as TypeColor[];
 export const maxTypeNameLength = 60;
 export const maxCodeLength = 3;

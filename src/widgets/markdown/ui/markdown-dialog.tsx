@@ -185,6 +185,7 @@ function MarkdownCard({ v, kind, today, mobile, onClose, onToast, onChanged }: {
      : <span className="md-dim">{v.photos.length ? "Нажмите, чтобы увеличить" : "Без фото"}</span>}
    </PhotoStrip>
    {v.marks && v.marks.length > 0 && <><div className="md-sec">Коды маркировки · {v.marks.length}</div><ul className="md-marks">{v.marks.map(m => <li key={m}><span title={m}>{shortMark(m)}</span></li>)}</ul></>}
+   {v.reason && <><div className="md-sec">Причина</div><p className="md-text">{v.reason}</p></>}
    {v.comment && <><div className="md-sec">Комментарий магазина</div><p className="md-text">{v.comment}</p></>}
    {error && <p role="alert" className="md-error">{error}</p>}
   </div>

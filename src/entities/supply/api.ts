@@ -61,9 +61,12 @@ export const acceptSupply = (id: number, store_id: string, lack: Record<string, 
 /* ---------- the picking (the application «Сборка хозтоваров») ---------- */
 export const loadPicking = () => call<SupplyView>("picking");
 export const findPicking = (id: number) => call<{ id: number; status: number }>(`picking/${id}`);
-export const markPicking = (id: number, item: number, picked: boolean, quantity: number) => call<SupplyRequest>(`picking/${id}/lines/${item}`, "PUT", { picked, quantity }, moved);
-export const shipPicking = (id: number) => call<SupplyRequest>(`picking/${id}/ship`, "PUT", {}, moved);
-export const undoPicking = (id: number) => call<SupplyRequest>(`picking/${id}/undo`, "PUT", {}, "Исправить уже нельзя: магазин принял заявку.");
+// The picker with the badge, null — no one has it.
+export const findPicker = async (badge: string) => { try { return await call<{ id: number; name: string }>("picking/badge", "POST", { badge }); } catch (e) { if ((e as SupplyError).status === 404) return null; throw e; } };
+// picker — the one who came in by the badge, 0 — the user signed in (an admin).
+export const markPicking = (id: number, item: number, picked: boolean, quantity: number, picker: number) => call<SupplyRequest>(`picking/${id}/lines/${item}`, "PUT", { picked, quantity, picker }, moved);
+export const shipPicking = (id: number, picker: number) => call<SupplyRequest>(`picking/${id}/ship`, "PUT", { picker }, moved);
+export const undoPicking = (id: number, picker: number) => call<SupplyRequest>(`picking/${id}/undo`, "PUT", { picker }, "Исправить уже нельзя: магазин принял заявку.");
 
 // The photo of a position; the stamp in the address lets the browser keep it.
 export const supplyPhotoURL = (i: Pick<SupplyItem, "id" | "photo">) => `/api/rms/supplies/items/${i.id}/photo?v=${encodeURIComponent(i.photo)}`;

@@ -1,13 +1,15 @@
 "use client";
 
 import { Fragment, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { approveGoodsRequest, checkGoodsRequest, rejectGoodsRequest, revokeGoodsRequest } from "@/entities/goods-request/api";
 import {
- ageLabel, approvalMessage, checkLabel, defaultDepth, defaultDiscount, depths, documentKinds, filterNames, isActionable, isActiveReturn, isFinished, isLate, isUnchecked, matchesFilter,
+ ageLabel, approvalMessage, checkLabel, defaultDepth, depths, documentKinds, filterNames, isActionable, isActiveReturn, isFinished, isLate, isUnchecked, matchesFilter,
  matchesReturnSearch, matchesSearch, maxMessage, minutesSince, parseMoment, requestDocument, requestKinds, returnMatchesFilter, returnWithinDepth, shortWhen, SLA_MINUTES, statusRank, timeLabel, whenLabel, withinDepth,
  type GoodsRequest, type RequestFilter, type RequestKind, type StoreReturn, type StoreScope,
 } from "@/entities/goods-request/model";
 import { daysBetween, displayName, formatDate, formatMoney, formatQuantity, localToday, plural } from "@/entities/markdown/model";
+import { defaultDiscountOf } from "@/entities/request-rule/model";
 import { Dialog } from "@/shared/ui/dialog";
 import { Help } from "../equipment/equipment-ui";
 import { KindSeg, SearchBox, StoreSelect } from "./request-head";
@@ -21,16 +23,24 @@ import { AutoChip, DocChip, DocLink, Icon, KindBadge, KindDot, ReturnStatusChip,
 // is grouped by the stores, inside — by the kind, the returns and the write-offs gone to a document of 1C under it. The
 // requests pending or approved are selected for the actions on many: approve, reject, check, cancel the approval. The
 // finished ones are shown for the days chosen, the older ones are found by their number. The returns of 1C made without a
-// request are among the documents of the returns.
+// request are among the documents of the returns. ?rule=У-1 (from «Правила и сроки») — what the rule approved.
 
 const dateLabel = (value: string) => parseMoment(value) ? formatDate(value.slice(0, 10)) : "";
 type Bulk = "approve" | "reject" | "check" | "revoke";
 const tiles: RequestFilter[] = ["pending", "unchecked", "approved", "rejected", "done"];
 
 export function Requests({ data }: { data: RequestsData }) {
+ const rule = useSearchParams().get("rule") ?? "";
+ return <RequestList key={rule} data={data} rule={rule} />;
+}
+// The days the approvals of a rule are counted for.
+const RULE_DAYS = 7;
+
+function RequestList({ data, rule }: { data: RequestsData; rule: string }) {
+ const router = useRouter();
  const { now, scope, scoped, favorites: fav, assigned, me, settings, reload, say } = data;
- const { depth, show_done: showDone } = settings;
- const [filter, setFilter] = useState<RequestFilter>("pending");
+ const { show_done: showDone } = settings, depth = rule ? Math.max(settings.depth, RULE_DAYS) : settings.depth, defaultDiscount = defaultDiscountOf(data.discounts), byRules = data.rules?.on === true;
+ const [filter, setFilter] = useState<RequestFilter>(rule ? "all" : "pending");
  const [kind, setKind] = useState<RequestKind | "all">("all");
  const [query, setQuery] = useState("");
  const [folded, setFolded] = useState<Set<string>>(() => new Set());
@@ -46,8 +56,8 @@ export function Requests({ data }: { data: RequestsData }) {
  const searching = query.trim() !== "";
  // Finished: within the days (any found by the search); among «Все статусы» — when asked to show them.
  const depthIn = (r: GoodsRequest) => searching || withinDepth(r, depth, now), retDepthIn = (v: StoreReturn) => searching || returnWithinDepth(v, depth, now);
- const withDone = showDone || searching || filter === "done";
- const found = all.filter(r => matchesSearch(r, query)), foundRets = rets.filter(v => matchesReturnSearch(v, query));
+ const withDone = showDone || searching || filter === "done" || rule !== "";
+ const found = all.filter(r => matchesSearch(r, query) && (!rule || r.rule === rule && r.status !== "pending")), foundRets = rule ? [] : rets.filter(v => matchesReturnSearch(v, query));
  const ofKind = (k: RequestKind | "all", r: { kind: RequestKind }) => k === "all" || r.kind === k;
  // What the list holds for a kind and stores in the status chosen.
  const listed = (k: RequestKind | "all", s: StoreScope) => found.filter(r => scoped(r.store_id, s) && ofKind(k, r) && matchesFilter(r, filter) && depthIn(r) && (!isFinished(r) || withDone));
@@ -120,14 +130,15 @@ export function Requests({ data }: { data: RequestsData }) {
 
  const tileNames: Partial<Record<RequestFilter, string>> = { pending: "Ждут решения" };
  const empty = searching ? [`Ничего не найдено${filter === "all" ? "" : ` в статусе «${filterNames[filter]}»`}`, elsewhere ? "Есть в других статусах — смотрите числа на плитках" : count(kind, "all") ? "Есть в других магазинах — выберите «Все магазины»" : "Измените фильтры"]
-  : filter === "pending" ? ["Все заявки разобраны", "Новые заявки магазинов появятся здесь"] : filter === "unchecked" ? ["Всё проверено", "Новые автоматические решения появятся здесь"] : ["Ничего не найдено", "Измените фильтры"];
+  : filter === "pending" ? ["Все заявки разобраны", "Новые заявки магазинов появятся здесь"] : filter === "unchecked" ? ["Всё проверено", "Новые автоматические решения появятся здесь"] : rule ? [`За последние ${RULE_DAYS} дней заявок по правилу ${rule} нет`, count(kind, "all") ? "Есть в других магазинах — выберите «Все магазины»" : "Отменённые автосогласования здесь не показываются"] : ["Ничего не найдено", "Измените фильтры"];
  return <div className="mr-page">
   <div className="eq-head mr-head"><h1>Заявки <Help>
    <p><b>Заявки магазинов на уценку, возврат и списание.</b> Нужный статус выбирается плиткой, повторное нажатие на неё — все статусы. По умолчанию — «Ждут решения», сверху самые старые.</p>
    <ul>
     <li>Норматив ответа — {SLA_MINUTES / 60} часа, просроченные отмечены красным.</li>
     <li>Щелчок по строке — заявка: что заполнил магазин (партия, фото, комментарий, коды маркировки), решение, документ 1С и история. Щелчок по номеру документа <Icon name="doc" className="mr-sti" /> — панель документа: отправка в 1С и позиции.</li>
-    <li>Уценку, которую никто не решил за 20 минут, RMS согласует сама — в строке видно, во сколько. Решить можно раньше, а в карточке — остановить автосогласование. Проверять такие заявки не требуется: они сразу в «Согласованы» с отметкой «авто».</li>
+    {byRules ? <li>Заявки, у которых подошли причина и условия, RMS согласует сама по правилам из раздела «Правила и сроки» — в строке видно, во сколько и по какому правилу. Решить можно раньше, а в карточке — остановить автосогласование. Если правило просит проверку, заявка попадёт ещё и в «Автосогласовано, не проверено»: решение уже действует, отметьте «Проверено» или отмените его.</li>
+     : <li>Уценку, которую никто не решил за 20 минут, RMS согласует сама — в строке видно, во сколько. Решить можно раньше, а в карточке — остановить автосогласование. Проверять такие заявки не требуется: они сразу в «Согласованы» с отметкой «авто».</li>}
     <li>В строке заголовка — поиск, тип заявки и список магазинов: мои (закреплённые и избранные), только избранные, все, конкретного менеджера или незакреплённые. Число — заявки в выбранном статусе. Эти фильтры действуют на всю страницу, и на плитки тоже. Чтобы добавить магазин в избранные, нажмите звёздочку ☆ рядом с его названием в таблице.</li>
     <li>Заявки сгруппированы по магазинам, внутри — по типу (группу можно свернуть). Возвраты и списания, попавшие в документ 1С, собраны под этим документом. Возвраты, оформленные в 1С без заявки, — среди документов возвратов.</li>
     <li>«Завершено» — заявки за последние дни (по умолчанию {defaultDepth}): возвраты и списания завершает документ, уценку — магазин. Во «Всех статусах» завершённые включаются галочкой. По номеру заявки или документа находятся завершённые любой давности.</li>
@@ -147,8 +158,9 @@ export function Requests({ data }: { data: RequestsData }) {
   <div className="eq-card">
    <div className="mr-bar"><span className="mr-stn"><b>{filterNames[filter]}</b> <span className="num dim">{count(kind, scope)}</span>{filter === "pending" && retRows.length > 0 && <span className="dim"> · возвратов в 1С без заявки: {retRows.length}</span>}</span>
     {filter !== "all" && <button type="button" className="eq-btn sm" onClick={() => setStatus("all")}>Все статусы</button>}
-    {filter === "all" && <label className="mr-dts"><input type="checkbox" checked={showDone} onChange={e => { data.change({ show_done: e.target.checked }); choose(new Set()); }} />Показывать завершённые</label>}
-    {(filter === "all" || filter === "done") && <label className="mr-dts" title="Более старые завершённые находятся поиском">за <select className="eq-inp mr-sel" aria-label="Показывать завершённые за" disabled={filter === "all" && !showDone} value={depth} onChange={e => data.change({ depth: Number(e.target.value) })}>{depths.map(d => <option key={d} value={d}>{d} {dayWord(d)}</option>)}</select></label>}</div>
+    {rule && <button type="button" className="mr-fc on sm" title="Показать все заявки" onClick={() => router.replace("/merchandiser")}>Согласованы по правилу {rule} ✕</button>}
+    {filter === "all" && !rule && <label className="mr-dts"><input type="checkbox" checked={showDone} onChange={e => { data.change({ show_done: e.target.checked }); choose(new Set()); }} />Показывать завершённые</label>}
+    {(filter === "all" || filter === "done") && !rule && <label className="mr-dts" title="Более старые завершённые находятся поиском">за <select className="eq-inp mr-sel" aria-label="Показывать завершённые за" disabled={filter === "all" && !showDone} value={depth} onChange={e => data.change({ depth: Number(e.target.value) })}>{depths.map(d => <option key={d} value={d}>{d} {dayWord(d)}</option>)}</select></label>}</div>
    {!data.ready ? !data.error && <p role="status" className="eq-empty">Загрузка…</p> : <div className="eq-tw">{groups.length ? <table className="eq-t mr-t">
     <thead><tr><th className="ck"><input type="checkbox" aria-label="Выбрать все" checked={visible.some(isActionable) && visible.filter(isActionable).every(r => selected.has(r.id))}
      disabled={!visible.some(isActionable)} onChange={e => toggleRows(visible.filter(isActionable).map(r => r.id), e.target.checked)} /></th>
@@ -159,7 +171,7 @@ export function Requests({ data }: { data: RequestsData }) {
    </table> : <div className="mr-empty"><b>{empty[0]}</b>{empty[1]}</div>}
    {hidden > 0 && <p className="mr-hid">Завершённые старше {depth} {dayWord(depth)} скрыты: {hidden}. Глубина просмотра — в <button type="button" className="mr-link" onClick={() => setPanel("rules")}>настройках</button>. Поиск по номеру заявки или документа находит и старые заявки.</p>}
    </div>}
-   {chosen.length > 0 && <SelBar rows={chosen} busy={bulkBusy} revokeAsk={revokeAsk} onClear={() => choose(new Set())} onAskRevoke={setRevokeAsk} onBulk={a => a === "reject" ? setRejecting(true) : void bulk(a)} />}
+   {chosen.length > 0 && <SelBar rows={chosen} discount={defaultDiscount} busy={bulkBusy} revokeAsk={revokeAsk} onClear={() => choose(new Set())} onAskRevoke={setRevokeAsk} onBulk={a => a === "reject" ? setRejecting(true) : void bulk(a)} />}
   </div>
   {panel && <SettingsPanel tab={panel} data={data} requests={all} onTab={setPanel} onClose={() => setPanel(null)} />}
   <RequestPanels data={data} requests={all} returns={rets} docs={docs} opened={opened} onOpen={setOpened} />
@@ -210,7 +222,7 @@ export function Requests({ data }: { data: RequestsData }) {
    <td className="nm r"><span className="num">{sumLabel(r)}</span><small className="num">{formatQuantity(r.quantity, r.is_weight)}</small></td>
    <td className="nm mr-why">{r.reason || <span className="dim">—</span>}<small>{r.photos.length ? <span className="mr-phc" title={`Фото: ${r.photos.length}`}><Icon name="cam" />{r.photos.length}</span> : <span className="mr-phc none" title="Без фото"><Icon name="cam" />нет</span>}</small></td>
    <td className="nm mr-stc"><StatusChip r={r} />{r.status === "pending" ? <><small>поступила <span className="num" title={whenLabel(r.created_at, now)}>{shortWhen(r.created_at, now)}</span></small>
-    {r.auto_at && !isLate(r, now) ? <small className="mr-aw" title="Согласуется автоматически, если товаровед не решит раньше"><Icon name="bolt" />авто в <span className="num">{timeLabel(r.auto_at)}</span></small>
+    {r.auto_at && !isLate(r, now) ? <small className="mr-aw" title="Согласуется автоматически, если товаровед не решит раньше"><Icon name="bolt" />авто {r.rule ? `${r.rule} ` : ""}в <span className="num">{timeLabel(r.auto_at)}</span></small>
      : <small className={isLate(r, now) ? "crit" : ""}>{isLate(r, now) ? "просрочено, " : ""}ждёт {ageLabel(minutesSince(r.created_at, now))}</small>}</> : statusNote(r)}</td>
   </tr>;
  }
@@ -226,14 +238,14 @@ export function Requests({ data }: { data: RequestsData }) {
 }
 
 // The actions on the requests chosen: only those that fit, with the number of the requests they touch.
-function SelBar({ rows, busy, revokeAsk, onClear, onAskRevoke, onBulk }: { rows: GoodsRequest[]; busy: boolean; revokeAsk: boolean; onClear: () => void; onAskRevoke: (v: boolean) => void; onBulk: (a: Bulk) => void }) {
+function SelBar({ rows, discount, busy, revokeAsk, onClear, onAskRevoke, onBulk }: { rows: GoodsRequest[]; discount: number; busy: boolean; revokeAsk: boolean; onClear: () => void; onAskRevoke: (v: boolean) => void; onBulk: (a: Bulk) => void }) {
  const pending = rows.filter(r => r.status === "pending"), unchecked = rows.filter(isUnchecked), approved = rows.filter(r => r.status === "approved");
  const allAuto = approved.length > 0 && approved.every(r => !r.status_by);
  const n = (x: number) => <span className="num mr-sn">{x}</span>;
  return <div className="mr-selbar" role="toolbar" aria-label="Действия с выбранными">
   {revokeAsk ? <><span>{allAuto ? "Отменить автосогласование" : "Вернуть на согласование"} {countLabel(approved.length)}? Магазины увидят, что заявки снова ждут решения{approved.some(r => r.kind === "markdown") ? ", скидка снимется" : ""}.</span><span className="sp" />
    <button type="button" className="eq-btn" disabled={busy} onClick={() => onAskRevoke(false)}>Не отменять</button><button type="button" className="eq-btn bad" disabled={busy} onClick={() => onBulk("revoke")}><Icon name="undo" className="mr-bi" />{allAuto ? "Отменить" : "Вернуть"} {n(approved.length)}</button></>
-  : <><span>Выбрано <b className="num">{rows.length}</b> · на {formatMoney(sumOf(rows))}{pending.some(r => r.kind === "markdown") ? ` · уценка −${defaultDiscount}%` : ""}</span><span className="sp" />
+  : <><span>Выбрано <b className="num">{rows.length}</b> · на {formatMoney(sumOf(rows))}{pending.some(r => r.kind === "markdown") ? ` · уценка −${discount}%` : ""}</span><span className="sp" />
    <button type="button" className="eq-btn" disabled={busy} onClick={onClear}>Снять выбор</button>
    {approved.length > 0 && <button type="button" className="eq-btn bad" disabled={busy} onClick={() => onAskRevoke(true)}><Icon name="undo" className="mr-bi" />{allAuto ? "Отменить автосогласование" : "Вернуть на согласование"} {n(approved.length)}</button>}
    {unchecked.length > 0 && <button type="button" className="eq-btn pri" disabled={busy} onClick={() => onBulk("check")}><Icon name="yes" className="mr-bi" />Проверено {n(unchecked.length)}</button>}

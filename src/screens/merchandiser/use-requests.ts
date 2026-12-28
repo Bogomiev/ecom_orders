@@ -6,10 +6,12 @@ import {
  defaultSettings, depths, inScope, isNumberQuery, withFound,
  type GoodsRequest, type RequestSettings, type RequestStore, type RequestStores, type StoreReturn, type StoreScope,
 } from "@/entities/goods-request/model";
+import { loadRequestRules } from "@/entities/request-rule/api";
+import { emptyDiscounts, type RequestRules } from "@/entities/request-rule/model";
 import { documentsOf } from "./request-ui";
 
 // The data «Заявки» and «Документы» share: the requests, the returns of 1C made without a request, the stores with their
-// managers and the personal settings (kept by RMS), refreshed every minute.
+// managers, the personal settings (kept by RMS) and the rules of the automatic approval, refreshed every minute.
 
 const REFRESH_MS = 60_000;
 // The settings the browser kept before RMS did: given to RMS once.
@@ -38,6 +40,7 @@ export function useRequestsData() {
  const [storesError, setStoresError] = useState("");
  const [settings, setSettings] = useState<RequestSettings>(defaultSettings);
  const [documentDays, setDocumentDays] = useState(30);
+ const [rules, setRules] = useState<RequestRules | null>(null);
  const [toast, setToast] = useState("");
  const [now, setNow] = useState(() => new Date());
  const [version, setVersion] = useState(0);
@@ -50,6 +53,8 @@ export function useRequestsData() {
   loadGoodsRequests(days).then(rows => { if (alive) { setList(rows); setError(""); setNow(new Date()); } }).catch((e: Error) => { if (alive) setError(e.message); });
   // The returns apart: the requests are shown without them when they fail.
   loadStoreReturns(days).then(rows => { if (alive) { setReturns(rows); setReturnsError(""); } }).catch((e: Error) => { if (alive) setReturnsError(e.message); });
+  // Without the rules the requests are decided as usual, with the variants of the discount by default.
+  loadRequestRules().then(v => { if (alive) setRules(v); }).catch(() => {});
   return () => { alive = false; };
  }, [version, days]);
  // New requests come in on their own; the waiting times move.
@@ -88,7 +93,7 @@ export function useRequestsData() {
   // Nothing is shown until the stores are known: the list depends on whose stores are asked.
   ready: list !== null && (stores !== null || storesError !== ""), list, error, returns, returnsError, stores, storesError, now, reload, toast, say: setToast,
   replace: (v: GoodsRequest) => setList(rows => rows && rows.map(r => r.id === v.id ? v : r)),
-  settings, change, scope, scoped, favorites, assigned, me, managers, managerName, documentDays, setDocumentDays,
+  rules, discounts: rules?.discounts ?? emptyDiscounts, settings, change, scope, scoped, favorites, assigned, me, managers, managerName, documentDays, setDocumentDays,
   toggleFavorite: (id: string, name: string) => {
    const on = !favorites.has(id);
    change({ favorites: on ? [...settings.favorites, id] : settings.favorites.filter(x => x !== id) });

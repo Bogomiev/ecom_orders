@@ -7,13 +7,18 @@ import { hierarchyIndex } from "../storage-group/model";
 
 export type AcceptRule = { mode: "pct" | "days"; value: number };
 export type TaskRule = { mode: "always" | "left" | "manual"; days?: number };
-export type ReturnRule = { mode: "none" | "approve" | "auto"; days?: number };
-export type MarkdownRule = { mode: "none" | "approve" | "auto"; scheme?: number; days?: number };
-export type WriteoffRule = { utilization: "store" | "hand"; result: "store" | "office"; compensation: number };
+// rule — the rule of the automatic approval of the requests chosen here (none — the default one of the kind).
+export type ReturnRule = { mode: "none" | "approve" | "auto"; days?: number; rule?: number };
+export type MarkdownRule = { mode: "none" | "approve" | "auto"; scheme?: number; days?: number; rule?: number };
+// mode: none — by the approval of the office (the rules saved before it was asked).
+export type WriteoffRule = { utilization: "store" | "hand"; result: "store" | "office"; compensation: number; mode?: "approve" | "auto"; rule?: number };
 export type ShelfLifeRule = { accept?: AcceptRule; task?: TaskRule; return?: ReturnRule; markdown?: MarkdownRule; writeoff?: WriteoffRule };
 export type RulePart = keyof ShelfLifeRule;
 export const ruleParts: RulePart[] = ["accept", "task", "return", "markdown", "writeoff"];
 
+// The schemes of the markdown are hidden for now (as in the prototype): a rule has the mode and the days only, the
+// discount is given by the approval. The schemes already chosen are kept and work in the store task.
+export const SCHEMES_SHOWN: boolean = false;
 export type MarkdownStep = { days?: number; percent: number };
 export type MarkdownScheme = { id: number; steps: MarkdownStep[] };
 export type ShelfLifeClass = { name: string; days?: number; on: boolean };
@@ -82,9 +87,11 @@ export function classRange(i: number, classes: ShelfLifeClass[]) {
 }
 export const classColors = ["var(--crit)", "#c2410c", "var(--info, #1466b8)", "var(--accent)", "#6d28d9"];
 
+// The markdown is allowed by the rule of the product: it has begun and the shelf life is not over.
+export const markdownDue = (rule: MarkdownRule | null | undefined, left: number) => Boolean(rule) && rule!.mode !== "none" && left >= 0 && left <= (rule!.days ?? 0);
 // The markdown by the rule: from Days before the expiry the first step of the scheme, then each next step from its days.
 export function markdownPercent(rule: MarkdownRule | null | undefined, steps: MarkdownStep[], left: number): number | null {
- if (!rule || rule.mode === "none" || !steps.length || left < 0 || left > (rule.days ?? 0)) return null;
+ if (!markdownDue(rule, left) || !steps.length) return null;
  let percent = steps[0].percent;
  for (const s of steps.slice(1)) if (s.days !== undefined && left <= s.days) percent = s.percent;
  return percent;
@@ -101,18 +108,21 @@ export function taskText(r: TaskRule | undefined) {
  if (!r) return "";
  return r.mode === "always" ? "постоянно" : r.mode === "manual" ? "по запросу" : `если осталось < ${r.days} дн.`;
 }
-export function returnText(r: ReturnRule | undefined) {
+// codes — the codes of the rules of the approval: the one chosen here is named.
+export type RuleCodes = ReadonlyMap<number, string>;
+const chosenRule = (r: { mode?: string; rule?: number }, codes?: RuleCodes) => r.mode === "auto" && r.rule && codes?.get(r.rule) ? ` · правило ${codes.get(r.rule)}` : "";
+export function returnText(r: ReturnRule | undefined, codes?: RuleCodes) {
  if (!r) return "";
- return r.mode === "none" ? "не принимается" : `${r.mode === "auto" ? "согл. автоматически" : "по согласованию"}, за ${r.days} дн.`;
+ return r.mode === "none" ? "не принимается" : `${r.mode === "auto" ? "согл. автоматически" : "по согласованию"}, за ${r.days} дн.${chosenRule(r, codes)}`;
 }
-export function markdownText(r: MarkdownRule | undefined, schemes: MarkdownScheme[]) {
+export function markdownText(r: MarkdownRule | undefined, schemes: MarkdownScheme[], codes?: RuleCodes) {
  if (!r) return "";
  if (r.mode === "none") return "не уценивается";
- return `${r.mode === "auto" ? "согл. автоматически" : "по согласованию"}, за ${r.days} дн. · ${schemeName(schemes.find(s => s.id === r.scheme)) || "схема удалена"}`;
+ return `${r.mode === "auto" ? "согл. автоматически" : "по согласованию"}, за ${r.days} дн.${SCHEMES_SHOWN ? ` · ${schemeName(schemes.find(s => s.id === r.scheme)) || "схема не выбрана"}` : ""}${chosenRule(r, codes)}`;
 }
-export function writeoffText(r: WriteoffRule | undefined) {
+export function writeoffText(r: WriteoffRule | undefined, codes?: RuleCodes) {
  if (!r) return "";
- return `${r.utilization === "hand" ? "сдаётся на утилизацию" : "утилизирует магазин"} · финрез ${r.result === "office" ? "офиса" : "магазина"}${r.compensation ? ` · компенсация ${r.compensation}%` : ""}`;
+ return `${r.mode === "auto" ? "согл. автоматически" : "по согласованию"}${chosenRule(r, codes)} · ${r.utilization === "hand" ? "сдаётся на утилизацию" : "утилизирует магазин"} · финрез ${r.result === "office" ? "офиса" : "магазина"}${r.compensation ? ` · компенсация ${r.compensation}%` : ""}`;
 }
 
 // The warnings of a set of rules: a return closing after the markdown starts, a product coming to the task after it.
@@ -122,6 +132,22 @@ export function ruleWarnings(r: ShelfLifeRule, life: number | null) {
  if (start && r.task?.mode === "left" && (r.task.days ?? 0) < start) out.push(`товар попадёт в задание (${r.task.days} дн.) позже начала уценки (${start} дн.)`);
  if (life && start >= life) out.push("уценка начинается сразу после производства — срок уценки не меньше срока годности");
  return out;
+}
+
+// The rules of many products are changed at once by parts: set — written to all of them, clear — inherited again, the other
+// parts stay as they are.
+export type RulesChange = { set: ShelfLifeRule; clear: RulePart[] };
+export const changedParts = (c: RulesChange) => ruleParts.filter(k => c.set[k] || c.clear.includes(k));
+export function changedRule(own: ShelfLifeRule, c: RulesChange): ShelfLifeRule {
+ const out = { ...own };
+ for (const k of c.clear) delete out[k];
+ return { ...out, ...c.set };
+}
+// The products whose rules start to contradict after the change, with the new warnings only.
+export function changeWarnings(products: ShelfLifeProduct[], c: RulesChange, groups: Map<string, ShelfLifeGroup>) {
+ if (!changedParts(c).length) return [];
+ const warnings = (p: ShelfLifeProduct, rule: ShelfLifeRule) => ruleWarnings(effectiveRule(rule, p.parent_id, groups).rule, p.shelf_life);
+ return products.map(p => { const before = warnings(p, p.rule); return { product: p, texts: warnings(p, changedRule(p.rule, c)).filter(t => !before.includes(t)) }; }).filter(v => v.texts.length > 0);
 }
 
 // The steps of a scheme are valid: one to four, the first without days, then fewer days and a greater percent each.
@@ -164,9 +190,9 @@ export function earliestOf(item: ShelfLifeTaskItem) {
 }
 
 // Why an action is not available for a date (left — days to the expiry); "" — available.
-export function actionBlock(item: Pick<ShelfLifeTaskItem, "return" | "markdown" | "steps">, action: LotAction, left: number) {
+export function actionBlock(item: Pick<ShelfLifeTaskItem, "return" | "markdown">, action: LotAction, left: number) {
  if (action === "markdown") {
-  if (!item.markdown || item.markdown.mode === "none" || !item.steps.length) return "уценка для товара не предусмотрена";
+  if (!item.markdown || item.markdown.mode === "none") return "уценка для товара не предусмотрена";
   if (left < 0) return "просрочен — уценка недопустима";
   return "";
  }
@@ -178,11 +204,11 @@ export function actionBlock(item: Pick<ShelfLifeTaskItem, "return" | "markdown" 
 }
 
 // The recommendation for a date: expired or the last day — a write-off; within the markdown of the rule — the markdown
-// with its percent; more than a month left and more than four weeks of sales with the date — a return, if allowed.
+// with its percent (without one when the rule has no scheme); more than a month left and more than four weeks of sales with the date — a return, if allowed.
 export function recommend(item: ShelfLifeTaskItem, left: number, quantity: number | null): { action: LotAction | null; text: string } {
  if (left <= 0) return { action: "writeoff", text: "списание" };
  const percent = markdownPercent(item.markdown, item.steps, left);
- if (percent !== null) return { action: "markdown", text: `уценка ${percent}%` };
+ if (markdownDue(item.markdown, left)) return { action: "markdown", text: percent !== null ? `уценка ${percent}%` : "уценка" };
  if (left > 30 && quantity !== null && quantity > item.sales_week * 4 && !actionBlock(item, "return", left)) return { action: "return", text: "возврат поставщику" };
  return { action: null, text: "" };
 }

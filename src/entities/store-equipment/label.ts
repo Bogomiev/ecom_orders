@@ -1,6 +1,6 @@
 import QRCode from "qrcode";
 import { formatTemp, storageIcons, type StorageIcon } from "../storage-group/model";
-import type { TemperatureMode, TypeColor } from "../equipment-type/model";
+import { typePrintColors, type TemperatureMode, type TypeColor } from "../equipment-type/model";
 
 // The label of a unit of equipment (58 × 40 mm, for a label printer or an A4 sheet): the QR code of the unit with
 // its id, the store and the place under it; the code of the unit in the color of its type, the type and its storage
@@ -9,11 +9,7 @@ export type LabelData = {
  id: number; code: string; color: TypeColor; type: string; group: { name: string; icon: StorageIcon } | null;
  mode: TemperatureMode | null; store: string; place: string;
 };
-// Print colors of the types (background, text): the theme colors are not available in a print frame.
-export const labelColors: Record<TypeColor, [string, string]> = {
- teal: ["#DFEFEF", "#0B6B70"], blue: ["#DCE8F8", "#1D5FA8"], purple: ["#E4E3F8", "#4840A8"], pink: ["#F9E0EC", "#A3245F"], green: ["#E0F1E4", "#2E7A4E"],
- yellow: ["#F7EFC4", "#7A6200"], brown: ["#EFE5DC", "#7A4A2A"], orange: ["#FBEADB", "#C8641A"], red: ["#F8E1DE", "#BC3A2C"], gray: ["#EEF2F3", "#13232A"],
-};
+export const labelColors = typePrintColors;
 export const labelWidth = 58, labelHeight = 40;
 // The QR code holds the id of the unit: it is the same in every store and does not change when the unit is renumbered.
 export function labelPayload(id: number) { return `EQ-${id}`; }

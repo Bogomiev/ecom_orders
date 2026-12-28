@@ -80,9 +80,7 @@ function StoreSalesView({ storeId }: { storeId: string }) {
     <ChannelRow name="Итого" c={total(shown)} />
    </tbody>
   </table>
-  {day === "yesterday" && (data.yesterday.report
-   ? <div className="sw-note good"><b>Данные за {dayMonth(data.yesterday.date)} полные.</b> Отчёт о розничных продажах сформирован.</div>
-   : <div className="sw-note warn"><b>Отчёт о розничных продажах за {dayMonth(data.yesterday.date)} не сформирован.</b> Цифры по чекам кассы, после закрытия отчёта могут измениться.</div>)}
+  {day === "yesterday" && !data.yesterday.report && <div className="sw-note warn"><b>Отчёт о розничных продажах за {dayMonth(data.yesterday.date)} не сформирован.</b> Цифры по чекам кассы, после закрытия отчёта могут измениться.</div>}
  </div>
  <MonthBlock data={data} storeId={storeId} />
  <MotivationWidget storeId={storeId} />

@@ -15,9 +15,9 @@ export type Markdown = {
  // manual: the office cancelled its approval — it waits for the office, RMS does not approve it automatically.
  manual?: boolean;
  // auto_at: when RMS approves the pending markdown automatically if the office does not decide it (the office only).
- // check_required: the automatic approval waits for the check of an employee; RMS does not ask for it now — what it
- // approved is simply approved.
- auto_at?: string; check_required?: boolean;
+ // rule: the code of the rule that approves it then or approved it; review: the approval by the rule is shown for the
+ // check (without a rule what RMS approved is simply approved).
+ auto_at?: string; rule?: string; review?: boolean;
  // marked: the product is marked (Честный ЗНАК); marks — the marking codes of its units, one per unit.
  marked?: boolean; marks?: string[];
  // A return or a write-off sent (done): the return request it went to 1C with, its status in 1C and the sending
@@ -26,7 +26,7 @@ export type Markdown = {
  return_request_id?: string; return_status?: string; return_queue?: string; document?: string;
 };
 export type GoodsKind = Markdown["kind"];
-export type MarkdownInput = { kind?: GoodsKind; store_id: string; product_id: string; quantity: number; produced: string; expires: string; shelf_life: string; comment: string; marks: string[] };
+export type MarkdownInput = { kind?: GoodsKind; store_id: string; product_id: string; quantity: number; produced: string; expires: string; shelf_life: string; comment: string; marks: string[]; reason_id?: number };
 export type MarkdownProduct = { id: string; code: string; name: string; barcode: string; is_weight: boolean; marked?: boolean; price: string | null; quantity: number };
 
 export const statusLabels: Record<MarkdownStatus, string> = { pending: "На согласовании", approved: "Согласована", rejected: "Отклонена", done: "Завершена", cancelled: "Отозвана" };
@@ -141,8 +141,8 @@ export function arrangeMarkdowns<T extends Pick<Markdown, "status" | "product_id
 // The form of a batch: the production date, the shelf life (days or months) and the expiry date are linked — any
 // two give the third, which is marked «авто». A marked product is counted by its marking codes (marks), one per unit.
 export type ShelfUnit = "сут" | "мес";
-export type BatchDraft = { produced: string; shelf: string; unit: ShelfUnit; expires: string; auto: "" | "produced" | "shelf" | "expires"; quantity: string; comment: string; marks: string[] };
-export function emptyBatch(): BatchDraft { return { produced: "", shelf: "", unit: "сут", expires: "", auto: "", quantity: "", comment: "", marks: [] }; }
+export type BatchDraft = { produced: string; shelf: string; unit: ShelfUnit; expires: string; auto: "" | "produced" | "shelf" | "expires"; quantity: string; comment: string; marks: string[]; reason: number | null };
+export function emptyBatch(): BatchDraft { return { produced: "", shelf: "", unit: "сут", expires: "", auto: "", quantity: "", comment: "", marks: [], reason: null }; }
 function addMonths(d: Date, n: number) {
  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, d.getUTCDate()));
 }
@@ -179,8 +179,9 @@ export function formatQuantityInput(quantity: number, weighed: boolean) {
 // What is wrong (shown at once) and what is missing (the send button waits) in the form. A batch (the product with
 // both dates) already pending or approved in the store is a duplicate; a finished or withdrawn one may be sent again,
 // the same product with another date is another batch. A marking code may be in one active request only.
-// An expired batch is written off or returned, not marked down.
-export function batchErrors(draft: BatchDraft, product: Pick<MarkdownProduct, "id" | "is_weight" | "marked">, opts: { today: string; list: Pick<Markdown, "product_id" | "produced" | "expires" | "status" | "marks">[]; photos: number; mobile: boolean; kind?: GoodsKind }) {
+// An expired batch is written off or returned, not marked down. reasons — the typical reasons when one must be chosen;
+// «Другое» (other) needs a comment.
+export function batchErrors(draft: BatchDraft, product: Pick<MarkdownProduct, "id" | "is_weight" | "marked">, opts: { today: string; list: Pick<Markdown, "product_id" | "produced" | "expires" | "status" | "marks">[]; photos: number; mobile: boolean; kind?: GoodsKind; reasons?: { id: number; other: boolean }[] }) {
  const wrong: string[] = [], missing: string[] = [];
  const kind = opts.kind ?? "markdown";
  const p = parseDate(draft.produced), x = parseDate(draft.expires), today = parseDate(opts.today)!;
@@ -199,14 +200,16 @@ export function batchErrors(draft: BatchDraft, product: Pick<MarkdownProduct, "i
  } else if (!draft.quantity.trim()) missing.push(product.is_weight ? "вес" : "количество");
  else if (parseQuantity(draft.quantity, product.is_weight) === null) wrong.push(product.is_weight ? "Вес — число больше нуля, до 3 знаков после запятой" : "Количество — целое число больше нуля");
  if (opts.mobile && opts.photos === 0) missing.push("фото");
- if (!opts.mobile && !draft.comment.trim()) missing.push("комментарий");
+ const reason = opts.reasons?.find(r => r.id === draft.reason);
+ if (opts.reasons && !reason) missing.push("причина");
+ if ((!opts.mobile || reason?.other) && !draft.comment.trim()) missing.push("комментарий");
  if (draft.comment.length > maxComment) wrong.push(`Комментарий — не длиннее ${maxComment} символов`);
  return { wrong, missing, ok: !wrong.length && !missing.length };
 }
 export function batchInput(draft: BatchDraft, product: Pick<MarkdownProduct, "id" | "is_weight" | "marked">, storeID: string, kind?: GoodsKind): MarkdownInput {
  const marks = product.marked ? draft.marks : [];
  return { ...(kind && kind !== "markdown" ? { kind } : {}), store_id: storeID, product_id: product.id, quantity: product.marked ? marks.length : parseQuantity(draft.quantity, product.is_weight) ?? 0, produced: draft.produced, expires: draft.expires,
-  shelf_life: draft.shelf ? `${draft.shelf} ${draft.unit}` : "", comment: draft.comment.trim(), marks };
+  shelf_life: draft.shelf ? `${draft.shelf} ${draft.unit}` : "", comment: draft.comment.trim(), marks, ...(draft.reason !== null ? { reason_id: draft.reason } : {}) };
 }
 // A scanned marking code (DataMatrix of Честный ЗНАК): the canonical code «(01)GTIN(21)serial…» and the barcodes its
 // product may be kept by in 1C (EAN-13 is the GTIN without its leading zero); null — the scan is not a marking code.

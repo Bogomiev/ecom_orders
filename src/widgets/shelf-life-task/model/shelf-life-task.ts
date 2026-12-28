@@ -1,6 +1,6 @@
 import { displayName, formatDate, formatQuantity, formatQuantityInput } from "../../../entities/markdown/model";
 import {
- actionBlock, daysLabel, earliestOf, expiryOf, leftOf, markdownPercent, parseAmount, toneOf, type LotAction, type LotDraft, type ShelfLifeItemLot, type ShelfLifeTaskItem, type Tone,
+ actionBlock, daysLabel, earliestOf, expiryOf, leftOf, markdownDue, markdownPercent, parseAmount, toneOf, type LotAction, type LotDraft, type ShelfLifeItemLot, type ShelfLifeTaskItem, type Tone,
 } from "../../../entities/shelf-life/model";
 
 // The store task «Контроль сроков годности»: a position with its earliest date on sale and the days left to its expiry.
@@ -55,7 +55,7 @@ export function lotAdvice(item: ShelfLifeTaskItem, today: string, produced: stri
  const fc = item.sales_week <= 0 ? `продаж за неделю не было — до ${expires} товар, скорее всего, не продастся` : sold >= quantity ? `при продажах ${week} в неделю товар успеет продаться до ${expires}`
   : `при продажах ${week} в неделю до ${expires} продастся ≈ ${about(sold, w)} из ${about(quantity, w)}, останется ≈ ${about(quantity - sold, w)}`;
  const percent = markdownPercent(item.markdown, item.steps, left);
- if (percent !== null) return { tone: "warn", action: "markdown", text: `До конца срока ${daysLabel(left)} — по правилу уценка −${percent}%. Прогноз: ${fc}.` };
+ if (markdownDue(item.markdown, left)) return { tone: "warn", action: "markdown", text: `До конца срока ${daysLabel(left)} — по правилу ${percent !== null ? `уценка −${percent}%` : "пора уценивать"}. Прогноз: ${fc}.` };
  if (left > 30 && quantity > item.sales_week * 4 && !actionBlock(item, "return", left) && item.return) {
   const last = formatDate(expiryOf(produced, item.shelf_life - (item.return.days ?? 0)));
   return { tone: "info", action: "return", text: `На полке ${about(quantity, w)} — больше, чем продаётся за 4 недели (≈ ${about(item.sales_week * 4, w)}). Верните поставщику: возврат принимается до ${last}.` };

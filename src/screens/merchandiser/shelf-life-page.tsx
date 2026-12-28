@@ -1,22 +1,34 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import { deleteMarkdownScheme, loadShelfLifeSetup, loadShelfLifeTasks, saveMarkdownScheme, saveShelfLifeRule, saveShelfLifeSettings } from "@/entities/shelf-life/api";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { deleteMarkdownScheme, loadShelfLifeSetup, saveMarkdownScheme, saveShelfLifeRule, saveShelfLifeSettings } from "@/entities/shelf-life/api";
 import {
- acceptText, classColors, classOf, classRange, daysLabel, effectiveRule, groupIndex, isLateTask, markdownText, returnText, ruleParts, ruleSteps, ruleWarnings, schemeName, shelfLifeTree, stepsError,
- taskState, taskStateOrder, taskStates, taskText, unsetParts, writeoffText,
- type EffectiveRule, type MarkdownScheme, type MarkdownStep, type RulePart, type ShelfLifeClass, type ShelfLifeGroup, type ShelfLifeProduct, type ShelfLifeRule, type ShelfLifeSetup, type ShelfLifeTaskRow, type ShelfLifeTasks,
+ SCHEMES_SHOWN, acceptText, classColors, classOf, classRange, daysLabel, effectiveRule, groupIndex, markdownText, returnText, ruleParts, ruleSteps, ruleWarnings, schemeName, shelfLifeTree, stepsError,
+ taskText, unsetParts, writeoffText,
+ type EffectiveRule, type MarkdownScheme, type MarkdownStep, type RuleCodes, type RulePart, type ShelfLifeClass, type ShelfLifeGroup, type ShelfLifeProduct, type ShelfLifeRule, type ShelfLifeSetup, type WriteoffRule,
 } from "@/entities/shelf-life/model";
-import { classifierCounts, classifierMatch } from "@/entities/classifier/model";
+import { loadRequestRules, saveDiscounts } from "@/entities/request-rule/api";
+import { blockedTexts, defaultRule, discountsError, maxVariantName, ruleConditions, ruleDecision, ruleDelay, ruleInForce, ruleReasons, type DiscountVariants, type RequestRules } from "@/entities/request-rule/model";
+import { classifierCounts, classifierMatch, classifierPath } from "@/entities/classifier/model";
 import { ClassifierFilter } from "@/entities/classifier/ui";
-import { displayName, formatDate, plural } from "@/entities/markdown/model";
+import { levelName, nodeName } from "@/entities/storage-group/model";
+import { displayName, plural, type GoodsKind } from "@/entities/markdown/model";
 import { Drawer } from "../equipment/drawer";
 import { Help } from "../equipment/equipment-ui";
+import { DefaultRules, ReasonsView, RuleDrawer, RulesView, type OpenRule } from "./request-rules";
+import { BulkDrawer } from "./bulk-rules";
+import { EXAMPLE_LIFE, PartEditor, defaults, num, partTitles } from "./rule-editor";
 import "./shelf-life.css";
 
-type View = "items" | "groups" | "schemes" | "tasks";
-const views: [View, string][] = [["items", "Товары"], ["groups", "Правила групп"], ["schemes", "Схемы уценки"], ["tasks", "Контроль заданий"]];
+type View = "items" | "groups" | "schemes" | "reasons" | "rules";
+const views = ([["items", "Товары"], ["groups", "Классификатор"], ["schemes", "Схемы уценки"], ["reasons", "Типовые причины"], ["rules", "Автосогласование"]] as [View, string][]).filter(v => SCHEMES_SHOWN || v[0] !== "schemes");
 const SHOWN = 300;
+// A product or a level of the classifier whose rules are open.
+type Opened = { kind: "groups" | "products"; id: string } | null;
+type ViewProps = { setup: ShelfLifeSetup; rules: RequestRules | null; onOpen: (v: Opened) => void; opened: Opened };
+// The parts the requests of the stores are approved by; a product without one of them is decided by the office.
+const approvalParts: GoodsKind[] = ["return", "markdown", "writeoff"];
+const codesOf = (rules: RequestRules | null): RuleCodes => new Map((rules?.rules ?? []).map(r => [r.id, r.code]));
 
 function useToast() {
  const [toast, setToast] = useState("");
@@ -24,44 +36,67 @@ function useToast() {
  return [toast, setToast] as const;
 }
 
-// «АРМ товароведа» → «Сроки годности» (from the prototype «АРМ товароведа — сроки годности»): the shelf life of the
-// producer and the rules of the network by the groups of the own product hierarchy (loaded in the administration) and the products, the schemes of the
-// markdown, and how the stores do the task «Контроль сроков годности».
+// «АРМ товароведа» → «Правила и сроки» (from the prototype «АРМ товароведа»): the shelf life of the producer and the rules
+// of the network by the levels of the own product hierarchy (loaded in the administration) and the products, the typical
+// reasons of the requests and the rules of their automatic approval.
 export function ShelfLifePage() {
  const [view, setView] = useState<View>("items");
  const [setup, setSetup] = useState<ShelfLifeSetup | null>(null);
+ const [rules, setRules] = useState<RequestRules | null>(null);
  const [error, setError] = useState("");
+ const [rulesError, setRulesError] = useState("");
  const [version, setVersion] = useState(0);
+ const [opened, setOpened] = useState<Opened>(null);
+ const [openRule, setOpenRule] = useState<OpenRule | null>(null);
  const [toast, setToast] = useToast();
  const reload = useCallback(() => setVersion(v => v + 1), []);
  useEffect(() => {
   let alive = true;
   loadShelfLifeSetup().then(v => { if (alive) { setSetup(v); setError(""); } }).catch((e: Error) => { if (alive) setError(e.message); });
+  // Apart: the rules of the products are shown without them when they fail.
+  loadRequestRules().then(v => { if (alive) { setRules(v); setRulesError(""); } }).catch((e: Error) => { if (alive) setRulesError(e.message); });
   return () => { alive = false; };
  }, [version]);
+ const groups = useMemo(() => groupIndex(setup?.groups ?? []), [setup]);
+ const unset = useMemo(() => setup ? setup.products.filter(p => { const u = unsetParts(p, groups); return approvalParts.some(k => u.includes(k)); }).length : null, [setup, groups]);
+ const counts: Partial<Record<View, number>> = { items: setup?.products.length, groups: setup?.groups.length, schemes: setup?.schemes.length, reasons: rules?.reasons.length, rules: rules?.rules.length };
+ const openCode = (id: number) => setOpenRule({ id }), newRule = (kind: GoodsKind, reasons: number[]) => setOpenRule({ kind, reasons });
+ const level = opened?.kind === "groups" ? groups.get(opened.id) : undefined, product = opened?.kind === "products" ? setup?.products.find(p => p.id === opened.id) : undefined;
+ const levelCount = (id: string) => productCount(classifierCounts(setup!.products.map(p => p.parent_id), shelfLifeTree(setup!.groups)).get(id) ?? 0);
+ const props = setup && { setup, rules, opened, onOpen: setOpened };
  return <div className="sl-page">
-  <div className="eq-head"><div><h1>Сроки годности <Help>
-   <p><b>Срок годности</b>, установленный производителем, задаётся у товара. Товар без срока в задание магазину не попадает.</p>
-   <p><b>Правила сети</b> — когда принимать товар, когда включать в задание магазину, когда возвращать, уценивать и списывать — задаются по категориям, товарным группам и подгруппам своей иерархии (файл, загруженный в Администрировании → Товары). Товар попадает в группу по своему коду и берёт правило ближайшей группы выше, его можно переопределить у самого товара: <b>жирным</b> — своё значение, <span className="dim">серым</span> — из группы.</p>
-   <p><b>Контроль заданий</b> — как магазины выполняют задание «Контроль сроков годности»: статус, начало и окончание, проверенные позиции, найденная просрочка и заявки.</p>
-  </Help></h1><p>Правила по группам и товарам, схемы уценки, задания магазинов</p></div>
+  <div className="eq-head"><div><h1>Правила и сроки годности <Help>
+   <p>Срок годности, установленный производителем, и правила сети: с каким остаточным сроком принимать товар, когда включать его в задание магазину, когда допускаются возврат и уценка, как списывать. Товар без срока годности в задание магазину не попадает.</p>
+   <p><b>Типовые причины</b> — список, из которого магазин выбирает причину уценки, списания или возврата. «Другое» есть всегда: магазин пишет причину сам, такую заявку решает товаровед.</p>
+   <p><b>Автосогласование</b> — при каких причинах и условиях заявка согласуется без товароведа. Для каждого вида заявок одно правило стоит по умолчанию, у товара или уровня классификатора можно выбрать другое. Если условия не выполнены, заявку решает товаровед. Заявка согласуется не сразу, а через задержку, заданную в правиле. Причины и правила начинают работать, когда включён новый порядок на вкладке «Автосогласование».</p>
+   <p>Правила задаются по классификатору — своей иерархии из Администрирования → Товары: <b>категория → группа → подгруппа</b>. Нижний уровень наследует правило от ближайшего верхнего, где оно задано; у товара его можно переопределить. <b>Жирным</b> — задано на этом уровне, <span className="dim">серым</span> — унаследовано (откуда — в подсказке), <span className="sl-unset">не установлено</span> — не задано ни на одном уровне.</p>
+   <p><b>Приёмка</b> — партию с меньшим остатком срока магазин не принимает.</p>
+  </Help></h1><p>Правила по классификатору и товарам, типовые причины, автосогласование заявок</p></div>
    <span className="sp" /><button type="button" className="eq-btn" onClick={reload}>Обновить</button></div>
-  <div className="eq-seg sl-views" role="tablist" aria-label="Раздел">{views.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={view === k} className={view === k ? "on" : ""} onClick={() => setView(k)}>{l}
-   {setup && k === "items" && <span className="num dim">{setup.products.length}</span>}{setup && k === "groups" && <span className="num dim">{setup.groups.length}</span>}{setup && k === "schemes" && <span className="num dim">{setup.schemes.length}</span>}</button>)}</div>
+  <div className="eq-seg sl-views" role="tablist" aria-label="Раздел">{views.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={view === k} className={view === k ? "on" : ""} onClick={() => setView(k)}>{l}{counts[k] !== undefined && <span className="num dim">{counts[k]}</span>}</button>)}</div>
   {error && <p role="alert" className="eq-error">{error}</p>}
-  {view === "tasks" ? <TasksView onToast={setToast} /> : !setup ? !error && <p role="status" className="eq-empty">Загрузка…</p>
-   : view === "items" ? <ItemsView setup={setup} onSaved={reload} onToast={setToast} />
-   : view === "groups" ? <GroupsView setup={setup} onSaved={reload} onToast={setToast} />
-   : <SchemesView setup={setup} onSaved={reload} onToast={setToast} />}
+  {rulesError && <p role="alert" className="eq-error">Причины и правила автосогласования не загрузились: {rulesError}</p>}
+  {view === "reasons" ? rules && <ReasonsView rules={rules} onRules={setRules} onToast={setToast} onOpenRule={openCode} onNewRule={newRule} />
+   : view === "rules" ? rules && <RulesView rules={rules} setup={setup} unset={unset} onRules={setRules} onToast={setToast} onOpenRule={openCode} onNewRule={newRule} />
+   : !props ? !error && <p role="status" className="eq-empty">Загрузка…</p>
+   : view === "items" ? <ItemsView {...props} unset={unset ?? 0} onSaved={reload} onRules={setRules} onToast={setToast} />
+   : view === "groups" ? <GroupsView {...props} onOpenRule={openCode} />
+   : <SchemesView setup={props.setup} onSaved={reload} onToast={setToast} />}
+  {(view === "reasons" || view === "rules") && !rules && !rulesError && <p role="status" className="eq-empty">Загрузка…</p>}
+  {setup && product && <LevelDrawer key={product.id} kind="products" id={product.id} title={displayName(product.name)} sub={[product.code, product.storage_group].filter(Boolean).join(" · ")} life={product.shelf_life} own={product.rule} parent={product.parent_id} setup={setup} rules={rules} groups={groups}
+   onOpen={setOpened} onClose={() => setOpened(null)} onSaved={() => { setOpened(null); reload(); setToast("Правила товара сохранены"); }} />}
+  {setup && level && <LevelDrawer key={level.id} kind="groups" id={level.id} title={level.name} sub={levelCount(level.id)} life={null} own={level.rule} parent={level.parent_id} setup={setup} rules={rules} groups={groups}
+   onOpen={setOpened} onClose={() => setOpened(null)} onSaved={() => { setOpened(null); reload(); setToast("Правила уровня классификатора сохранены"); }} />}
+  {rules && openRule && <RuleDrawer key={"id" in openRule ? openRule.id : "new"} open={openRule} rules={rules} setup={setup} onClose={() => setOpenRule(null)} onDone={(v, text) => { setOpenRule(null); setRules(v); setToast(text); }} />}
   {toast && <div className="eq-toast" role="status">{toast}</div>}
  </div>;
 }
 
-// A cell of a part of the rules: own — bold with a mark, from a group — grey, nowhere — «не задано».
+// A cell of a part of the rules: own — bold with a mark, from a level above — grey, nowhere — «не установлено».
 function RuleCell({ eff, part, text }: { eff: EffectiveRule; part: RulePart; text: string }) {
  const from = eff.from[part];
- if (!from) return <span className="dim">не задано</span>;
- return from === "own" ? <span className="sl-own">{text}<i className="sl-ovr" title="Своё значение товара" /></span> : <span className="sl-inh" title={`Из группы «${from}»`}>{text}</span>;
+ if (!from) return <span className="sl-unset">не установлено</span>;
+ return from === "own" ? <span className="sl-own">{text}<i className="sl-ovr" title="Задано здесь" /></span> : <span className="sl-inh" title={`Из группы «${from}»`}>{text}</span>;
 }
 function LifeChip({ days, classes, named }: { days: number | null; classes: ShelfLifeClass[]; named?: boolean }) {
  if (days === null) return <span className="sl-nolife">не задан</span>;
@@ -75,200 +110,170 @@ function ClassBar({ setup, lives, value, onChange, onSettings }: { setup: ShelfL
   <button type="button" className={value === "all" ? "on" : ""} onClick={() => onChange("all")}><span>все</span><b>{lives.length}</b></button>
   {setup.classes.map((c, k) => c.on && <button key={k} type="button" className={value === k ? "on" : ""} style={{ "--c": classColors[k] } as CSSProperties} title={classRange(k, setup.classes)} onClick={() => onChange(k)}><i /><span>{c.name}</span><b>{known.filter(d => classOf(d, setup.classes) === k).length}</b></button>)}
   <button type="button" className={value === "none" ? "on" : ""} onClick={() => onChange("none")}><span>без срока</span><b>{lives.length - known.length}</b></button>
-  <button type="button" className="sl-gear" aria-label="Классификация по сроку годности и время задания" title="Классификация по сроку годности и время задания" onClick={onSettings}>⚙</button>
+  <button type="button" className="sl-gear" aria-label="Настройки: классификация по сроку, время задания, варианты уценки" title="Настройки: классификация по сроку, время задания, варианты уценки" onClick={onSettings}>⚙</button>
  </div>;
 }
 
-function ItemsView({ setup, onSaved, onToast }: { setup: ShelfLifeSetup; onSaved: () => void; onToast: (t: string) => void }) {
+function ItemsView({ setup, rules: approval, opened, onOpen, unset: undecided, onSaved, onRules, onToast }: ViewProps & { unset: number; onSaved: () => void; onRules: (v: RequestRules) => void; onToast: (t: string) => void }) {
  const [query, setQuery] = useState("");
  const [node, setNode] = useState("");
- // Which rules the products have: all of them, those a part is set nowhere for (any or one), those with their own.
- const [rules, setRules] = useState<"all" | "unset" | "own" | RulePart>("all");
+ // Which rules the products have: all of them, those a part is set nowhere for (any, one, a part of the requests), those
+ // with their own.
+ const [rules, setRules] = useState<"all" | "unset" | "requests" | "own" | RulePart>("all");
  const [cls, setCls] = useState<number | "all" | "none">("all");
- const [openID, setOpenID] = useState<string | null>(null);
  const [settings, setSettings] = useState(false);
  const groups = useMemo(() => groupIndex(setup.groups), [setup.groups]);
  const tree = useMemo(() => shelfLifeTree(setup.groups), [setup.groups]);
  const unset = useMemo(() => new Map(setup.products.map(p => [p.id, unsetParts(p, groups)])), [setup.products, groups]);
  const isUnset = (p: ShelfLifeProduct, part?: RulePart) => { const v = unset.get(p.id) ?? []; return part ? v.includes(part) : v.length > 0; };
+ const noRequests = (p: ShelfLifeProduct) => approvalParts.some(k => isUnset(p, k));
  const counts = useMemo(() => classifierCounts(setup.products.map(p => p.parent_id), tree), [setup.products, tree]);
  const unsetCounts = useMemo(() => classifierCounts(setup.products.filter(p => unset.get(p.id)?.length).map(p => p.parent_id), tree), [setup.products, unset, tree]);
  const inNode = useMemo(() => classifierMatch(node, tree), [node, tree]);
  const q = query.trim().toLowerCase();
  const own = (p: ShelfLifeProduct) => Object.keys(p.rule).length > 0;
- const base = setup.products.filter(p => (!q || displayName(p.name).toLowerCase().includes(q) || p.code.toLowerCase().includes(q))
-  && inNode(p.parent_id) && (rules === "all" || (rules === "own" ? own(p) : isUnset(p, rules === "unset" ? undefined : rules))));
- const list = base.filter(p => cls === "all" || cls === "none" && p.shelf_life === null || typeof cls === "number" && p.shelf_life !== null && classOf(p.shelf_life, setup.classes) === cls);
- const open = openID ? setup.products.find(p => p.id === openID) ?? null : null;
+ const passes = (p: ShelfLifeProduct) => (!q || displayName(p.name).toLowerCase().includes(q) || p.code.toLowerCase().includes(q))
+  && inNode(p.parent_id) && (rules === "all" || (rules === "own" ? own(p) : rules === "requests" ? noRequests(p) : isUnset(p, rules === "unset" ? undefined : rules)));
+ const inClass = (p: ShelfLifeProduct) => cls === "all" || cls === "none" && p.shelf_life === null || typeof cls === "number" && p.shelf_life !== null && classOf(p.shelf_life, setup.classes) === cls;
+ const sorted = useMemo(() => [...setup.products].sort((a, b) => displayName(a.name).localeCompare(displayName(b.name), "ru", { numeric: true })), [setup.products]);
+ const list = sorted.filter(p => passes(p) && inClass(p));
+ // The products chosen to change the rules of together: they stay chosen when the filters hide them.
+ const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+ const [bulk, setBulk] = useState(false);
+ const chosen = sorted.filter(p => picked.has(p.id)), chosenShown = list.filter(p => picked.has(p.id)).length;
+ const pick = (ids: string[], on: boolean) => setPicked(v => { const n = new Set(v); for (const id of ids) if (on) n.add(id); else n.delete(id); return n; });
+ const headBox = useRef<HTMLInputElement>(null), partly = chosenShown > 0 && chosenShown < list.length;
+ useEffect(() => { if (headBox.current) headBox.current.indeterminate = partly; }, [partly]);
+ const codes = codesOf(approval);
  const partCounts = ruleParts.map(k => [k, setup.products.filter(p => isUnset(p, k)).length] as const).filter(v => v[1] > 0);
  return <>
   <div className="eq-toolbar">
    <ClassifierFilter index={tree} counts={counts} warn={unsetCounts} warnTitle="Товаров, у которых установлены не все правила" value={node} onChange={setNode} />
    <input type="search" className="eq-inp eq-search" placeholder="Найти товар: название или код" aria-label="Найти товар" value={query} onChange={e => setQuery(e.target.value)} />
    <select className="eq-inp" aria-label="Правила" value={rules} onChange={e => setRules(e.target.value as typeof rules)}><option value="all">Все правила</option><option value="unset">Не установлено · {setup.products.filter(p => isUnset(p)).length}</option>
-    {partCounts.map(([k, n]) => <option key={k} value={k}>{"\u00a0\u00a0\u00a0"}не установлено: {partTitles[k][0].toLowerCase()} · {n}</option>)}<option value="own">Свои правила у товара · {setup.products.filter(own).length}</option></select>
+    {partCounts.map(([k, n]) => <option key={k} value={k}>{"\u00a0\u00a0\u00a0"}не установлено: {partTitles[k][0].toLowerCase()} · {n}</option>)}{undecided > 0 && <option value="requests">{"\u00a0\u00a0\u00a0"}не установлено для заявок · {undecided}</option>}<option value="own">Свои правила у товара · {setup.products.filter(own).length}</option></select>
   </div>
-  <ClassBar setup={setup} lives={base.map(p => p.shelf_life)} value={cls} onChange={setCls} onSettings={() => setSettings(true)} />
+  {undecided > 0 && <p className="sl-note w sl-row"><span>У {undecided} {plural(undecided, "товара", "товаров", "товаров")} режим возврата, уценки или списания не установлен ни на одном уровне классификатора — {approval && !approval.on ? "когда включите согласование по правилам, такие заявки будет решать товаровед" : "такие заявки решает товаровед"}.</span>
+   {rules !== "requests" && <button type="button" className="eq-btn ghost sl-add" onClick={() => setRules("requests")}>Показать</button>}</p>}
+  <ClassBar setup={setup} lives={setup.products.filter(passes).map(p => p.shelf_life)} value={cls} onChange={setCls} onSettings={() => setSettings(true)} />
   <div className="eq-card"><div className="eq-tw"><table className="eq-t sl-t">
-   <thead><tr><th>Товар</th><th>Срок годности<small>производителя</small></th><th>Приёмка<small>мин. остаток срока</small></th><th>В задание<small>магазину</small></th><th>Возврат<small>не позднее до окончания</small></th><th>Уценка<small>схема</small></th><th>Списание</th></tr></thead>
-   <tbody>{list.slice(0, SHOWN).map(p => { const eff = effectiveRule(p.rule, p.parent_id, groups);
-    return <tr key={p.id} className={`row${openID === p.id ? " selrow" : ""}`} tabIndex={0} onClick={() => setOpenID(p.id)} onKeyDown={e => { if (e.key === "Enter") setOpenID(p.id); }}>
-     <td className="nm sl-wrap"><b>{displayName(p.name)}</b><small><span className="num">{p.code}</span>{p.storage_group && ` · ${p.storage_group}`}{p.parent_id && groups.get(p.parent_id) ? ` · ${groups.get(p.parent_id)!.name}` : ""}</small></td>
+   <thead><tr><th className="ck"><input ref={headBox} type="checkbox" aria-label="Выбрать все товары в списке" title={`Выбрать все товары в списке: ${list.length}`} disabled={!list.length} checked={list.length > 0 && chosenShown === list.length} onChange={e => pick(list.map(p => p.id), e.target.checked)} /></th><th>Товар</th><th>Срок годности<small>производителя</small></th><th>Приёмка<small>мин. остаток срока</small></th><th>В задание<small>магазину</small></th><th>Возврат<small>не позднее до окончания</small></th><th>Уценка<small>{SCHEMES_SHOWN ? "схема" : "не раньше до окончания"}</small></th><th>Списание<small>после окончания срока</small></th></tr></thead>
+   <tbody>{list.slice(0, SHOWN).map(p => { const eff = effectiveRule(p.rule, p.parent_id, groups), level = p.parent_id ? tree.byID.get(p.parent_id) : undefined, open = () => onOpen({ kind: "products", id: p.id });
+    return <tr key={p.id} className={`row${opened?.id === p.id || picked.has(p.id) ? " selrow" : ""}`} tabIndex={0} onClick={open} onKeyDown={e => { if (e.key === "Enter") open(); }}>
+     <td className="ck" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}><label><input type="checkbox" aria-label={`Выбрать: ${displayName(p.name)}`} checked={picked.has(p.id)} onChange={e => pick([p.id], e.target.checked)} /></label></td>
+     <td className="nm sl-wrap"><b>{displayName(p.name)}</b><small title={level && [...classifierPath(level.id, tree), level].map(nodeName).join(" › ")}><span className="num">{p.code}</span> · {level ? nodeName(level) : "без классификатора"}</small></td>
      <td><LifeChip days={p.shelf_life} classes={setup.classes} named /></td>
      <td><RuleCell eff={eff} part="accept" text={acceptText(eff.rule.accept, p.shelf_life)} /></td>
-     <td><RuleCell eff={eff} part="task" text={taskText(eff.rule.task)} /></td>
-     <td className="sl-wrap"><RuleCell eff={eff} part="return" text={returnText(eff.rule.return)} /></td>
-     <td className="sl-wrap"><RuleCell eff={eff} part="markdown" text={markdownText(eff.rule.markdown, setup.schemes)} /></td>
-     <td className="sl-wrap"><RuleCell eff={eff} part="writeoff" text={writeoffText(eff.rule.writeoff)} /></td>
+     <RuleCells eff={eff} setup={setup} codes={codes} />
     </tr>; })}</tbody>
   </table>
-  {!list.length ? <p className="eq-empty">Ничего не найдено</p> : list.length > SHOWN && <p className="eq-empty">Показаны первые {SHOWN} из {list.length} — уточните поиск или выберите группу в классификаторе</p>}</div></div>
-  {open && <RuleDrawer key={open.id} kind="products" id={open.id} title={displayName(open.name)} sub={[open.code, open.storage_group].filter(Boolean).join(" · ")} life={open.shelf_life} own={open.rule} parent={open.parent_id} setup={setup} groups={groups}
-   onClose={() => setOpenID(null)} onSaved={() => { setOpenID(null); onSaved(); onToast("Правила товара сохранены"); }} />}
-  {settings && <SettingsDrawer setup={setup} onClose={() => setSettings(false)} onSaved={() => { setSettings(false); onSaved(); onToast("Настройки сохранены"); }} />}
+  {!list.length ? <p className="eq-empty">Ничего не найдено</p> : list.length > SHOWN && <p className="eq-empty">Показаны первые {SHOWN} из {list.length} — уточните поиск или выберите уровень в классификаторе</p>}</div>
+  {chosen.length > 0 && <div className="mr-selbar" role="region" aria-label="Действия с выбранными товарами"><span>Выбрано: <b className="num">{chosen.length}</b>{chosen.length > chosenShown && <span className="dim"> · из них не видно из-за отбора: {chosen.length - chosenShown}</span>}</span><span className="sp" />
+   <button type="button" className="eq-btn" onClick={() => setPicked(new Set())}>Снять выбор</button><button type="button" className="eq-btn pri" onClick={() => setBulk(true)}>Изменить правила</button></div>}</div>
+  {bulk && chosen.length > 0 && <BulkDrawer products={chosen} setup={setup} rules={approval} groups={groups} codes={codes} onRemove={id => pick([id], false)} onClose={() => setBulk(false)}
+   onSaved={text => { setBulk(false); setPicked(new Set()); onSaved(); onToast(text); }} />}
+  {settings && <SettingsDrawer setup={setup} rules={approval} onClose={() => setSettings(false)} onRules={onRules} onSaved={() => { setSettings(false); onSaved(); onToast("Настройки сохранены"); }} />}
  </>;
 }
+function RuleCells({ eff, setup, codes }: { eff: EffectiveRule; setup: ShelfLifeSetup; codes: RuleCodes }) {
+ return <><td><RuleCell eff={eff} part="task" text={taskText(eff.rule.task)} /></td>
+  <td className="sl-wrap"><RuleCell eff={eff} part="return" text={returnText(eff.rule.return, codes)} /></td>
+  <td className="sl-wrap"><RuleCell eff={eff} part="markdown" text={markdownText(eff.rule.markdown, setup.schemes, codes)} /></td>
+  <td className="sl-wrap"><RuleCell eff={eff} part="writeoff" text={writeoffText(eff.rule.writeoff, codes)} /></td></>;
+}
 
-function GroupsView({ setup, onSaved, onToast }: { setup: ShelfLifeSetup; onSaved: () => void; onToast: (t: string) => void }) {
+// The levels of the classifier as a tree with their rules.
+function GroupsView({ setup, rules, opened, onOpen, onOpenRule }: ViewProps & { onOpenRule: (id: number) => void }) {
  const [query, setQuery] = useState("");
- const [openID, setOpenID] = useState<string | null>(null);
  const groups = useMemo(() => groupIndex(setup.groups), [setup.groups]);
- // The tree in order: every group after its parent, the siblings by name.
+ const tree = useMemo(() => shelfLifeTree(setup.groups), [setup.groups]);
  const rows = useMemo(() => {
-  const children = new Map<string, ShelfLifeGroup[]>();
-  for (const g of setup.groups) { const p = g.parent_id && groups.has(g.parent_id) ? g.parent_id : ""; children.set(p, [...(children.get(p) ?? []), g]); }
   const out: { g: ShelfLifeGroup; depth: number }[] = [], seen = new Set<string>();
-  const walk = (p: string, depth: number) => { for (const g of [...(children.get(p) ?? [])].sort((a, b) => a.name.localeCompare(b.name, "ru", { numeric: true }))) { if (seen.has(g.id)) continue; seen.add(g.id); out.push({ g, depth }); walk(g.id, depth + 1); } };
-  walk("", 0);
+  const walk = (p: string | null, depth: number) => { for (const n of tree.children.get(p) ?? []) { const g = groups.get(n.id); if (!g || seen.has(n.id)) continue; seen.add(n.id); out.push({ g, depth }); walk(n.id, depth + 1); } };
+  walk(null, 0);
   return out;
- }, [setup.groups, groups]);
- const counts = useMemo(() => { const m = new Map<string, number>(); for (const p of setup.products) if (p.parent_id) m.set(p.parent_id, (m.get(p.parent_id) ?? 0) + 1); return m; }, [setup.products]);
- const q = query.trim().toLowerCase();
+ }, [groups, tree]);
+ const counts = useMemo(() => classifierCounts(setup.products.map(p => p.parent_id), tree), [setup.products, tree]);
+ const bare = useMemo(() => classifierCounts(setup.products.filter(p => unsetParts(p, groups).length).map(p => p.parent_id), tree), [setup.products, groups, tree]);
+ const codes = codesOf(rules), q = query.trim().toLowerCase();
  const list = rows.filter(({ g }) => !q || g.name.toLowerCase().includes(q));
- const open = openID ? groups.get(openID) ?? null : null;
  return <>
-  <div className="eq-toolbar"><input type="search" className="eq-inp eq-search" placeholder="Найти группу" aria-label="Найти группу" value={query} onChange={e => setQuery(e.target.value)} />
-   <span className="dim small">Правило группы действует на все товары под ней, пока у подгруппы или товара нет своего</span></div>
+  <div className="eq-toolbar"><input type="search" className="eq-inp eq-search" placeholder="Найти категорию, группу, подгруппу" aria-label="Найти в классификаторе" value={query} onChange={e => setQuery(e.target.value)} />
+   <span className="dim small">Правило действует на всё, что ниже по классификатору, пока у подгруппы или товара нет своего</span></div>
+  {rules && <DefaultRules rules={rules} onOpen={onOpenRule} />}
   <div className="eq-card"><div className="eq-tw"><table className="eq-t sl-t">
-   <thead><tr><th>Группа</th><th>Приёмка</th><th>В задание</th><th>Возврат</th><th>Уценка</th><th>Списание</th></tr></thead>
-   <tbody>{list.map(({ g, depth }) => { const eff = effectiveRule(g.rule, g.parent_id, groups), n = counts.get(g.id) ?? 0;
-    return <tr key={g.id} className={`row${openID === g.id ? " selrow" : ""}`} tabIndex={0} onClick={() => setOpenID(g.id)} onKeyDown={e => { if (e.key === "Enter") setOpenID(g.id); }}>
-     <td className="nm sl-wrap"><b style={{ paddingLeft: q ? 0 : depth * 18 }} className={depth ? "" : "sl-root"}>{g.name}{Object.keys(g.rule).length > 0 && <i className="sl-ovr" title="Свои правила" />}</b><small style={{ paddingLeft: q ? 0 : depth * 18 }}>{n ? `${n} ${plural(n, "товар", "товара", "товаров")}` : "без товаров напрямую"}</small></td>
+   <thead><tr><th>Категория → группа → подгруппа</th><th>Приёмка<small>мин. остаток срока</small></th><th>В задание<small>магазину</small></th><th>Возврат<small>не позднее до окончания</small></th><th>Уценка<small>{SCHEMES_SHOWN ? "схема" : "не раньше до окончания"}</small></th><th>Списание<small>после окончания срока</small></th></tr></thead>
+   <tbody>{list.map(({ g, depth }) => { const eff = effectiveRule(g.rule, g.parent_id, groups), n = counts.get(g.id) ?? 0, none = bare.get(g.id) ?? 0, pad = { paddingLeft: q ? 0 : depth * 18 };
+    return <tr key={g.id} className={`row${opened?.id === g.id ? " selrow" : ""}`} tabIndex={0} onClick={() => onOpen({ kind: "groups", id: g.id })} onKeyDown={e => { if (e.key === "Enter") onOpen({ kind: "groups", id: g.id }); }}>
+     <td className="nm sl-wrap"><b style={pad} className={depth ? "" : "sl-root"}>{g.name}{Object.keys(g.rule).length > 0 && <i className="sl-ovr" title="Заданы свои правила" />}</b><small style={pad}>{levelName(depth)} · {productCount(n)}{none > 0 && <> · <span className="sl-unset">без правил {none}</span></>}</small></td>
      <td><RuleCell eff={eff} part="accept" text={acceptText(eff.rule.accept, null)} /></td>
-     <td><RuleCell eff={eff} part="task" text={taskText(eff.rule.task)} /></td>
-     <td className="sl-wrap"><RuleCell eff={eff} part="return" text={returnText(eff.rule.return)} /></td>
-     <td className="sl-wrap"><RuleCell eff={eff} part="markdown" text={markdownText(eff.rule.markdown, setup.schemes)} /></td>
-     <td className="sl-wrap"><RuleCell eff={eff} part="writeoff" text={writeoffText(eff.rule.writeoff)} /></td>
+     <RuleCells eff={eff} setup={setup} codes={codes} />
     </tr>; })}</tbody>
   </table>{!list.length && <p className="eq-empty">{setup.groups.length ? "Ничего не найдено" : "Своя иерархия не загружена: загрузите файл в Администрировании → Товары"}</p>}</div></div>
-  {open && <RuleDrawer key={open.id} kind="groups" id={open.id} title={`Группа «${open.name}»`} sub={`${counts.get(open.id) ?? 0} ${plural(counts.get(open.id) ?? 0, "товар", "товара", "товаров")} напрямую`} life={null} own={open.rule} parent={open.parent_id} setup={setup} groups={groups}
-   onClose={() => setOpenID(null)} onSaved={() => { setOpenID(null); onSaved(); onToast("Правила группы сохранены"); }} />}
  </>;
 }
+const productCount = (n: number) => `${n} ${plural(n, "товар", "товара", "товаров")}`;
 
-const partTitles: Record<RulePart, [string, string, string]> = {
- accept: ["Приёмка", "мин. остаток срока", "var(--accent)"], task: ["В задание", "контроль магазином", "var(--sl-task)"], return: ["Возврат", "поставщику", "var(--sl-info)"],
- markdown: ["Уценка", "по схеме", "var(--warn)"], writeoff: ["Списание", "по окончании срока", "var(--crit)"],
-};
-const defaults: Required<ShelfLifeRule> = {
- accept: { mode: "pct", value: 70 }, task: { mode: "left", days: 14 }, return: { mode: "approve", days: 10 }, markdown: { mode: "approve", scheme: 0, days: 7 }, writeoff: { utilization: "store", result: "store", compensation: 0 },
-};
-const num = (v: string, min: number, max: number) => { const n = parseInt(v.replace(/\D/g, ""), 10); return Number.isNaN(n) ? min : Math.min(max, Math.max(min, n)); };
-// The shelf life the bar and the acceptance of a group are shown on (every product has its own).
-const EXAMPLE_LIFE = 60;
+// The products listed in the drawer of a level.
+const INSIDE = 50;
 
 // The rules of a group or a product (as in the prototype): every part with all its options at once — the one in force
-// is marked; a part changed here becomes its own («своё»), the rest are as in the group above.
-function RuleDrawer({ kind, id, title, sub, life, own, parent, setup, groups, onClose, onSaved }: {
- kind: "groups" | "products"; id: string; title: string; sub: string; life: number | null; own: ShelfLifeRule; parent: string | null; setup: ShelfLifeSetup; groups: Map<string, ShelfLifeGroup>; onClose: () => void; onSaved: () => void;
+// is marked; a part changed here becomes its own («своё»), the rest are as in the level above.
+function LevelDrawer({ kind, id, title, sub, life, own, parent, setup, rules, groups, onOpen, onClose, onSaved }: {
+ kind: "groups" | "products"; id: string; title: string; sub: string; life: number | null; own: ShelfLifeRule; parent: string | null; setup: ShelfLifeSetup; rules: RequestRules | null; groups: Map<string, ShelfLifeGroup>;
+ onOpen: (v: Opened) => void; onClose: () => void; onSaved: () => void;
 }) {
  const [rule, setRule] = useState<ShelfLifeRule>(own);
  const [days, setDays] = useState(life === null ? "" : String(life));
  const [busy, setBusy] = useState(false);
  const [error, setError] = useState("");
  const above = useMemo(() => effectiveRule({}, parent, groups), [parent, groups]);
+ const tree = useMemo(() => shelfLifeTree(setup.groups), [setup.groups]);
  const eff = effectiveRule(rule, parent, groups), shown = eff.rule;
  const lifeN = days ? num(days, 1, 9999) : null, ex = lifeN ?? EXAMPLE_LIFE;
  const set = <K extends RulePart>(k: K, v: ShelfLifeRule[K] | undefined) => setRule(r => { const n = { ...r }; if (v === undefined) delete n[k]; else n[k] = v; return n; });
- const scheme0 = setup.schemes[0]?.id ?? 0;
  const warnings = ruleWarnings(shown, lifeN);
- const invalid = rule.markdown && rule.markdown.mode !== "none" && !setup.schemes.some(s => s.id === rule.markdown!.scheme);
+ const unset = kind === "products" ? approvalParts.filter(k => !eff.from[k]) : [];
+ const dirty = JSON.stringify(rule) !== JSON.stringify(own) || days !== (life === null ? "" : String(life));
+ const invalid = SCHEMES_SHOWN && rule.markdown && rule.markdown.mode !== "none" && !setup.schemes.some(s => s.id === rule.markdown!.scheme);
  async function save(clear = false) {
   setBusy(true); setError("");
   try { await saveShelfLifeRule(kind, id, clear ? { shelf_life: kind === "products" ? lifeN : null, rule: {} } : { shelf_life: kind === "products" ? lifeN : null, rule }); onSaved(); }
   catch (e) { setError((e as Error).message); setBusy(false); }
  }
- const numIn = (value: number | undefined, on: (n: number) => void, min = 0, max = 9999, label = "дней") => <input className="eq-inp sl-n" inputMode="numeric" aria-label={label} value={value ?? ""} onChange={e => on(num(e.target.value, min, max))} />;
- // An option of a part: the radio with its text, the fields of the option on the right.
- const opt = (name: string, value: string, current: string | undefined, text: ReactNode, pick: () => void, fields?: ReactNode) =>
-  <label className={`sl-lk${current === value ? " on" : ""}`}><input type="radio" name={`${id}-${name}`} checked={current === value} onChange={pick} /><span className="sl-lkt">{text}</span>{fields && <span className="sl-lkd">{fields}</span>}</label>;
- function editor(k: RulePart) {
-  if (k === "accept") {
-   const a = shown.accept, pct = a ? (a.mode === "pct" ? a.value : Math.round(Math.min(a.value, ex) / ex * 100)) : defaults.accept.value, dd = a ? (a.mode === "days" ? a.value : Math.ceil(ex * a.value / 100)) : Math.ceil(ex * defaults.accept.value / 100);
-   return <><div className="sl-lnk2">
-    <label className={`sl-lk${a?.mode === "pct" ? " on" : ""}`}><input type="radio" name={`${id}-acc`} aria-label="Определять в процентах" checked={a?.mode === "pct"} onChange={() => set("accept", { mode: "pct", value: pct })} />не менее {numIn(pct, n => set("accept", { mode: "pct", value: n }), 1, 100, "процентов")} %</label>
-    <span className="sl-eq" aria-hidden="true">⇄</span>
-    <label className={`sl-lk${a?.mode === "days" ? " on" : ""}`}><input type="radio" name={`${id}-acc`} aria-label="Определять в днях" checked={a?.mode === "days"} onChange={() => set("accept", { mode: "days", value: dd })} />{numIn(dd, n => set("accept", { mode: "days", value: n }), 1)} дн.</label></div>
-    <small className="dim">Определяет {a?.mode === "days" ? "количество дней" : "процент"} (отмечено), второе поле пересчитывается {lifeN !== null ? `от срока ${lifeN} дн.` : kind === "groups" ? `от срока каждого товара; здесь — для примера в ${EXAMPLE_LIFE} дн.` : `для примера от ${EXAMPLE_LIFE} дн. — срок товара не задан`}. Партию с меньшим остатком срока магазин не принимает.</small></>;
-  }
-  if (k === "task") {
-   const t = shown.task;
-   return <div className="sl-tmodes">{opt("task", "always", t?.mode, "постоянно", () => set("task", { mode: "always" }))}
-    {opt("task", "left", t?.mode, "если остаточный срок менее", () => set("task", { mode: "left", days: t?.days ?? defaults.task.days }), <>{numIn(t?.mode === "left" ? t.days : defaults.task.days, n => set("task", { mode: "left", days: n }), 1)} дн.</>)}
-    {opt("task", "manual", t?.mode, "по запросу — добавляет офис или магазин", () => set("task", { mode: "manual" }))}</div>;
-  }
-  if (k === "return") {
-   const v = shown.return, d = (mode: "approve" | "auto") => v?.mode === mode ? v.days : mode === "approve" ? 10 : 30;
-   return <div className="sl-tmodes">{opt("ret", "none", v?.mode, "не принимается", () => set("return", { mode: "none" }))}
-    {opt("ret", "approve", v?.mode, "по согласованию с офисом", () => set("return", { mode: "approve", days: d("approve") }), <>не позднее чем за {numIn(d("approve"), n => set("return", { mode: "approve", days: n }))} дн.</>)}
-    {opt("ret", "auto", v?.mode, "согласуется автоматически", () => set("return", { mode: "auto", days: d("auto") }), <>не позднее чем за {numIn(d("auto"), n => set("return", { mode: "auto", days: n }))} дн.</>)}</div>;
-  }
-  if (k === "markdown") {
-   const m = shown.markdown, d = m?.days ?? defaults.markdown.days, sc = m?.scheme || scheme0;
-   const sel = (mode: "approve" | "auto") => <select className="eq-inp sl-sel" aria-label="Схема уценки" value={m?.mode === mode ? m.scheme ?? 0 : sc} onChange={e => set("markdown", { mode, days: d, scheme: Number(e.target.value) })}>
-    {!setup.schemes.some(s => s.id === (m?.mode === mode ? m.scheme : sc)) && <option value={0}>выберите схему</option>}{setup.schemes.map(s => <option key={s.id} value={s.id}>{schemeName(s)}</option>)}</select>;
-   const field = (mode: "approve" | "auto") => <>за {numIn(m?.mode === mode ? m.days : d, n => set("markdown", { mode, days: n, scheme: m?.mode === mode ? m.scheme : sc }))} дн. {sel(mode)}</>;
-   return <><div className="sl-tmodes">{opt("mk", "none", m?.mode, "не уценивается", () => set("markdown", { mode: "none" }))}
-    {opt("mk", "approve", m?.mode, "по согласованию с офисом", () => set("markdown", { mode: "approve", days: d, scheme: sc }), field("approve"))}
-    {opt("mk", "auto", m?.mode, "согласуется автоматически", () => set("markdown", { mode: "auto", days: d, scheme: sc }), field("auto"))}</div>
-    {m && m.mode !== "none" && <small className="dim">{stepsText(ruleSteps(m, setup.schemes), m.days ?? 0)}</small>}</>;
-  }
-  const w = shown.writeoff, base = w ?? defaults.writeoff;
-  const grp = (title: string, name: string, current: string | undefined, opts: [string, ReactNode, () => void, ReactNode?][]) =>
-   <div className="sl-wog"><span className="sl-wogt">{title}</span><div className="sl-tmodes">{opts.map(([v, t, pick, f]) => <span key={v} className="sl-wol">{opt(name, v, current, t, pick, f)}</span>)}</div></div>;
-  return <div className="sl-wogs">
-   {grp("Утилизация", "wu", w?.utilization, [["store", "утилизирует магазин", () => set("writeoff", { ...base, utilization: "store" })], ["hand", "сдаётся на утилизацию", () => set("writeoff", { ...base, utilization: "hand" })]])}
-   {grp("Финансовый результат", "wr", w?.result, [["store", "магазина", () => set("writeoff", { ...base, result: "store" })], ["office", "офиса", () => set("writeoff", { ...base, result: "office" })]])}
-   {grp("Компенсация поставщика", "wc", w ? (w.compensation ? "1" : "0") : undefined, [["0", "нет", () => set("writeoff", { ...base, compensation: 0 })],
-    ["1", "есть", () => set("writeoff", { ...base, compensation: base.compensation || 100 }), <>{numIn(base.compensation || 100, n => set("writeoff", { ...base, compensation: n }), 1, 100, "процентов")} %</>]])}</div>;
- }
  // Where a part comes from: own (can be given back to the group), from a group above, or nowhere.
  const tag = (k: RulePart) => {
   const from = eff.from[k];
-  if (from === "own") return <span className="sl-tag own">{kind === "groups" ? "задано здесь" : "своё"}<button type="button" title={above.from[k] ? `Вернуть как в группе «${above.from[k]}»` : "Убрать — правило не задано"} aria-label="Вернуть как в группе" onClick={() => set(k, undefined)}>↺</button></span>;
-  return from ? <span className="sl-tag" title={`Из группы «${from}»`}>{kind === "groups" ? `как в «${from}»` : "как в группе"}</span> : <span className="sl-tag none">{k === "task" ? "не задано — в задание не попадает" : "не задано"}</span>;
+  if (from === "own") return <span className="sl-tag own">{kind === "groups" ? "задано здесь" : "своё"}<button type="button" title={above.from[k] ? `Вернуть как в группе «${above.from[k]}»` : "Убрать — правило будет не установлено"} aria-label="Вернуть как в группе" onClick={() => set(k, undefined)}>↺</button></span>;
+  return from ? <span className="sl-tag" title={`Из группы «${from}»`}>{kind === "groups" ? `как в «${from}»` : "как в группе"}</span> : <span className="sl-tag none">{k === "task" ? "не установлено — в задание не попадает" : "не установлено"}</span>;
  };
- return <Drawer title={title} label={title} busy={busy} onClose={onClose} head={<div className="sl-dsub">{sub}</div>}
-  footer={<>{Object.keys(own).length > 0 && <button type="button" className="eq-btn danger" disabled={busy} onClick={() => void save(true)}>{kind === "groups" ? "Сбросить правила группы" : "Вернуть правила группы"}</button>}
+ const inside = kind === "groups" ? { levels: setup.groups.filter(g => g.parent_id === id).sort((a, b) => a.name.localeCompare(b.name, "ru", { numeric: true })), products: setup.products.filter(p => p.parent_id === id) } : null;
+ const path = parent && groups.get(parent) ? [...classifierPath(parent, tree), tree.byID.get(parent)!].map(nodeName).join(" › ") : "";
+ return <Drawer title={title} label={title} busy={busy} onClose={onClose} head={<div className="sl-dsub">{[sub, path].filter(Boolean).join(" · ") || "Верхний уровень классификатора"}</div>}
+  footer={<>{Object.keys(own).length > 0 && <button type="button" className="eq-btn danger" disabled={busy} onClick={() => void save(true)}>{kind === "groups" ? "Сбросить свои правила" : "Вернуть как в классификаторе"}</button>}
    <span className="sp" /><button type="button" className="eq-btn" disabled={busy} onClick={onClose}>Отмена</button>
-   <button type="button" className="eq-btn pri" disabled={busy || Boolean(invalid)} onClick={() => void save()}>{busy ? "Сохранение…" : kind === "groups" ? "Сохранить для группы" : "Сохранить"}</button></>}>
+   <button type="button" className="eq-btn pri" disabled={busy || Boolean(invalid)} onClick={() => void save()}>{busy ? "Сохранение…" : "Сохранить"}</button></>}>
   <div className="eq-db-form sl-card">
    <div className="sl-kv"><span>Срок годности</span>{kind === "products"
     ? <span className="sl-kvv"><input className="eq-inp sl-n" inputMode="numeric" aria-label="Срок годности, дней" placeholder="—" value={days} onChange={e => { const v = e.target.value.replace(/\D/g, "").slice(0, 4); setDays(v === "0" ? "" : v); }} /> дн.
      {lifeN !== null && <LifeChip days={lifeN} classes={setup.classes} named />}<span className="dim">{lifeN !== null ? "— установлен производителем" : "не задан — без срока товар в задание не попадает"}</span></span>
     : <span className="dim">у каждого товара свой — шкала для примера на <b>{EXAMPLE_LIFE} днях</b></span>}</div>
    {(kind === "groups" || lifeN !== null) && <LifeBar life={ex} rule={shown} schemes={setup.schemes} />}
-   <div className="eq-sec"><span className="eq-sec-t">{kind === "groups" ? "Правила группы" : "Правила"}</span>
+   <div className="eq-sec"><span className="eq-sec-t">{kind === "groups" ? "Правила уровня" : "Правила"}</span>
     <div className="sl-rrows">{ruleParts.map(k => { const [t, s, c] = partTitles[k];
-     return <div key={k} className="sl-rrow" style={{ "--c": c } as CSSProperties}><div className="sl-rt"><b>{t}</b><small>{s}</small></div><div className="sl-rb">{editor(k)}</div><div className="sl-rtag">{tag(k)}</div></div>; })}</div>
+     return <div key={k} className="sl-rrow" style={{ "--c": c } as CSSProperties}><div className="sl-rt"><b>{t}</b><small>{s}</small></div><div className="sl-rb"><PartEditor part={k} name={id} rule={shown} set={set} setup={setup} rules={rules} life={lifeN} example={kind === "products" ? `для примера от ${daysLabel(EXAMPLE_LIFE)} — срок товара не задан` : undefined} /></div><div className="sl-rtag">{tag(k)}</div></div>; })}</div>
     {warnings.length > 0 && <div className="sl-note w">{warnings.map(w => <div key={w}>• {w}</div>)}</div>}
+    {unset.length > 0 && <div className="sl-note w">Не установлено ни на одном уровне: {unset.map(k => partTitles[k][0].toLowerCase()).join(", ")} — такие заявки по товару решает товаровед.</div>}
     {invalid && <p className="eq-error">Выберите схему уценки</p>}
    </div>
+   {inside && inside.levels.length + inside.products.length > 0 && <div className="eq-sec"><span className="eq-sec-t">Ниже по классификатору</span>{dirty && <small className="dim">Сохраните или отмените изменения, чтобы перейти</small>}
+    <div className="sl-inside">{inside.levels.map(g => <button key={g.id} type="button" disabled={dirty || busy} onClick={() => onOpen({ kind: "groups", id: g.id })}><b>{g.name}</b>{Object.keys(g.rule).length > 0 && <i className="sl-ovr" title="Заданы свои правила" />}</button>)}
+     {inside.products.slice(0, INSIDE).map(p => <button key={p.id} type="button" disabled={dirty || busy} onClick={() => onOpen({ kind: "products", id: p.id })}><span>{displayName(p.name)}</span>{Object.keys(p.rule).length > 0 && <i className="sl-ovr" title="Свои правила товара" />}<small className="num">{p.code}</small></button>)}</div>
+    {inside.products.length > INSIDE && <small className="dim">Показаны первые {INSIDE} товаров из {inside.products.length} — остальные на вкладке «Товары»</small>}</div>}
    {error && <p role="alert" className="eq-error">{error}</p>}
   </div>
  </Drawer>;
 }
-const stepsText = (steps: MarkdownStep[], start: number) => steps.map((s, i) => `за ${i ? s.days : start} дн. −${s.percent}%`).join(" → ");
 
 // The life of a batch from the production to the expiry (as in the prototype): the sale at the full price and the steps
 // of the markdown on the bar; under it the days the acceptance and the return end and the task starts — each label on a
@@ -278,12 +283,13 @@ type LifeMark = { at: number; color: string; top: string; bottom: string; solid?
 const LABEL_WIDTH = 20; // the width of a label, % of the bar
 function LifeBar({ life, rule, schemes }: { life: number; rule: ShelfLifeRule; schemes: MarkdownScheme[] }) {
  const m = rule.markdown && rule.markdown.mode !== "none" ? rule.markdown : null, steps = m ? ruleSteps(m, schemes) : [];
- const marks = steps.map((s, i) => ({ d: Math.min(life, i ? s.days ?? 0 : m!.days ?? 0), p: s.percent })).filter((s, i, a) => i === 0 || s.d < a[0].d);
+ // Without a scheme the markdown is one zone: its discount is given by the approval.
+ const marks = (steps.length || !m ? steps.map(s => ({ days: s.days, percent: s.percent as number | null })) : [{ days: undefined, percent: null }]).map((s, i) => ({ d: Math.min(life, i ? s.days ?? 0 : m!.days ?? 0), p: s.percent })).filter((s, i, a) => i === 0 || s.d < a[0].d);
  const colors = ["var(--warn)", "var(--sl-promo)", "var(--crit)", "var(--crit)"], sale = life - (marks[0]?.d ?? 0);
- const zones: [number, string, string][] = [[sale, "var(--good)", "продажа"], ...marks.map((s, i) => [s.d - (marks[i + 1]?.d ?? 0), colors[i], `−${s.p}%`] as [number, string, string])];
+ const zones: [number, string, string][] = [[sale, "var(--good)", "продажа"], ...marks.map((s, i) => [s.d - (marks[i + 1]?.d ?? 0), colors[i], s.p === null ? "уценка" : `−${s.p}%`] as [number, string, string])];
  const legend: [string, string][] = [];
  if (sale > 0) legend.push(["var(--good)", `продажа по полной цене · ${daysLabel(sale)}`]);
- marks.forEach((s, i) => legend.push([colors[i], `уценка −${s.p}% · ${daysLabel(s.d - (marks[i + 1]?.d ?? 0))}`]));
+ marks.forEach((s, i) => legend.push([colors[i], `уценка${s.p === null ? "" : ` −${s.p}%`} · ${daysLabel(s.d - (marks[i + 1]?.d ?? 0))}`]));
  if (!marks.length) legend.push(["var(--muted)", "без уценки"]);
  legend.push(["var(--crit)", "списание — по окончании срока"]);
  const list: LifeMark[] = [{ at: 0, color: "var(--text)", top: "дата", bottom: "производства", solid: true }];
@@ -313,7 +319,7 @@ function LifeBar({ life, rule, schemes }: { life: number; rule: ShelfLifeRule; s
   placed.push({ m: mk, p, right, lane });
  }
  const lanes = Math.max(0, ...placed.map(o => o.lane)) + 1;
- return <div className="sl-lc">
+ return <div className="sl-lcb">
   <div className="sl-lct">{zones.filter(z => z[0] > 0).map((z, i) => <i key={i} style={{ width: `${z[0] / life * 100}%`, background: z[1] }} title={z[2]}>{z[0] / life > .12 ? z[2] : ""}</i>)}</div>
   <div className="sl-lcx" style={{ height: lanes * 30 }}>{placed.map(o => <div key={o.m.top} className={`sl-lcm${o.right ? " right" : ""}${o.m.solid ? " solid" : ""}`} style={{ left: `${o.p}%`, height: (o.lane + 1) * 30 + 6, color: o.m.color }}>
    <span>{o.m.top}<b>{o.m.bottom}</b></span></div>)}</div>
@@ -365,18 +371,27 @@ function SchemeDrawer({ scheme, used, onClose, onSaved }: { scheme: MarkdownSche
  </Drawer>;
 }
 
-// The classes of the shelf life (five, the last without days) and the time the store task is due by.
-function SettingsDrawer({ setup, onClose, onSaved }: { setup: ShelfLifeSetup; onClose: () => void; onSaved: () => void }) {
+// The classes of the shelf life (five, the last without days), the time the store task is due by and the variants of the
+// discount the office and the rules choose from.
+function SettingsDrawer({ setup, rules, onClose, onRules, onSaved }: { setup: ShelfLifeSetup; rules: RequestRules | null; onClose: () => void; onRules: (v: RequestRules) => void; onSaved: () => void }) {
  const [classes, setClasses] = useState<ShelfLifeClass[]>(setup.classes);
  const [due, setDue] = useState(setup.task_due);
+ const [discounts, setDiscounts] = useState<DiscountVariants | null>(rules?.discounts ?? null);
+ const variant = (i: number, v: Partial<DiscountVariants["list"][number]>) => setDiscounts(d => d && { ...d, list: d.list.map((x, k) => k === i ? { ...x, ...v } : x) });
  const [busy, setBusy] = useState(false);
  const [error, setError] = useState("");
  const patch = (i: number, v: Partial<ShelfLifeClass>) => setClasses(c => c.map((x, k) => k === i ? { ...x, ...v } : x));
- const problem = classes.some(c => !c.name.trim()) ? "У каждой категории должно быть название" : classes.some((c, i) => i < 4 && (!c.days || i > 0 && c.days <= (classes[i - 1].days ?? 0))) ? "Границы должны расти" : !classes.some(c => c.on) ? "Нужна хотя бы одна категория" : !/^\d\d:\d\d$/.test(due) ? "Укажите время" : "";
- async function save() { setBusy(true); setError(""); try { await saveShelfLifeSettings({ classes, task_due: due }); onSaved(); } catch (e) { setError((e as Error).message); setBusy(false); } }
- return <Drawer title="Классификация по сроку годности" label="Классификация по сроку годности" busy={busy} onClose={onClose}
+ const problem = classes.some(c => !c.name.trim()) ? "У каждой категории должно быть название" : classes.some((c, i) => i < 4 && (!c.days || i > 0 && c.days <= (classes[i - 1].days ?? 0))) ? "Границы должны расти" : !classes.some(c => c.on) ? "Нужна хотя бы одна категория" : !/^\d\d:\d\d$/.test(due) ? "Укажите время" : discounts ? discountsError(discounts) : "";
+ async function save() {
+  setBusy(true); setError("");
+  try {
+   // The discounts are checked by RMS more strictly, so they go first.
+   if (discounts && JSON.stringify(discounts) !== JSON.stringify(rules?.discounts)) onRules(await saveDiscounts({ ...discounts, list: discounts.list.map(v => ({ ...v, name: v.name.trim() })) }));
+   await saveShelfLifeSettings({ classes, task_due: due }); onSaved(); } catch (e) { setError((e as Error).message); setBusy(false); } }
+ return <Drawer title="Настройки" label="Настройки правил и сроков" busy={busy} onClose={onClose}
   footer={<><span className="sp" /><button type="button" className="eq-btn" disabled={busy} onClick={onClose}>Отмена</button><button type="button" className="eq-btn pri" disabled={busy || Boolean(problem)} onClick={() => void save()}>{busy ? "Сохранение…" : "Сохранить"}</button></>}>
   <div className="eq-db-form">
+   <span className="eq-sec-t">Классификация по сроку годности</span>
    <p className="dim small">Категории по сроку годности производителя — для фильтров и отчётов. Неиспользуемая категория отдаёт свой диапазон следующей.</p>
    {classes.map((c, i) => <div key={i} className="sl-crow" style={{ "--c": classColors[i] } as CSSProperties}><i />
     <input className="eq-inp" aria-label="Название" maxLength={40} value={c.name} onChange={e => patch(i, { name: e.target.value })} />
@@ -384,68 +399,16 @@ function SettingsDrawer({ setup, onClose, onSaved }: { setup: ShelfLifeSetup; on
     <label className="sl-here"><input type="checkbox" checked={c.on} onChange={e => patch(i, { on: e.target.checked })} />используется</label>
     <small className="dim">{classRange(i, classes)}</small></div>)}
    <label className="eq-fl"><span>Задание магазина нужно выполнить до</span><input className="eq-inp sl-time" type="time" value={due} onChange={e => setDue(e.target.value)} /></label>
+   {discounts && rules && <><span className="eq-sec-t">Варианты уценки</span>
+    <p className="dim small">Из них товаровед выбирает скидку в заявке и в правиле автосогласования. «По умолчанию» отмечен в заявке сразу и применяется при согласовании нескольких заявок. Новая скидка подставится в правила, где стоит этот вариант; уже согласованные заявки не изменятся.</p>
+    {discounts.list.map((v, i) => { const used = rules.rules.filter(r => r.kind === "markdown" && r.discount === rules.discounts.list[i]?.percent), main = discounts.default === i;
+     return <div key={i} className={`sl-crow${v.on ? "" : " sl-off"}`} style={{ "--c": "var(--warn)" } as CSSProperties}><i />
+      <input className="eq-inp" aria-label="Название варианта" maxLength={maxVariantName} value={v.name} onChange={e => variant(i, { name: e.target.value })} />
+      <label className="eq-fl sl-inl"><span>скидка, %</span><input className="eq-inp sl-n" inputMode="numeric" value={v.percent} onChange={e => variant(i, { percent: num(e.target.value, 0, 99) })} /></label>
+      <label className="sl-here" title={main ? "Вариант по умолчанию нельзя скрыть" : ""}><input type="checkbox" checked={v.on} disabled={main} onChange={e => variant(i, { on: e.target.checked })} />используется</label>
+      <small className="dim"><label className="sl-here"><input type="radio" name="discount-default" checked={main} disabled={!v.on} onChange={() => setDiscounts({ ...discounts, default: i })} />по умолчанию</label>{used.length > 0 && ` · в правилах: ${used.map(r => r.code).join(", ")}`}</small></div>; })}</>}
    {problem && <p className="eq-error">{problem}</p>}
    {error && <p role="alert" className="eq-error">{error}</p>}
   </div>
  </Drawer>;
-}
-
-const periods: [number, string][] = [[0, "Сегодня"], [6, "Неделя"], [29, "Месяц"]];
-
-// «Контроль заданий»: the last task of every store with its status and results; a store opens its tasks of the period.
-function TasksView({ onToast }: { onToast: (t: string) => void }) {
- const [days, setDays] = useState(6);
- const [data, setData] = useState<ShelfLifeTasks | null>(null);
- const [error, setError] = useState("");
- const [query, setQuery] = useState("");
- const [openStore, setOpenStore] = useState<string | null>(null);
- useEffect(() => {
-  let alive = true;
-  loadShelfLifeTasks(days).then(v => { if (alive) { setData(v); setError(""); } }).catch((e: Error) => { if (alive) { setError(e.message); onToast(e.message); } });
-  return () => { alive = false; };
- }, [days, onToast]);
- const tasks = useMemo(() => data?.tasks ?? [], [data]);
- const today = data?.today ?? "", due = data?.task_due ?? "12:00";
- const last = useMemo(() => { const m = new Map<string, ShelfLifeTaskRow>(); for (const t of tasks) if (!m.has(t.store_id)) m.set(t.store_id, t); return [...m.values()]; }, [tasks]);
- const q = query.trim().toLowerCase();
- const rows = last.filter(t => !q || `${t.store_code} ${t.store_name}`.toLowerCase().includes(q)).sort((a, b) => taskStateOrder[taskState(a, today)] - taskStateOrder[taskState(b, today)] || a.store_name.localeCompare(b.store_name, "ru"));
- const sum = (k: "items" | "checked" | "expired" | "return" | "markdown" | "writeoff") => tasks.reduce((s, t) => s + t[k], 0);
- const done = tasks.filter(t => t.status === "completed"), ontime = done.filter(t => !isLateTask(t, due));
- const open = openStore ? tasks.filter(t => t.store_id === openStore) : [];
- return <>
-  <div className="eq-toolbar"><div className="eq-seg" role="radiogroup" aria-label="Период">{periods.map(([d, l]) => <button key={d} type="button" role="radio" aria-checked={days === d} className={days === d ? "on" : ""} onClick={() => setDays(d)}>{l}</button>)}</div>
-   <input type="search" className="eq-inp eq-search" placeholder="Найти магазин" aria-label="Найти магазин" value={query} onChange={e => setQuery(e.target.value)} /></div>
-  {error && <p role="alert" className="eq-error">{error}</p>}
-  {data && <div className="eq-tiles">
-   <div className={`eq-tile${done.length < tasks.length ? " w" : ""}`}><span className="l">Заданий выполнено</span><span className="v">{done.length} / {tasks.length}</span><span className="s">в срок до {due} — {ontime.length}{tasks.length ? ` (${Math.round(ontime.length / tasks.length * 100)}%)` : ""}</span></div>
-   <div className="eq-tile"><span className="l">Позиций проверено</span><span className="v">{sum("checked")}</span><span className="s">из {sum("items")} в заданиях</span></div>
-   <div className={`eq-tile${sum("expired") ? " c" : ""}`}><span className="l">Просрочка на полке</span><span className="v">{sum("expired")}</span><span className="s">дат с истёкшим сроком</span></div>
-   <div className="eq-tile"><span className="l">Заявки из заданий</span><span className="v">{sum("return") + sum("markdown") + sum("writeoff")}</span><span className="s">возврат {sum("return")} · уценка {sum("markdown")} · списание {sum("writeoff")}</span></div>
-  </div>}
-  <div className="eq-card"><div className="eq-tw"><table className="eq-t sl-t">
-   <thead><tr><th>Магазин</th><th>Последнее задание</th><th>Статус</th><th className="r">Начало</th><th className="r">Окончание</th><th className="r">Проверено</th><th className="r">Просрочка</th><th className="r">К возврату</th><th className="r">На уценку</th><th className="r">К списанию</th></tr></thead>
-   <tbody>{rows.map(t => <tr key={t.task_id} className={`row${openStore === t.store_id ? " selrow" : ""}`} tabIndex={0} onClick={() => setOpenStore(t.store_id)} onKeyDown={e => { if (e.key === "Enter") setOpenStore(t.store_id); }}>
-    <td className="nm"><b>{t.store_code}</b><small>{t.store_name}</small></td>
-    <td className="nm"><b className="num">{formatDate(t.date)}</b><small>{t.manual ? "вне графика" : "по графику"}</small></td>
-    <td className="nm"><StateChip t={t} today={today} due={due} /></td>
-    <TaskCells t={t} />
-   </tr>)}</tbody>
-  </table>{data === null && !error ? <p role="status" className="eq-empty">Загрузка…</p> : data && !rows.length && <p className="eq-empty">{q ? "Магазин не найден" : "Заданий «Контроль сроков годности» за период нет — задайте расписание типа задания в администрировании"}</p>}</div></div>
-  {openStore && open.length > 0 && <Drawer title={open[0].store_name} label="Задания магазина" onClose={() => setOpenStore(null)} head={<div className="sl-dsub">{open[0].store_code} · заданий за период: {open.length}</div>}>
-   <table className="eq-t sl-t"><thead><tr><th>День</th><th>Статус</th><th className="r">Начало</th><th className="r">Окончание</th><th className="r">Проверено</th><th className="r">Просрочка</th><th className="r">Возврат</th><th className="r">Уценка</th><th className="r">Списание</th></tr></thead>
-    <tbody>{open.map(t => <tr key={t.task_id}><td className="nm"><b className="num">{formatDate(t.date)}</b><small>{t.manual ? "вне графика" : "по графику"}</small></td><td className="nm"><StateChip t={t} today={today} due={due} /></td><TaskCells t={t} /></tr>)}</tbody></table>
-  </Drawer>}
- </>;
-}
-function StateChip({ t, today, due }: { t: ShelfLifeTaskRow; today: string; due: string }) {
- const s = taskState(t, today), [label, cls] = taskStates[s];
- return <><span className={`eq-chip ${cls}`}>{label}</span>{isLateTask(t, due) && <small className="warn">после {due}</small>}</>;
-}
-function TaskCells({ t }: { t: ShelfLifeTaskRow }) {
- const v = (n: number) => n || <span className="dim">—</span>;
- return <>
-  <td className="r num">{t.started || "—"}</td><td className="r num">{t.finished ? t.finished.slice(11) : "—"}</td>
-  <td className="r num">{t.checked} / {t.items}</td><td className={`r num${t.expired ? " crit" : ""}`}>{v(t.expired)}</td>
-  <td className="r num">{v(t.return)}</td><td className="r num">{v(t.markdown)}</td><td className="r num">{v(t.writeoff)}</td>
- </>;
 }

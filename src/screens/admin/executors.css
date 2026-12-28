@@ -1,0 +1,5 @@
+/* «Исполнители» of the administration. */
+.ex-old{opacity:.5}
+.ex-sort{all:unset;cursor:pointer}.ex-sort:hover{color:var(--accent)}.ex-sort:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rq-stores.ex-regions{max-height:min(460px,55vh)}.ex-regions label{padding-left:12px}
+.ex-copy{justify-self:start}

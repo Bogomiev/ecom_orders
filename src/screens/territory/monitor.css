@@ -90,6 +90,9 @@
 .mon-sn i{font-style:normal;font-size:10.5px;font-weight:600;color:var(--muted);margin-left:6px}
 .mon-sn small.w{color:var(--warn)}.mon-sn small.c{color:var(--crit)}
 .mon-t .mon-crew{align-items:flex-start;gap:7px}.mon-t td .mon-sn small{white-space:normal}
+/* The names and the tasks go on to a second line rather than are cut. */
+.mon-t td .mon-tnm b,.mon-t td .mon-sn b,.mon-t .mon-task span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow:hidden;overflow-wrap:anywhere;line-height:1.25}
+.mon-t td .mon-sn b{-webkit-line-clamp:3}
 @media (max-width:760px){.mon-cards{grid-template-columns:1fr}}
 
 /* The search of a store and its result line */
