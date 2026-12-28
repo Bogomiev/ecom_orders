@@ -313,10 +313,10 @@ function StoreCard({ no, s, now, live, favorite, onPin, onOpen }: { no: number; 
 
 // The table (for a computer): fixed columns, long text cut; a narrow window scrolls it. The month has longer sums.
 function StoreTable({ list, now, month, favorites, onPin, onOpen }: { list: MonitorStore[]; now: string; month: boolean; favorites: string[]; onPin: (id: string) => void; onOpen: (id: string) => void }) {
- // The store takes a sixth of the width; the sellers and the tasks (0) share all that is left.
- const w = [34, "15.5%", ...(month ? [100, 92, 104] : [84, 76, 92]), 68, 68, 98, 0, 0, 70];
- return <div className="eq-card mon-tw"><table className="eq-t mon-t"><colgroup>{w.map((v, i) => <col key={i} style={v ? { width: v } : undefined} />)}</colgroup>
-  <thead><tr><th className="r" title="Порядковый номер в списке">№</th><th>Магазин</th><th className="r" title="Касса вместе с e-com">Выручка</th><th className="r" title="Выручка e-com и её доля от общей выручки магазина">E-com</th><th className="r">% плана</th><th className="r">Чеки / ср.</th><th className="r" title="Заказы e-com и средний заказ">Заказы / ср.</th><th>Статус</th><th>Продавцы</th><th>Задания дня</th><th className="r" title={`${reportTitle} — под временем последнего чека`}>Посл. чек / ОРП</th></tr></thead>
+ // The widths of the narrowest table; on a wider screen every column grows in proportion, so no one gets all the room.
+ const w = month ? [34, 166, 100, 92, 104, 68, 86, 98, 170, 148, 70] : [34, 180, 84, 76, 92, 68, 86, 98, 184, 164, 70];
+ return <div className="eq-card mon-tw"><table className="eq-t mon-t"><colgroup>{w.map((v, i) => <col key={i} style={{ width: v }} />)}</colgroup>
+  <thead><tr><th className="r" title="Порядковый номер в списке">№</th><th>Магазин</th><th className="r" title="Касса вместе с e-com">Выручка</th><th className="r" title="Выручка e-com и её доля от общей выручки магазина">E-com</th><th className="r">% плана</th><th className="r">Чеки / ср.</th><th className="r mon-nw" title="Заказы e-com и средний заказ">Заказы / ср.</th><th>Статус</th><th>Продавцы</th><th>Задания дня</th><th className="r" title={`${reportTitle} — под временем последнего чека`}>Посл. чек / ОРП</th></tr></thead>
   <tbody>{list.map((s, i) => { const lv = storeLevel(s, now), gap = noReceipts(s, now); return <tr key={s.store_id} className={lv ? `lv-${lv}` : ""} onClick={openOn(() => onOpen(s.store_id))}>
    <td className="r num dim mon-no-t">{i + 1}</td>
    <td><div className="mon-tn"><Pin on={isFavorite(favorites, s.store_id)} name={s.name} onPin={() => onPin(s.store_id)} /><button type="button" className="mon-tnm mon-open" title={`${s.name}\n${s.address || s.code}`} onClick={() => onOpen(s.store_id)}><b className="mon-cut">{s.name}</b><small className="mon-cut dim">{s.address || s.code}</small></button></div></td>
