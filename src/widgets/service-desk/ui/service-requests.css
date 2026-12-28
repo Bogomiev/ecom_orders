@@ -1,0 +1,17 @@
+/* «Заявки» in «Сервис-деск»: on the styles of the journal of the temperatures. */
+.sr{display:grid;gap:8px;--pc:#c85f0c}
+:root[data-theme="dark"] .sr{--pc:#f0964a}
+.sr-list{display:grid;gap:8px;padding-left:12px;border-left:2px solid var(--line)}
+.sr-list .tt-tile{gap:10px;padding:10px 12px}.sr-list .ico{display:none}
+.sr-n{min-width:24px;height:24px;padding:0 7px;border-radius:999px;display:grid;place-items:center;background:var(--pc);color:var(--on);font-size:12.5px;font-weight:700}
+.sr-ch{font-size:20px;line-height:1;color:var(--muted);transition:transform .15s}[aria-expanded="true"]>.sr-ch{transform:rotate(90deg)}
+.sr-none{margin:0;padding:10px 4px;font-size:13px;color:var(--muted)}.tt-body>.sr-none{padding:16px}
+.sr-st{--c:var(--accent);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;white-space:nowrap;color:var(--c);background:color-mix(in srgb,var(--c) 13%,var(--panel))}
+.sr-st.g{--c:var(--good)}.sr-st.w{--c:var(--warn)}.sr-st.c{--c:var(--crit)}
+.sr-pick,.sr-unit{display:flex;align-items:center;gap:12px;width:100%;padding:10px 16px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left}
+.sr-pick:hover{background:var(--panel-2)}.sr-pick:last-child{border-bottom:0}
+.sr-pick .nm,.sr-unit .nm{flex:1;min-width:0}.sr-pick b,.sr-unit b{font-weight:600}.sr-pick .nm b,.sr-unit .nm b{display:block}
+.sr-pick small,.sr-unit small,.sr-sec small{display:block;font-size:12px;color:var(--muted)}
+.sr-sec{display:grid;gap:6px;justify-items:start;padding:12px 16px}.sr-sec+.sr-sec{border-top:1px solid var(--line)}
+.sr-sec em{font-style:normal;font-weight:700}.sr-sec em.warn{color:var(--warn)}.sr-sec em.crit,.sr-sec em.off{color:var(--crit)}
+.sr-sec ol{list-style:none;margin:0;padding:0;display:grid;gap:9px;width:100%;font-size:13.5px}.sr-sec li{padding-left:12px;border-left:2px solid var(--line-2);overflow-wrap:anywhere}

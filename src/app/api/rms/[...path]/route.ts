@@ -4,8 +4,8 @@ type Context = { params: Promise<{ path: string[] }> };
 // The PIN of a user and a new token with a PIN (RMS lets only the administration).
 const userRoutes: [RegExp, string[]][] = [[/^users\/[1-9]\d*\/pin$/, ["GET"]], [/^users\/[1-9]\d*\/credentials$/, ["POST"]]];
 const taskRoutes: [RegExp, string[]][] = [[/^tasks\/types$/, ["GET"]], [/^tasks\/manual$/, ["POST"]], [/^tasks\/[1-9]\d*\/stoppers$/, ["GET"]], [/^tasks\/[1-9]\d*\/stoppers\/check$/, ["PUT"]], [/^tasks\/[1-9]\d*\/shelf_life$/, ["GET"]], [/^tasks\/[1-9]\d*\/shelf_life\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i, ["PUT"]], [/^tasks\/[1-9]\d*\/price_tags$/, ["GET", "POST"]], [/^tasks\/[1-9]\d*\/price_tags\/(printed)$/, ["PUT"]], [/^tasks\/[1-9]\d*\/price_tags\/products$/, ["GET"]], [/^tasks\/[1-9]\d*\/price_tags\/[1-9]\d*$/, ["PUT", "DELETE"]], [/^tasks\/price_tags\/product$/, ["GET", "POST"]]];
-const storageGroupRoutes: [RegExp, string[]][] = [[/^storage_groups$/, ["GET", "POST"]], [/^storage_groups\/[1-9]\d*$/, ["PUT", "DELETE"]], [/^storage_groups\/products$/, ["GET", "PUT"]], [/^storage_groups\/hierarchy$/, ["GET", "PUT"]], [/^equipment_types$/, ["GET", "POST"]], [/^equipment_types\/[1-9]\d*$/, ["PUT", "DELETE"]], [/^equipment_models$/, ["GET", "POST"]], [/^equipment_models\/[1-9]\d*$/, ["PUT", "DELETE"]], [/^store_equipment$/, ["GET", "POST"]], [/^store_equipment\/stores$/, ["GET"]], [/^store_equipment\/[1-9]\d*$/, ["PUT", "DELETE"]]];
-const markdownRoutes: [RegExp, string[]][] = [[/^markdowns$/, ["GET", "POST"]], [/^markdowns\/product$/, ["GET"]], [/^markdowns\/[1-9]\d*\/(finish|withdraw|document)$/, ["PUT"]], [/^markdowns\/send$/, ["POST"]], [/^markdowns\/[1-9]\d*\/photos$/, ["POST"]], [/^markdowns\/photos\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i, ["GET"]],
+const storageGroupRoutes: [RegExp, string[]][] = [[/^storage_groups$/, ["GET", "POST"]], [/^storage_groups\/[1-9]\d*$/, ["PUT", "DELETE"]], [/^storage_groups\/products$/, ["GET", "PUT"]], [/^storage_groups\/hierarchy$/, ["GET", "PUT"]], [/^equipment_types$/, ["GET", "POST"]], [/^equipment_types\/[1-9]\d*$/, ["PUT", "DELETE"]], [/^equipment_models$/, ["GET", "POST"]], [/^equipment_models\/[1-9]\d*$/, ["PUT", "DELETE"]], [/^store_equipment$/, ["GET", "POST"]], [/^store_equipment\/stores$/, ["GET"]], [/^store_equipment\/layout$/, ["PUT"]], [/^store_equipment\/[1-9]\d*$/, ["PUT", "DELETE"]]];
+const markdownRoutes: [RegExp, string[]][] = [[/^markdowns$/, ["GET", "POST"]], [/^markdowns\/product$/, ["GET"]], [/^markdowns\/reasons$/, ["GET"]], [/^markdowns\/[1-9]\d*\/(finish|withdraw|document)$/, ["PUT"]], [/^markdowns\/send$/, ["POST"]], [/^markdowns\/[1-9]\d*\/photos$/, ["POST"]], [/^markdowns\/photos\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i, ["GET"]],
   // «АРМ товароведа»: the requests of the stores for approval (RMS checks the application of the roles).
   [/^goods_requests$/, ["GET"]], [/^goods_requests\/[1-9]\d*\/(approve|reject|check|revoke|hold)$/, ["PUT"]],
   // The search by a number of any age; the personal settings of the user.
@@ -14,7 +14,11 @@ const markdownRoutes: [RegExp, string[]][] = [[/^markdowns$/, ["GET", "POST"]], 
   [/^goods_requests\/[1-9]\d*\/history$/, ["GET"]], [/^goods_requests\/stores$/, ["GET"]], [/^goods_requests\/stores\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i, ["PUT"]],
   // «Сроки годности»: the shelf life and the rules of the products, the schemes, the settings, the store tasks.
   [/^shelf_life$/, ["GET"]], [/^shelf_life\/settings$/, ["PUT"]], [/^shelf_life\/schemes$/, ["POST"]], [/^shelf_life\/schemes\/[1-9]\d*$/, ["PUT", "DELETE"]],
-  [/^shelf_life\/(groups|products)\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i, ["PUT"]], [/^shelf_life\/tasks$/, ["GET"]],
+  [/^shelf_life\/(groups|products)\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i, ["PUT"]], [/^shelf_life\/products$/, ["PUT"]], [/^shelf_life\/tasks$/, ["GET"]],
+  // «Правила и сроки»: the reasons of the requests, the rules of their automatic approval, the discounts, the switch; how
+  // the rules look at a request.
+  [/^request_rules$/, ["GET"]], [/^request_rules\/(mode|discounts)$/, ["PUT"]], [/^request_rules\/(reasons|rules)$/, ["POST"]], [/^request_rules\/(reasons|rules)\/[1-9]\d*$/, ["PUT", "DELETE"]], [/^request_rules\/rules\/test$/, ["POST"]],
+  [/^goods_requests\/[1-9]\d*\/rule$/, ["GET"]],
   // The return requests of the stores, read only.
   [/^goods_requests\/returns$/, ["GET"]], [/^goods_requests\/returns\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i, ["GET"]],
   // «АРМ ценообразователя»: the prices of 1C by the pricing models and the stores (RMS checks the application of the roles).
@@ -37,7 +41,16 @@ const supplyRoutes: [RegExp, string[]][] = [[/^supplies\/(setup|schedule|store|p
   [/^supplies\/requests$/, ["GET", "POST"]], [/^supplies\/requests\/next$/, ["PUT"]], [/^supplies\/requests\/print$/, ["POST"]],
   [/^supplies\/requests\/[1-9]\d*$/, ["GET", "DELETE"]], [/^supplies\/requests\/[1-9]\d*\/(line|submit|back|return|extend)$/, ["PUT"]],
   [/^supplies\/store\/[1-9]\d*\/(draft|submit|edit|accept)$/, ["PUT"]],
-  [/^supplies\/picking\/[1-9]\d*$/, ["GET"]], [/^supplies\/picking\/[1-9]\d*\/(ship|undo)$/, ["PUT"]], [/^supplies\/picking\/[1-9]\d*\/lines\/[1-9]\d*$/, ["PUT"]]];
+  [/^supplies\/picking\/badge$/, ["POST"]], [/^supplies\/picking\/[1-9]\d*$/, ["GET"]], [/^supplies\/picking\/[1-9]\d*\/(ship|undo)$/, ["PUT"]], [/^supplies\/picking\/[1-9]\d*\/lines\/[1-9]\d*$/, ["PUT"]]];
+// «Журналы температур»: the office (RMS checks the application of the roles) and the store (any signed-in user).
+const temperatureRoutes: [RegExp, string[]][] = [[/^temperatures$/, ["GET"]], [/^temperatures\/store$/, ["GET", "POST"]], [/^temperatures\/units\/[1-9]\d*$/, ["GET"]],
+  [/^temperatures\/stores\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i, ["GET"]]];
+// «Заявки» of the equipment: the office and its contractors, the requests of a store, the page of a technician; «Исполнители»
+// of the administration.
+const equipmentRequestRoutes: [RegExp, string[]][] = [[/^equipment_requests$/, ["GET"]], [/^equipment_requests\/[1-9]\d*$/, ["GET"]], [/^equipment_requests\/[1-9]\d*\/assign$/, ["PUT"]],
+  [/^equipment_requests\/contractors$/, ["POST"]], [/^equipment_requests\/contractors\/[1-9]\d*$/, ["PUT"]], [/^equipment_requests\/(store|service)$/, ["GET"]],
+  [/^equipment_requests\/service\/[1-9]\d*$/, ["GET", "PUT"]], [/^equipment_requests\/service\/units\/[1-9]\d*$/, ["GET"]],
+  [/^admin\/executors$/, ["GET"]], [/^admin\/executors\/(technicians|pickers)$/, ["POST"]], [/^admin\/executors\/(technicians|pickers)\/[1-9]\d*$/, ["PUT"]]];
 const supplyPhoto = /^supplies\/items\/[1-9]\d*\/photo$/;
 // A seller of a store comes in or out (the site of the store); the favourite stores of the user («АРМ ТУ»).
 const territoryRoutes: [RegExp, string[]][] = [[/^sellers\/(events|activity)$/, ["POST"]], [/^favorite_stores$/, ["GET", "PUT"]]];
@@ -105,10 +118,10 @@ async function handle(request: Request, context: Context) {
     const target = `/${resource}${resource === "return_request" ? "/" : ""}${new URL(request.url).search}`;
     return resource.endsWith("/status") ? proxyRMS(request, target, false, 30_000) : proxyRMS(request, target);
   }
-  if (!((/^task_types\/[1-9]\d*\/generate$/.test(resource) && request.method === "POST") || (resource === "tasks/current" && request.method === "GET") || (/^tasks\/[1-9]\d*\/(start|cancel|complete)$/.test(resource) && request.method === "POST") || (/^(users|roles|positions|task_types|task_scheduling|tasks|task_status_history)(\/[1-9]\d*)?$/.test(resource) && ["GET", "POST", "PUT", "DELETE"].includes(request.method) && (!resource.includes("/") ? ["GET","POST"].includes(request.method) : ["GET","PUT","DELETE"].includes(request.method))) || (["products","stores","product_hierarchy","product_categories"].includes(resource) && request.method === "GET") || [...userRoutes, ...taskRoutes, ...stopperRoutes, ...storageGroupRoutes, ...markdownRoutes, ...salesRoutes, ...territoryRoutes, ...motivationRoutes, ...supplyRoutes].some(([pattern, methods]) => pattern.test(resource) && methods.includes(request.method)))) return authError(404, 1, "Метод RMS не найден");
+  if (!((/^task_types\/[1-9]\d*\/generate$/.test(resource) && request.method === "POST") || (resource === "tasks/current" && request.method === "GET") || (/^tasks\/[1-9]\d*\/(start|cancel|complete)$/.test(resource) && request.method === "POST") || (/^(users|roles|positions|task_types|task_scheduling|tasks|task_status_history)(\/[1-9]\d*)?$/.test(resource) && ["GET", "POST", "PUT", "DELETE"].includes(request.method) && (!resource.includes("/") ? ["GET","POST"].includes(request.method) : ["GET","PUT","DELETE"].includes(request.method))) || (["products","stores","product_hierarchy","product_categories"].includes(resource) && request.method === "GET") || [...userRoutes, ...taskRoutes, ...stopperRoutes, ...storageGroupRoutes, ...markdownRoutes, ...salesRoutes, ...territoryRoutes, ...motivationRoutes, ...supplyRoutes, ...temperatureRoutes,...equipmentRequestRoutes].some(([pattern, methods]) => pattern.test(resource) && methods.includes(request.method)))) return authError(404, 1, "Метод RMS не найден");
   const error = await requireSession(request);
   if (error) return error;
-  return proxyRMS(request, `/${resource}${["users","roles","positions","task_types","task_scheduling","tasks","task_status_history","stoppers","storage_groups","equipment_types","equipment_models","store_equipment","markdowns","goods_requests","shelf_life","sales_plans","franchise/stores","motivation"].includes(resource) ? "/" : ""}${new URL(request.url).search}`);
+  return proxyRMS(request, `/${resource}${["users","roles","positions","task_types","task_scheduling","tasks","task_status_history","stoppers","storage_groups","equipment_types","equipment_models","store_equipment","markdowns","goods_requests","request_rules","shelf_life","sales_plans","franchise/stores","motivation","temperatures","equipment_requests","admin/executors"].includes(resource) ? "/" : ""}${new URL(request.url).search}`);
 }
 export const GET = handle;
 export const POST = handle;

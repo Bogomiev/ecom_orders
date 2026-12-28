@@ -189,3 +189,9 @@
 .md-line.is-off{opacity:.55}
 .md-doc{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.md-doc input{flex:1;min-width:180px}
 @media (max-width:760px){.md-send-table .md-row{grid-template-columns:28px minmax(0,1fr) auto}.md-send-table .md-row>.num{display:none}}
+/* The typical reason of a request. */
+.md-reasons{display:flex;flex-wrap:wrap;gap:6px}
+.md-reasons button{font:inherit;font-size:13px;font-weight:600;text-align:left;border:1px solid var(--md-line-strong);background:var(--panel);color:var(--md-ink-2);border-radius:20px;padding:7px 13px;cursor:pointer}
+.md-reasons button:hover{border-color:var(--md-accent)}.md-reasons button:focus-visible{outline:2px solid var(--md-accent);outline-offset:2px}
+.md-reasons button.on{background:var(--md-accent);border-color:var(--md-accent);color:#fff}
+.md-reasons.err button:not(.on){border-color:var(--md-warn)}

@@ -7,15 +7,16 @@ import { ManagerShell } from "../admin/manager-shell";
 import { Documents } from "./documents";
 import { Requests } from "./requests";
 import { ShelfLifePage } from "./shelf-life-page";
+import { ShelfTasksPage } from "./shelf-tasks-page";
 import { useRequestsData } from "./use-requests";
 import "./merchandiser.css";
 
 // «АРМ товароведа» (from the «АРМ товароведа» prototype): «Заявки» — the requests of the stores for a markdown, a return
 // or a write-off, approved (a markdown — with a discount) or rejected with a reason the store sees; the markdowns nobody
 // decided in time are approved by RMS automatically; «Документы» — the documents of 1C of the returns and the write-offs
-// (read only); «Сроки годности». For the roles given the application and the admins (RMS checks it too).
-type Section = "requests" | "documents" | "shelfLife";
-const sections: Record<string, Section> = { docs: "documents", "shelf-life": "shelfLife" };
+// (read only); «Результаты заданий» — how the stores do the control of the shelf life; «Правила и сроки». For the roles given the application and the admins (RMS checks it too).
+type Section = "requests" | "documents" | "shelfTasks" | "shelfLife";
+const sections: Record<string, Section> = { docs: "documents", "shelf-tasks": "shelfTasks", "shelf-life": "shelfLife" };
 type Waiting = { count: number; late: boolean };
 
 export function MerchandiserPage() {
@@ -30,6 +31,6 @@ function Sections({ section, onWaiting }: { section: Section; onWaiting: (v: Wai
  const pending = data.ready ? (data.list ?? []).filter(r => r.status === "pending" && data.scoped(r.store_id)) : null;
  const count = pending?.length, late = pending?.some(r => isLate(r, data.now)) ?? false;
  useEffect(() => { if (count !== undefined) onWaiting({ count, late }); }, [count, late, onWaiting]);
- return <>{section === "shelfLife" ? <ShelfLifePage /> : section === "documents" ? <Documents data={data} /> : <Requests data={data} />}
+ return <>{section === "shelfLife" ? <ShelfLifePage /> : section === "shelfTasks" ? <ShelfTasksPage /> : section === "documents" ? <Documents data={data} /> : <Requests data={data} />}
   {data.toast && <div className="eq-toast" role="status">{data.toast}</div>}</>;
 }

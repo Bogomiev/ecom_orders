@@ -248,7 +248,7 @@ function ItemDialog({ task, item, editable, onClose, onSaved }: { task: ShelfLif
  const notes = lots.map((l, i) => ({ produced: l.produced, a: advices[i] })).filter((v, i, all): v is { produced: string; a: LotAdvice } => v.a !== null && all.findIndex(x => x.produced === v.produced) === i)
   .sort((a, b) => a.produced.localeCompare(b.produced));
  const counted = countedText(amounts.reduce<number>((s, q) => s + (q ?? 0), 0), item.stock, w);
- const markdownRule = item.markdown && item.markdown.mode !== "none" && item.steps.length ? `за ${daysLabel(item.markdown.days ?? 0)}: ${item.steps.map((s, i) => `${i ? `за ${s.days} дн. ` : ""}−${s.percent}%`).join(" → ")}` : "не предусмотрена";
+ const markdownRule = item.markdown && item.markdown.mode !== "none" ? `за ${daysLabel(item.markdown.days ?? 0)}${item.steps.length ? ": " : ""}${item.steps.map((s, i) => `${i ? `за ${s.days} дн. ` : ""}−${s.percent}%`).join(" → ")}` : "не предусмотрена";
  const remove = (i: number) => { setScan(null); setLots(v => v.filter((_, k) => k !== i)); };
  return <Dialog ariaLabelledBy="sl-item-title" onClose={() => { if (!busy) onClose(); }} closeOnBackdrop={false} className="sl-item">
   <header className="sl-head">

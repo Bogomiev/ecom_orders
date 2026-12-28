@@ -34,9 +34,9 @@ export const Icon = ({ name, className }: { name: IconName; className?: string }
 export function StatusChip({ r }: { r: GoodsRequest }) {
  const chip = r.status === "pending" ? <span className="eq-chip w">На согласовании</span> : r.status === "approved" ? <span className="eq-chip g">Согласована</span>
   : r.status === "rejected" ? <span className="eq-chip c">Отклонена</span> : r.status === "cancelled" ? <span className="eq-chip n" title="Магазин отменил отправку на согласование">Отозвана магазином</span> : <span className="eq-chip n">Завершена</span>;
- return <span className="mr-st">{chip}{isAuto(r) && <AutoChip />}{isRevoked(r) && <span className="eq-chip n" title={r.kind === "markdown" ? "Согласование отменено — автосогласования не будет" : "Согласование отменено"}>отменено согласование</span>}{isHeld(r) && <span className="eq-chip n" title="Автосогласование остановлено — решает товаровед">без автосогласования</span>}</span>;
+ return <span className="mr-st">{chip}{isAuto(r) && <AutoChip rule={r.rule} />}{isRevoked(r) && <span className="eq-chip n" title="Согласование отменено — автосогласования не будет">отменено согласование</span>}{isHeld(r) && <span className="eq-chip n" title="Автосогласование остановлено — решает товаровед">без автосогласования</span>}</span>;
 }
-export const AutoChip = () => <span className="eq-chip mr-au" title="Никто не решил вовремя — RMS согласовала автоматически"><Icon name="bolt" />авто</span>;
+export const AutoChip = ({ rule }: { rule?: string }) => <span className="eq-chip mr-au" title={rule ? `RMS согласовала автоматически по правилу ${rule}` : "Никто не решил вовремя — RMS согласовала автоматически"}><Icon name="bolt" />авто{rule && ` ${rule}`}</span>;
 
 export const discountLabel = (r: GoodsRequest) => r.kind === "markdown" && r.discount !== null ? `−${r.discount}%` : "";
 export const sumLabel = (r: GoodsRequest) => { const s = requestSum(r); return s === null ? "нет цены" : formatMoney(s); };

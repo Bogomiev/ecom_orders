@@ -171,3 +171,6 @@
 .mr-fl{display:grid;gap:4px}.mr-fl>span{font-size:11.5px;color:var(--muted)}.mr-fl>b{font-weight:500;font-size:13.5px}
 /* One size in the row over the list. */
 .mr-bar .eq-inp,.mr-bar .mr-sel,.mr-bar .mr-dts{font-size:13px}
+/* How the rules look at a request. */
+.mr-rule{gap:6px}.mr-rule ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}.mr-rule li{display:flex;gap:6px;align-items:flex-start}.mr-rule li>span{color:var(--ink)}
+.mr-rule svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2.2;flex:none;margin-top:2px}

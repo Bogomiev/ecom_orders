@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { actionBlock, classOf, classRange, earliestOf, effectiveRule, groupIndex, isLateTask, leftOf, lotErrors, markdownPercent, recommend, ruleWarnings, schemeName, shelfLifeTree, stepsError, taskState, toneOf, unsetParts,
- type ShelfLifeClass, type ShelfLifeGroup, type ShelfLifeTaskItem, type ShelfLifeTaskRow } from "./model";
+import { actionBlock, changedParts, changedRule, changeWarnings, classOf, classRange, earliestOf, effectiveRule, groupIndex, isLateTask, leftOf, lotErrors, markdownDue, markdownPercent, markdownText, recommend, returnText, ruleWarnings, schemeName, shelfLifeTree, stepsError, taskState, toneOf, unsetParts, writeoffText,
+ type ShelfLifeClass, type ShelfLifeGroup, type ShelfLifeProduct, type ShelfLifeRule, type ShelfLifeTaskItem, type ShelfLifeTaskRow } from "./model";
 
 const classes: ShelfLifeClass[] = [{ name: "Ультракороткий", days: 5, on: true }, { name: "Короткий", days: 15, on: true }, { name: "Средний", days: 60, on: false }, { name: "Длительный", days: 180, on: true }, { name: "Сверхдлительный", on: true }];
 const item = (patch: Partial<ShelfLifeTaskItem>): ShelfLifeTaskItem => ({
@@ -27,6 +27,14 @@ describe("shelf life", () => {
   expect([3, 10, 40, 100, 400].map(d => classOf(d, classes))).toEqual([0, 1, 3, 3, 4]);
   expect([0, 1, 2, 3, 4].map(i => classRange(i, classes))).toEqual(["до 5 дн.", "6–15 дн.", "не используется", "16–180 дн.", "больше 180 дн."]);
  });
+ it("tells the approval with the rule chosen here", () => {
+  const codes = new Map([[2, "У-2"]]);
+  expect(markdownText({ mode: "auto", days: 5, rule: 2 }, [], codes)).toBe("согл. автоматически, за 5 дн. · правило У-2");
+  expect(markdownText({ mode: "auto", days: 5 }, [], codes)).toBe("согл. автоматически, за 5 дн.");
+  expect(returnText({ mode: "approve", days: 30, rule: 2 }, codes)).toBe("по согласованию, за 30 дн.");
+  // A write-off saved before the mode was asked is approved by the office.
+  expect(writeoffText({ utilization: "store", result: "store", compensation: 0 })).toBe("по согласованию · утилизирует магазин · финрез магазина");
+ });
  it("names and checks the schemes", () => {
   expect(schemeName({ steps: [{ percent: 15 }, { days: 14, percent: 25 }] })).toBe("15% → 25%");
   expect(stepsError([{ percent: 20 }, { days: 10, percent: 30 }])).toBe("");
@@ -43,6 +51,10 @@ describe("shelf life", () => {
   expect(recommend(it0, 0, 2).action).toBe("writeoff");
   expect(recommend(it0, 6, 2)).toEqual({ action: "markdown", text: "уценка 20%" });
   expect(recommend(it0, 40, 20).action).toBe("return");
+  // A rule without a scheme: the markdown is recommended, its discount is given by the approval.
+  expect(recommend(item({ markdown: { mode: "auto", days: 14 }, steps: [] }), 6, 2)).toEqual({ action: "markdown", text: "уценка" });
+  expect([15, 14, 0, -1].map(left => markdownDue({ mode: "auto", days: 14 }, left))).toEqual([false, true, true, false]);
+  expect(markdownDue({ mode: "none" }, 0)).toBe(false);
   expect(recommend(it0, 40, 5).action).toBeNull();
   expect(actionBlock(it0, "markdown", -1)).toMatch(/просрочен/);
   expect(actionBlock(it0, "return", 5)).toMatch(/не позднее/);
@@ -75,6 +87,17 @@ describe("shelf life", () => {
   expect(taskState(row({ status: "completed" }), "2026-11-12")).toBe("done");
   expect(isLateTask(row({ status: "completed", finished: "2026-11-12T12:30" }), "12:00")).toBe(true);
   expect(isLateTask(row({ status: "completed", finished: "2026-11-12T11:30" }), "12:00")).toBe(false);
+ });
+ it("changes some parts of the rules of many products", () => {
+  const change = { set: { markdown: { mode: "approve" as const, days: 14 } }, clear: ["return" as const] };
+  expect(changedParts(change)).toEqual(["return", "markdown"]);
+  expect(changedRule({ task: { mode: "always" }, return: { mode: "none" }, markdown: { mode: "none" } }, change)).toEqual({ task: { mode: "always" }, markdown: { mode: "approve", days: 14 } });
+  const product = (id: string, shelf_life: number, rule: ShelfLifeRule): ShelfLifeProduct => ({ id, parent_id: "g", code: id, name: id, is_weight: false, storage_group: "", shelf_life, rule });
+  const groups = groupIndex([{ id: "g", parent_id: null, code: "", name: "Рыба", level: 0, rule: { return: { mode: "approve", days: 30 } } }]);
+  // The warnings the product had before are not told again.
+  const found = changeWarnings([product("a", 90, {}), product("b", 10, {}), product("c", 10, { markdown: { mode: "auto", days: 20 }, task: { mode: "left", days: 5 } })], change, groups);
+  expect(found.map(v => [v.product.id, v.texts.length])).toEqual([["b", 1], ["c", 1]]);
+  expect(changeWarnings([product("b", 10, {})], { set: {}, clear: [] }, groups)).toEqual([]);
  });
  it("warns about rules that contradict", () => {
   expect(ruleWarnings({ markdown: { mode: "auto", scheme: 1, days: 14 }, return: { mode: "approve", days: 10 }, task: { mode: "left", days: 7 } }, 10)).toHaveLength(3);

@@ -9,6 +9,8 @@ import { WidgetPanel } from "@/shared/ui/widget-panel";
 import { LoadingDots } from "@/shared/ui/loading-dots";
 import { Dialog } from "@/shared/ui/dialog";
 import { TaskIcon, taskTileClass } from "./ui/task-icon";
+import { TEMPERATURE_TASK_SHOWN } from "@/entities/temperature/model";
+import { TemperatureTasks } from "@/widgets/temperatures";
 import { earlierStart, storeToday } from "./model/task-day";
 
 type CurrentTask = { id: number; name: string; short_name: string; icon: string | null; color: string; color_dark: string; status: "new"|"in_progress"; service: string; start?: string; custom_fields: Record<string, unknown>; price_tags_pending?: number };
@@ -28,6 +30,7 @@ function StoreTasks({storeID}:{storeID?:string}) {
  const [confirm,setConfirm]=useState<{task:CurrentTask;action:Action}|null>(null);
  const [opened,setOpened]=useState<number|null>(null);
  const [creating,setCreating]=useState(false);
+ const [temperatures,setTemperatures]=useState(0);
  const version=useRef(0);
  const mounted=useRef(true);
  const actionLock=useRef(false);
@@ -55,8 +58,9 @@ function StoreTasks({storeID}:{storeID?:string}) {
  const add=<button type="button" className="app-border app-surface-muted app-muted grid h-8 w-8 shrink-0 place-items-center rounded-lg border text-lg font-black leading-none transition hover:border-blue-400 hover:text-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50" title="Создать задание" aria-label="Создать задание" disabled={!storeID} onClick={()=>setCreating(true)}>+</button>;
  return <WidgetPanel title="Задания" icon="check" accent="purple" headerAction={add}>
  {!storeID&&<p>Выберите магазин</p>}{error&&<p role="alert">{error}</p>}
- {storeID&&!visible.length&&<p>Нет текущих заданий</p>}
+ {storeID&&!visible.length&&!temperatures&&<p>Нет текущих заданий</p>}
  <div className="flex flex-col gap-2">
+ {TEMPERATURE_TASK_SHOWN&&storeID&&<TemperatureTasks storeID={storeID} onCount={setTemperatures} />}
  {visible.map(task=>task.service!==TaskService.WithoutService ? <ServiceTile key={task.id} task={task} onOpen={()=>setOpened(task.id)} /> : <article key={task.id} className="app-border app-surface-muted app-text flex flex-col gap-2 rounded-xl border px-3 py-3 text-sm" aria-busy={busy===task.id}>
  <div className="flex items-center gap-3"><TaskIcon service={task.service} /><h3 className="min-w-0 flex-1 font-extrabold">{task.name}</h3></div>
  <div className="flex gap-2 pl-12">

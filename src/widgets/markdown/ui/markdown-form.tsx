@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { addMarkdownPhoto, createMarkdown, findMarkdownProduct } from "@/entities/markdown/api";
 import { batchErrors, batchInput, codeLabel, displayName, daysBetween, daysLeftLabel, emptyBatch, formatPrice, formatQuantity, formatQuantityInput, kindTexts, maxComment, parseDate, parseQuantity, relink, scannedMark, shortMark, type BatchDraft, type GoodsKind, type Markdown, type MarkdownProduct, type ShelfUnit } from "@/entities/markdown/model";
 import { preparePhoto } from "@/entities/markdown/photo";
+import { loadStoreReasons } from "@/entities/request-rule/api";
+import type { RequestReason } from "@/entities/request-rule/model";
 import { PhotoPicker } from "./markdown-ui";
 
 type Photo = { file: File; url: string };
@@ -12,6 +14,7 @@ type Photo = { file: File; url: string };
 // product add a piece (or the weight of a weighed barcode); another product is an error. A marked product (Честный ЗНАК)
 // is counted by the marking codes (DataMatrix) of its units: one scan — one unit, a code only once and not one already
 // in an active request. Sending creates the position, then uploads its photos.
+// The store chooses a typical reason when the office has turned the rules on (RMS tells it); «Другое» needs a comment.
 // A preset (from the task «Контроль сроков годности») opens the form with the product and its batch already chosen.
 export type MarkdownPreset = { product: MarkdownProduct; produced: string; shelf: number; quantity: string };
 export function MarkdownForm({ storeId, kind = "markdown", list, today, mobile, preset, onSent, onCancel, onToast }: {
@@ -25,13 +28,21 @@ export function MarkdownForm({ storeId, kind = "markdown", list, today, mobile, 
  const [showMissing, setShowMissing] = useState(false);
  const [busy, setBusy] = useState("");
  const [error, setError] = useState("");
+ // undefined — no reason is asked (or RMS has not answered yet: the office decides a request without one).
+ const [reasons, setReasons] = useState<RequestReason[]>();
  const scanRef = useRef<HTMLInputElement>(null);
  const photosRef = useRef(photos);
  useEffect(() => { photosRef.current = photos; });
  useEffect(() => () => photosRef.current.forEach(p => URL.revokeObjectURL(p.url)), []);
  useEffect(() => { scanRef.current?.focus(); }, []);
+ useEffect(() => {
+  let alive = true;
+  loadStoreReasons(kind).then(v => { if (alive && v.required) setReasons(v.reasons); }).catch(() => {});
+  return () => { alive = false; };
+ }, [kind]);
 
- const check = useMemo(() => product ? batchErrors(draft, product, { today, list, photos: photos.length, mobile, kind }) : null, [draft, product, today, list, photos.length, mobile, kind]);
+ const check = useMemo(() => product ? batchErrors(draft, product, { today, list, photos: photos.length, mobile, kind, reasons }) : null, [draft, product, today, list, photos.length, mobile, kind, reasons]);
+ const other = reasons?.find(r => r.id === draft.reason)?.other ?? false, needComment = !mobile || other;
  const update = (patch: Partial<BatchDraft>, changed?: "produced" | "shelf" | "unit" | "expires") => setDraft(d => changed ? relink({ ...d, ...patch }, changed) : { ...d, ...patch });
 
  function scanFailed(text: string) { setScanError(true); onToast(text); setTimeout(() => setScanError(false), 900); }
@@ -148,8 +159,10 @@ export function MarkdownForm({ storeId, kind = "markdown", list, today, mobile, 
       : <div className="md-note">С компьютера фото не приложить — опишите товар в комментарии ниже. Фото можно приложить с телефона.</div>}
      {check && check.wrong.length > 0 && <div className="md-err">{check.wrong.join(" · ")}</div>}
     </div>}
-   {product && <label className="md-field md-comment"><span>{mobile ? "Комментарий для офиса — по желанию" : <>Комментарий для офиса <b className="md-req">обязательно</b></>}</span>
-    <textarea rows={3} maxLength={maxComment} value={draft.comment} className={missing.includes("комментарий") ? "err" : ""} placeholder={mobile ? "Например: помята упаковка, товар в витрине у входа" : "С компьютера фото не приложить — опишите состояние товара: упаковка, вид, где лежит"} onChange={e => update({ comment: e.target.value })} /></label>}
+   {product && reasons && <div className="md-field"><span>Причина <b className="md-req">обязательно</b></span>
+    <div className={`md-reasons${missing.includes("причина") ? " err" : ""}`} role="radiogroup" aria-label="Причина">{reasons.map(r => <button key={r.id} type="button" role="radio" aria-checked={draft.reason === r.id} className={draft.reason === r.id ? "on" : ""} disabled={busy === "send"} onClick={() => update({ reason: r.id })}>{r.name}</button>)}</div></div>}
+   {product && <label className="md-field md-comment"><span>{!needComment ? "Комментарий для офиса — по желанию" : <>Комментарий для офиса <b className="md-req">обязательно</b></>}</span>
+    <textarea rows={3} maxLength={maxComment} value={draft.comment} className={missing.includes("комментарий") ? "err" : ""} placeholder={other ? "Опишите причину своими словами" : mobile ? "Например: помята упаковка, товар в витрине у входа" : "С компьютера фото не приложить — опишите состояние товара: упаковка, вид, где лежит"} onChange={e => update({ comment: e.target.value })} /></label>}
    {error && <p role="alert" className="md-error">{error}</p>}
   </div>
   <footer className="md-foot">

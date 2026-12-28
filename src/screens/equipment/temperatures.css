@@ -1,0 +1,25 @@
+/* «Журналы температур» of the office. */
+.tj-tile{background:var(--panel)!important;border:1px solid var(--line)!important}
+.tj-tile[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--accent)}
+.eq-tile.tj-tile.c .v{color:var(--crit)}
+.tj-v{font-weight:600;white-space:nowrap}.tj-v.ok{color:var(--ink)}.tj-v.warn{color:var(--warn)}.tj-v.crit,.tj-v.off{color:var(--crit)}
+.tj-sm{display:block;color:var(--muted);font-size:11.5px;font-weight:400}
+.tj-act{min-width:190px}.eq-t .tj-act.c{color:var(--crit);font-weight:500;text-align:left}
+.eq-t tr.tj-al td{background:var(--crit-soft)}
+.tj-days{display:flex;align-items:center;gap:6px}.tj-days b{min-width:170px;text-align:center;font-size:13.5px}
+.tj-days .eq-btn{font-size:16px;line-height:1}
+.tj-tn{display:flex;align-items:center;gap:6px}
+.tj-tn b{font-weight:500}.tj-tn small{display:block;color:var(--muted);font-size:11.5px}
+.tj-tree tr.grow .tj-tn b{font-weight:600}
+.tj-un{color:var(--warn)}
+.tj-tree th:not(:first-child){width:150px}
+.tj-sls{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tj-sl{border:1px solid var(--line);border-radius:8px;padding:8px 12px;display:flex;gap:4px 10px;align-items:center;flex-wrap:wrap}
+.tj-sl b{font-weight:600}.tj-sl small{color:var(--muted)}
+.tj-wrap{white-space:normal}
+.tj-room{font-weight:500}
+.tj-last{margin:0;font-size:13px}
+.tj-uh{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+.tj-told{display:block;color:var(--muted);font-size:11.5px}
+.eq-drawer.wide{width:min(940px,100%)}
+@media (max-width:640px){.tj-sls{grid-template-columns:1fr}.tj-days b{min-width:0;flex:1}}

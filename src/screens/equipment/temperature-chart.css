@@ -1,0 +1,7 @@
+/* The chart of a unit: the office and the phone of a technician. */
+.tj-ch{width:100%;height:auto;display:block}
+.tj-ch .band{fill:var(--good-soft)}
+.tj-ch .al{stroke:var(--crit);stroke-width:1;stroke-dasharray:5 4}
+.tj-ch text{fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}.tj-ch .yl{text-anchor:end}.tj-ch .xl{text-anchor:middle}
+.tj-ch .ln{fill:none;stroke:var(--accent);stroke-width:1.6}
+.tj-ch .pt{fill:var(--accent);stroke:var(--panel);stroke-width:1.5}.tj-ch .pt.warn{fill:var(--warn)}.tj-ch .pt.crit,.tj-ch .pt.off{fill:var(--crit)}

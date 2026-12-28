@@ -3,10 +3,12 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { approveGoodsRequest, loadRequestHistory, loadStoreReturn, rejectGoodsRequest, revokeGoodsRequest } from "@/entities/goods-request/api";
 import {
- approvalMessage, checkLabel, decisionError, defaultDiscount, discountVariants, documentKinds, isAuto, isHeld, isLate, isRevoked, isUnchecked, maxMessage, quickReasons, queueNames, revokeWarning, timeLabel, whenLabel,
+ approvalMessage, AUTO_DISCOUNT, checkLabel, decisionError, documentKinds, isAuto, isHeld, isLate, isRevoked, isUnchecked, maxMessage, quickReasons, queueNames, revokeWarning, timeLabel, whenLabel,
  type GoodsRequest, type RequestEvent, type StoreReturn,
 } from "@/entities/goods-request/model";
 import { daysBetween, discountedPrice, displayName, documentLabel, formatDate, formatMoney, formatPrice, formatQuantity, kindStatusLabel, plural, shortMark } from "@/entities/markdown/model";
+import { loadVerdict } from "@/entities/request-rule/api";
+import { blockedTexts, checkText, defaultDiscountOf, offeredDiscounts, ruleDecision, type DiscountVariants, type RequestRules, type RuleVerdict } from "@/entities/request-rule/model";
 import { PhotoStrip } from "@/widgets/markdown/ui/markdown-ui";
 import { Drawer } from "../equipment/drawer";
 import { DocCard, DocChip, Icon, KindBadge, QueueChip, ReturnStatusChip, Sec, StatusChip, discountLabel, docNumber, storeLabel, sumLabel, sumOf, unitsLabel, type Doc } from "./request-ui";
@@ -15,11 +17,12 @@ import { DocCard, DocChip, Icon, KindBadge, QueueChip, ReturnStatusChip, Sec, St
 // comment), the automatic approval it waits for, the decision, the document of 1C it went to and the history; the footer
 // decides it, checks an automatic approval or cancels an approval (the request is pending again). acting — an action
 // that leaves the card open (the check, stopping the automatic approval) is being done.
-export function RequestDrawer({ r, doc, now, today, onClose, onChanged, onReopened, onToast, onConflict, onCheck, onHold, acting, onOpenDoc }: {
- r: GoodsRequest; doc: Doc | null; now: Date; today: string; onClose: () => void; onChanged: (v: GoodsRequest) => void; onReopened: (v: GoodsRequest) => void; onToast: (text: string) => void;
+export function RequestDrawer({ r, doc, rules, discounts, now, today, onClose, onChanged, onReopened, onToast, onConflict, onCheck, onHold, acting, onOpenDoc }: {
+ r: GoodsRequest; doc: Doc | null; rules: RequestRules | null; discounts: DiscountVariants; now: Date; today: string; onClose: () => void; onChanged: (v: GoodsRequest) => void; onReopened: (v: GoodsRequest) => void; onToast: (text: string) => void;
  onConflict: () => void; onCheck: () => void; onHold: () => void; acting: boolean; onOpenDoc: (d: Doc) => void;
 }) {
- const [discount, setDiscount] = useState(r.discount ?? defaultDiscount);
+ const [picked, setDiscount] = useState(r.discount);
+ const discount = picked ?? defaultDiscountOf(discounts);
  const [message, setMessage] = useState("");
  const [error, setError] = useState("");
  const [busy, setBusy] = useState(false);
@@ -46,16 +49,16 @@ export function RequestDrawer({ r, doc, now, today, onClose, onChanged, onReopen
  const what = r.kind === "markdown" ? `Уценка ${discountLabel(r)}${price > 0 && r.discount !== null ? ` · новая цена ${newPrice(r.discount)}` : ""}` : r.kind === "return" ? "Возврат поставщику" : "Списание";
  let decision: ReactNode;
  if (r.status === "pending") decision = <div className="mr-dec">
-  {isRevoked(r) && <div className="mr-verd n"><b>Согласование отменено</b><span>{r.kind === "markdown" ? "Автоматически уценка больше не согласуется — решите её вручную." : "Решите заявку заново."}</span><small>{r.status_by} · {whenLabel(r.status_at, now)}</small></div>}
+  {isRevoked(r) && <div className="mr-verd n"><b>Согласование отменено</b><span>Автоматически заявка больше не согласуется — решите её вручную.</span><small>{r.status_by} · {whenLabel(r.status_at, now)}</small></div>}
   {r.kind === "markdown" && <div className="mr-row"><span className="mr-lab">Скидка</span>
-   <div className="eq-seg mr-dseg" role="radiogroup" aria-label="Скидка">{discountVariants.map(({ value: d, name }) => <button key={d} type="button" role="radio" aria-checked={discount === d} className={discount === d ? "on" : ""} onClick={() => setDiscount(d)}><b>−{d}%</b><small>{name}</small></button>)}</div>
+   <div className="eq-seg mr-dseg" role="radiogroup" aria-label="Скидка">{offeredDiscounts(discounts, r.discount).map(({ percent: d, name }) => <button key={d} type="button" role="radio" aria-checked={discount === d} className={discount === d ? "on" : ""} onClick={() => setDiscount(d)}><b>−{d}%</b><small>{name}</small></button>)}</div>
    <span className="mr-npr">{price > 0 && <s className="num">{formatPrice(r.price, r.is_weight)}</s>}<b className="num">{newPrice(discount)}</b></span></div>}
   <div className="mr-row"><span className="mr-lab">Быстрая причина отказа</span><div className="mr-fchips">{quickReasons[r.kind].map(q => <button key={q} type="button" className="mr-fc sm" onClick={() => { setMessage(q); setError(""); }}>{q}</button>)}</div></div>
   <textarea className={`eq-inp mr-ta${error && !message.trim() ? " err" : ""}`} rows={3} maxLength={maxMessage} aria-label="Сообщение магазину" value={message} onChange={e => { setMessage(e.target.value); setError(""); }}
    placeholder={`Сообщение магазину. При согласовании можно оставить пустым — магазин увидит ${r.kind === "markdown" ? "скидку и новую цену" : "стандартный текст"}. При отказе — обязательно причина.`} />
  </div>;
  else if (r.status === "rejected") decision = <div className="mr-verd c"><b>Отклонено</b><span>{r.decision}</span><small>{r.status_by} · {whenLabel(r.status_at, now)}</small></div>;
- else if (r.status === "approved" && !r.status_by) decision = <div className="mr-verd a"><b>Согласовано автоматически</b><span>{what}</span>
+ else if (r.status === "approved" && !r.status_by) decision = <div className="mr-verd a"><b>Согласовано автоматически{r.rule && ` по правилу ${r.rule}`}</b><span>{what}</span>
   <small>{whenLabel(r.status_at, now)} · {r.checked_at ? `проверено: ${r.checked_by}, ${whenLabel(r.checked_at, now)}` : isUnchecked(r) ? <b className="warn">ещё не проверено сотрудником</b> : checkLabel(r)}</small></div>;
  else if (r.status === "approved") decision = <div className="mr-verd g"><b>Согласовано</b><span>{what}</span>{r.decision && <span>{r.decision}</span>}<small>{r.status_by} · {whenLabel(r.status_at, now)}</small></div>;
  else if (r.status === "cancelled") decision = <div className="mr-verd n"><b>Отозвана магазином</b><span>Магазин отменил отправку на согласование — решение не нужно.</span><small>{r.status_by} · {whenLabel(r.status_at, now)}</small></div>;
@@ -69,6 +72,7 @@ export function RequestDrawer({ r, doc, now, today, onClose, onChanged, onReopen
   : r.status === "approved" ? <>{err}<button type="button" className="eq-btn danger" disabled={busy || acting} onClick={() => setRevoking(true)}><Icon name="undo" className="mr-bi" />{r.status_by ? "Вернуть на согласование" : "Отменить автосогласование"}</button><span className="sp" />
    {isUnchecked(r) ? <button type="button" className="eq-btn pri" disabled={acting || busy} onClick={onCheck}><Icon name="yes" className="mr-bi" />Проверено</button> : <button type="button" className="eq-btn" onClick={onClose}>Закрыть</button>}</>
   : <><span className="sp" /><button type="button" className="eq-btn" onClick={onClose}>Закрыть</button></>;
+ const planned = r.rule ? rules?.rules.find(x => x.code === r.rule) : undefined;
  const kv: [string, ReactNode, string?][] = [
   ["Магазин", storeLabel(r)], ["Сотрудник", r.created_by], ["Поступила", whenLabel(r.created_at, now)],
   ["Осталось", left < 0 ? "срок истёк" : left === 0 ? "истекает сегодня" : `${left} ${plural(left, "день", "дня", "дней")}`, left <= 3 ? "crit" : ""],
@@ -90,9 +94,10 @@ export function RequestDrawer({ r, doc, now, today, onClose, onChanged, onReopen
     <div className="mr-fl"><span>Фото · {r.photos.length}</span>{r.photos.length ? <PhotoStrip photos={r.photos} title={displayName(r.name)} /> : <b className="crit">Магазин не приложил фото</b>}</div>
     {r.marks && r.marks.length > 0 && <div className="mr-fl"><span>Коды маркировки · {r.marks.length}</span><MarkList marks={r.marks} /></div>}
    </div></Sec>
-   {r.status === "pending" && <Sec title="Автосогласование">{r.auto_at ? <div className="mr-verd a"><b>Согласуется автоматически в {timeLabel(r.auto_at)}</b><span>Уценка −{defaultDiscount}%. До этого времени можно согласовать или отклонить заявку самому.</span>
+   {r.status === "pending" && <Sec title="Автосогласование">{r.auto_at ? <div className="mr-verd a"><b>Согласуется автоматически в {timeLabel(r.auto_at)}{r.rule && ` по правилу ${r.rule}`}</b><span>{planned ? ruleDecision(planned) : r.kind === "markdown" ? `Уценка −${AUTO_DISCOUNT}%` : "Согласование"}. До этого времени можно согласовать или отклонить заявку самому.</span>
     <button type="button" className="eq-btn sm" disabled={acting || busy} onClick={onHold}>Не согласовывать автоматически</button></div>
-    : <span className="mr-note">{r.kind !== "markdown" ? "Возвраты и списания автоматически не согласуются — решает товаровед." : isHeld(r) ? "Автосогласование остановлено — решает товаровед." : "Согласование отменяли — автоматически заявка больше не согласуется."}</span>}</Sec>}
+    : (!rules?.on || isHeld(r) || isRevoked(r)) && <span className="mr-note">{isHeld(r) ? "Автосогласование остановлено — решает товаровед." : isRevoked(r) ? "Согласование отменяли — автоматически заявка больше не согласуется." : r.kind !== "markdown" ? "Возвраты и списания автоматически не согласуются — решает товаровед." : "Автоматически заявка не согласуется — решает товаровед."}</span>}
+    {rules?.on && !isHeld(r) && !isRevoked(r) && <Verdict r={r} rules={rules} />}</Sec>}
    <Sec title="Решение">{decision}</Sec>
    {r.status === "approved" && <div className="mr-verd n small">{r.kind === "markdown" ? "Магазин применяет скидку и завершает уценку сам, когда партия продана или снята с продажи."
     : r.kind === "return" ? "Ждёт документа «Возврат товаров поставщику»: магазин отправляет возврат в 1С кнопкой «Вернуть товар». Заявка завершится, когда документ будет сформирован."
@@ -101,6 +106,22 @@ export function RequestDrawer({ r, doc, now, today, onClose, onChanged, onReopen
    <Sec title="История"><History r={r} now={now} /></Sec>
   </div>
  </Drawer>;
+}
+
+// How the rules look at a pending request: the rule of its product with the conditions met and not, or why no rule works.
+function Verdict({ r, rules }: { r: GoodsRequest; rules: RequestRules }) {
+ const [v, setV] = useState<RuleVerdict | null>(null);
+ useEffect(() => {
+  let alive = true;
+  loadVerdict(r.id).then(x => { if (alive) setV(x); }).catch(() => {});
+  return () => { alive = false; };
+ }, [r.id, r.status_at]);
+ if (!v) return r.auto_at ? null : <span className="mr-note">Заявку решает товаровед.</span>;
+ const failed = v.checks.some(c => !c.ok), rule = v.rule;
+ return <div className="mr-dec box mr-rule">
+  {v.blocked ? <span>{blockedTexts[v.blocked]}</span> : failed && rule && <span>Условия правила {rule.code} не выполнены — решает товаровед.</span>}
+  {rule && v.checks.length > 0 && <><span className="dim">Правило {rule.code}:</span><ul>{v.checks.map(c => <li key={c.kind} className={c.ok ? "good" : "crit"}><Icon name={c.ok ? "yes" : "no"} /><span>{checkText(c, rule, rules.reasons)}</span></li>)}</ul></>}
+ </div>;
 }
 
 // The history of a request: the changes RMS keeps (loaded when the card opens) and the check of an automatic approval.
@@ -125,7 +146,7 @@ function eventLine(r: GoodsRequest, e: RequestEvent, first: boolean): { tone: st
  switch (e.status) {
   case "pending": return first ? { tone: "", text: `Заявка из магазина ${storeLabel(r)}${by}` } : { tone: "crit", text: `Согласование отменено, заявка возвращена на согласование${by}` };
   case "held": return { tone: "", text: `Автосогласование остановлено, решение за товароведом${by}` };
-  case "approved": return e.by ? { tone: "good", text: `Согласовано${by}` } : { tone: "accent", text: "Автосогласовано: никто не решил вовремя" };
+  case "approved": return e.by ? { tone: "good", text: `Согласовано${by}` } : { tone: "accent", text: e.rule ? `Автосогласовано по правилу ${e.rule}` : "Автосогласовано: никто не решил вовремя" };
   case "rejected": return { tone: "crit", text: `Отклонено${by}` };
   case "cancelled": return { tone: "", text: `Отозвана магазином${by}` };
   case "done": return { tone: "", text: r.kind === "markdown" ? `Завершено магазином${by}` : r.kind === "return" ? `Отправлено в 1С${by}` : `Списано магазином${by}` };

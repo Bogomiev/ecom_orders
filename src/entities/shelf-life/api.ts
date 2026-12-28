@@ -1,5 +1,5 @@
 import { rmsRequest } from "../task/api";
-import type { MarkdownScheme, ShelfLifeItemLot, ShelfLifeRuleInput, ShelfLifeSettings, ShelfLifeSetup, ShelfLifeTask, ShelfLifeTasks } from "./model";
+import type { MarkdownScheme, RulesChange, ShelfLifeItemLot, ShelfLifeRuleInput, ShelfLifeSettings, ShelfLifeSetup, ShelfLifeTask, ShelfLifeTasks } from "./model";
 
 // «АРМ товароведа» → «Сроки годности» (RMS checks the application of the roles).
 export const loadShelfLifeSetup = () => rmsRequest<ShelfLifeSetup>("shelf_life");
@@ -8,6 +8,8 @@ export const saveMarkdownScheme = (v: MarkdownScheme) => v.id ? rmsRequest<Markd
 export const deleteMarkdownScheme = (id: number) => rmsRequest<unknown>(`shelf_life/schemes/${id}`, "DELETE");
 // The rules of a group of the own hierarchy or of a product (with its shelf life); none — removed.
 export const saveShelfLifeRule = (kind: "groups" | "products", id: string, v: ShelfLifeRuleInput) => rmsRequest<unknown>(`shelf_life/${kind}/${id}`, "PUT", v);
+// Some parts of the rules of many products at once: of all of them or, when refused, of none.
+export const saveShelfLifeRules = (products: string[], v: RulesChange) => rmsRequest<unknown>("shelf_life/products", "PUT", { products, ...v });
 // The store tasks «Контроль сроков годности» of today and the days before.
 export const loadShelfLifeTasks = (days = 7) => rmsRequest<ShelfLifeTasks>(`shelf_life/tasks?${new URLSearchParams({ days: String(days) })}`);
 

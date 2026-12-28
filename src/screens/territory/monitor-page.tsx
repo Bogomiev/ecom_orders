@@ -313,7 +313,8 @@ function StoreCard({ no, s, now, live, favorite, onPin, onOpen }: { no: number; 
 
 // The table (for a computer): fixed columns, long text cut; a narrow window scrolls it. The month has longer sums.
 function StoreTable({ list, now, month, favorites, onPin, onOpen }: { list: MonitorStore[]; now: string; month: boolean; favorites: string[]; onPin: (id: string) => void; onOpen: (id: string) => void }) {
- const w = [38, 0, ...(month ? [104, 96, 106] : [88, 80, 98]), 72, 72, 104, 154, 150, 72];
+ // The store takes a sixth of the width; the sellers and the tasks (0) share all that is left.
+ const w = [34, "15.5%", ...(month ? [100, 92, 104] : [84, 76, 92]), 68, 68, 98, 0, 0, 70];
  return <div className="eq-card mon-tw"><table className="eq-t mon-t"><colgroup>{w.map((v, i) => <col key={i} style={v ? { width: v } : undefined} />)}</colgroup>
   <thead><tr><th className="r" title="Порядковый номер в списке">№</th><th>Магазин</th><th className="r" title="Касса вместе с e-com">Выручка</th><th className="r" title="Выручка e-com и её доля от общей выручки магазина">E-com</th><th className="r">% плана</th><th className="r">Чеки / ср.</th><th className="r" title="Заказы e-com и средний заказ">Заказы / ср.</th><th>Статус</th><th>Продавцы</th><th>Задания дня</th><th className="r" title={`${reportTitle} — под временем последнего чека`}>Посл. чек / ОРП</th></tr></thead>
   <tbody>{list.map((s, i) => { const lv = storeLevel(s, now), gap = noReceipts(s, now); return <tr key={s.store_id} className={lv ? `lv-${lv}` : ""} onClick={openOn(() => onOpen(s.store_id))}>

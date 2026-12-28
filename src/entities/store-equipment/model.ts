@@ -2,10 +2,16 @@ import type { EquipmentModel, EquipmentType } from "@/entities/equipment-type/mo
 import { isClosedStore } from "../store/model/closed-store";
 
 // A store in the list of the equipment: units by equipment type id (JSON object keys) and in total.
-export type EquipmentStore = { id: string; code: string; name: string; address: string; counts: Record<string, number>; total: number };
+export type EquipmentStore = { id: string; code: string; name: string; address: string; counts: Record<string, number>; total: number; hall?: StoreHall | null; layout?: LayoutStatus; placed?: number };
+// The hall of a store on the plan, centimetres (a rectangle; door — the middle of the entrance in the lower wall from the left
+// corner; null — not drawn) and the status of the plan; placed — the units on it.
+export type StoreHall = { width: number; depth: number; door: number };
+export type LayoutStatus = "dev" | "review" | "ok";
+// Where a unit stands: the upper left corner of its place, where its front looks (0 — down, 90 — left, 180 — up, 270 — right).
+export type PlanSpot = { x: number; y: number; rot: number };
 // A unit of equipment in a store: a model of a type, numbered among the units of the type in the store; shelves is
 // null when the unit has as many shelves as its model; name — the name of the unit (empty — the name of its model).
-export type StoreUnit = { id: number; store_id: string; type_id: number; model_id: number; no: number; name?: string; shelves: number | null; inv_no: string; place: string };
+export type StoreUnit = { id: number; store_id: string; type_id: number; model_id: number; no: number; name?: string; shelves: number | null; inv_no: string; place: string; plan?: PlanSpot | null };
 export type StoreUnitInput = { store_id: string; model_id: number; name: string; shelves: number | null; inv_no: string; place: string };
 
 export const maxUnitShelves = 50;

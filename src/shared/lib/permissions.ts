@@ -52,6 +52,10 @@ export const OFFICE_APP_NAMES: Record<OfficeApp, string> ={ stoppers: "Стоп�
 export const PICKING_APP = "supplies-picking";
 export const PICKING_APP_NAME = "Сборка хозтоваров";
 export const PICKING_PATH = "/picking";
+// «Заявки мастера»: the requests of the equipment for a technician, a page of its own (/service) for a phone.
+export const TECHNICIAN_APP = "equipment-service";
+export const TECHNICIAN_APP_NAME = "Заявки мастера";
+export const TECHNICIAN_PATH = "/service";
 // The office applications of the user: of the roles of the position. A user signed in before RMS sent the applications
 // of the roles (no apps in them) keeps the old rule: the marketing role (manager before) opens «Стопперы». «Магазин» is
 // not an office application (the services of the store on the home page).
@@ -80,11 +84,16 @@ export function hasOfficeAccess(user: User | null): boolean {
 }
 // The shield of the home page opens the office services: for a user of a store who has some of them too.
 export const showsOfficeServices = (user: User | null) => hasStoreAccess(user) && hasOfficeAccess(user);
-const hasPickingApp = (user: { roles?: Pick<Role, "apps">[] } | null) => (user?.roles ?? []).some(r => r.apps?.includes(PICKING_APP));
-export const canPick = (user: User | null) => isAdminUser(user) || hasPickingApp(user);
-// A picker only (no other application, no store) goes from the home page to the picking.
-export function isPickerOnly(user: User | null): boolean {
- return hasPickingApp(user) && userApps(user).length === 0 && !isAdminUser(user) && !hasStoreAccess(user) && user?.store_selection_available !== true;
+const hasApp = (user: { roles?: Pick<Role, "apps">[] } | null, app: string) => (user?.roles ?? []).some(r => r.apps?.includes(app));
+export const canPick = (user: User | null) => isAdminUser(user) || hasApp(user, PICKING_APP);
+export const canRepair = (user: User | null) => isAdminUser(user) || hasApp(user, TECHNICIAN_APP);
+// The warehouse signs in as one user, like a store: who gathers is told by the badge. An admin gathers under the own name.
+export const needsBadge = (user: User | null) => !isAdminUser(user);
+// A picker or a technician only (no other application, no store) goes from the home page to the page of his own.
+export const isPickerOnly = (user: User | null) => hasApp(user, PICKING_APP) && nothingElse(user);
+export const isTechnicianOnly = (user: User | null) => hasApp(user, TECHNICIAN_APP) && nothingElse(user);
+function nothingElse(user: User | null): boolean {
+ return userApps(user).length === 0 && !isAdminUser(user) && !hasStoreAccess(user) && user?.store_selection_available !== true;
 }
 // A user of the office only (applications of the roles, no admin rights, no role of the store side, no choice of a
 // store) goes from the home page to the applications (a manager — to the stoppers, as before). A user whose position
