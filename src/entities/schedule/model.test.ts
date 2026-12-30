@@ -96,9 +96,9 @@ describe("the timesheet", () => {
  });
  it("checks the forms", () => {
   expect([editError("Я", 0, ""), editError("НН", 0, " "), editError("НН", 0, "уточняю"), editError("В", 0, "")]).toEqual(["Укажите часы: от 0,5 до 24", "Для кода НН напишите, почему причина не выяснена", "", ""]);
-  const v = { name: "Иванова Анна", store_id: "a", post: "", phone: "", rule: "c" as const, rule_from: "2026-12-14", shift_from: "", shift_to: "" };
-  expect([staffError(v, true), staffError({ ...v, name: "Анна" }, true), staffError({ ...v, name: "" }, false), staffError({ ...v, rule_from: "" }, true), staffError({ ...v, shift_from: "10:00" }, true), staffError({ ...v, shift_from: "10:00", shift_to: "09:00" }, true)])
-   .toEqual(["", "Укажите фамилию и имя", "", "Укажите первую смену", "Укажите начало и конец смены", "Смена должна заканчиваться позже, чем начинается"]);
+  const v = { post: "", phone: "", rule: "c" as const, rule_from: "2026-12-14", shift_from: "", shift_to: "" };
+  expect([staffError(v), staffError({ ...v, rule_from: "" }), staffError({ ...v, shift_from: "10:00" }), staffError({ ...v, shift_from: "10:00", shift_to: "09:00" })])
+   .toEqual(["", "Укажите первую смену", "Укажите начало и конец смены", "Смена должна заканчиваться позже, чем начинается"]);
  });
 });
 

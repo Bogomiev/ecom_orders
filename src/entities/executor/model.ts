@@ -43,6 +43,9 @@ export function sortBy<T extends { name: string }>(list: T[], key: keyof T, back
 export type PersonType = "seller" | "warehouse" | "courier" | "picker" | "technician";
 export const personTypes: [PersonType, string][] = [["seller", "Продавец"], ["warehouse", "Сотрудник склада"], ["courier", "Курьер"], ["picker", "Сборщик"], ["technician", "Мастер"]];
 export const typeName = (type: PersonType) => personTypes.find(([k]) => k === type)?.[1] ?? type;
+// The types a card may get (undefined — a new one): the sellers come from 1C with the first badge scanned in a store and are
+// not made here, a technician stays a technician. RMS checks the same.
+export const typesFor = (p?: Pick<Person, "type" | "onec">) => personTypes.filter(([k]) => (k !== "seller" || p?.type === "seller" || p?.onec) && (!p || (k === "technician") === (p.type === "technician")));
 export type Place = { store_id: string; at: string; now: boolean };
 export type PersonInput = { type: PersonType; name: string; store_id: string; post: string; tab_no: string; phone: string; boss_id: number | null; user_id: number | null; blocked: boolean; region_ids: number[] };
 export type Person = PersonInput & { id: number; onec: boolean; onec_badge: string; badge: string; badge_at: string; printed_at: string; blocked_on: string; places: Place[] };
@@ -62,7 +65,7 @@ export function placeTime(at: string, today: string) {
  const day = at.slice(0, 10), time = at.slice(11, 16);
  return `${day === today ? "сегодня" : day === shiftDay(today, -1) ? "вчера" : `${day.slice(8)}.${day.slice(5, 7)}.${day.slice(0, 4)}`} ${time}`;
 }
-export const emptyPerson = (): PersonInput => ({ type: "seller", name: "", store_id: "", post: "", tab_no: "", phone: "", boss_id: null, user_id: null, blocked: false, region_ids: [] });
+export const emptyPerson = (): PersonInput => ({ type: "warehouse", name: "", store_id: "", post: "", tab_no: "", phone: "", boss_id: null, user_id: null, blocked: false, region_ids: [] });
 export const personInput = ({ type, name, store_id, post, tab_no, phone, boss_id, user_id, blocked, region_ids }: PersonInput): PersonInput => ({ type, name: name.trim(), store_id, post: post.trim(), tab_no: tab_no.trim(), phone: phone.trim(), boss_id, user_id, blocked, region_ids });
 // What is wrong in a card ("" — nothing); the others are the rest of the people.
 export function personError(v: PersonInput, others: Person[]) {

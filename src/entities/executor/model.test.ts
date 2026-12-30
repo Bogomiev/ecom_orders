@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { badgeName, badgeSheets, badgeSvg, code128Path } from "./badge";
-import { emptyPerson, hoursText, inState, lastMonth, needsBadge, periodError, personError, personMatches, placeTime, sortBy, storeTitle, thisMonth, type Person } from "./model";
+import { emptyPerson, hoursText, inState, lastMonth, needsBadge, periodError, personError, personMatches, placeTime, sortBy, storeTitle, thisMonth, typesFor, type Person } from "./model";
 
-const person = (v: Partial<Person>): Person => ({ ...emptyPerson(), id: 1, onec: false, onec_badge: "", badge: "", badge_at: "", printed_at: "", blocked_on: "", places: [], ...v });
+const person = (v: Partial<Person>): Person => ({ ...emptyPerson(), type: "seller", id: 1, onec: false, onec_badge: "", badge: "", badge_at: "", printed_at: "", blocked_on: "", places: [], ...v });
 
 describe("executors", () => {
  it("tells who has no badge", () => {
@@ -13,9 +13,15 @@ describe("executors", () => {
   expect([inState(now, "now"), inState(now, "on"), inState(off, "on"), inState(off, "off"), inState(off, "all"), inState(person({}), "now")]).toEqual([true, true, false, true, true, false]);
  });
  it("checks a card", () => {
-  const ok = { ...emptyPerson(), name: "Иванова Анна", store_id: "s", tab_no: "12" }, others = [person({ id: 2, tab_no: "15", user_id: 9 })];
+  const ok = { ...emptyPerson(), type: "seller" as const, name: "Иванова Анна", store_id: "s", tab_no: "12" }, others = [person({ id: 2, tab_no: "15", user_id: 9 })];
   expect([personError(ok, others), personError({ ...ok, name: " " }, others), personError({ ...ok, store_id: "" }, others), personError({ ...ok, type: "courier", store_id: "" }, others), personError({ ...ok, tab_no: "15 " }, others), personError({ ...ok, user_id: 9 }, others), personError({ ...ok, user_id: 3, boss_id: 3 }, others)])
    .toEqual(["", "Укажите ФИО", "Выберите базовый магазин", "", "Такой табельный номер уже есть", "Этот пользователь уже связан с другим исполнителем", "Руководитель не может быть самим исполнителем"]);
+ });
+ it("makes no sellers by hand", () => {
+  const types = (p?: Person) => typesFor(p).map(([k]) => k);
+  expect(types()).toEqual(["warehouse", "courier", "picker", "technician"]);
+  expect([types(person({ type: "courier" })), types(person({ type: "technician" }))]).toEqual([["warehouse", "courier", "picker"], ["technician"]]);
+  expect([types(person({})), types(person({ type: "courier", onec: true }))].every(v => v[0] === "seller")).toBe(true);
  });
  it("writes the times and the stores", () => {
   expect(["2026-12-29T10:12", "2026-12-28T18:00", "2026-12-01T09:00"].map(v => placeTime(v, "2026-12-29"))).toEqual(["сегодня 10:12", "вчера 18:00", "01.12.2026 09:00"]);

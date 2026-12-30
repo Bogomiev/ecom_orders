@@ -4,11 +4,11 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { badgeSvg, badgeWidth, badgeHeight } from "@/entities/executor/badge";
 import { storeTitle } from "@/entities/executor/model";
 import { callLink } from "@/entities/equipment-request/model";
-import { addStaff, loadSchedule, saveStaff } from "@/entities/schedule/api";
+import { loadSchedule, saveStaff } from "@/entities/schedule/api";
 import { staffCss, staffHtml, staffText } from "@/entities/schedule/forms";
 import {
  absenceNames, applyShifts, change, crewOf, dayLabel, dayNo, daysOf, factOf, factText, indexOf, left, monthEnd, onDuty, palette, planOf, postOf, ruleNames, shiftOf, shiftText, staffError, weekdayNo, weekdaysShort,
- type Absence, type Index, type Plan, type Rule, type Schedule, type ScheduleStaff, type ScheduleStore, type Shift, type StaffInput,
+ type Absence, type Index, type Plan, type Rule, type Schedule, type ScheduleStaff, type Shift, type StaffInput,
 } from "@/entities/schedule/model";
 import { shiftDay } from "@/entities/temperature/model";
 import { printHtml } from "@/shared/lib/print-html";
@@ -78,11 +78,11 @@ function StaffFields({ value: v, busy, onChange }: { value: StaffInput; busy: bo
   <div className="ne2"><label className="rq-f"><span className="rq-lbl">Начало смены</span><input className="eq-inp" type="time" value={v.shift_from} disabled={busy} onChange={e => onChange({ ...v, shift_from: e.target.value })} /></label><label className="rq-f"><span className="rq-lbl">Конец смены</span><input className="eq-inp" type="time" value={v.shift_to} disabled={busy} onChange={e => onChange({ ...v, shift_to: e.target.value })} /></label></div>
   <span className="dim small">Без времени смена идёт по часам магазина.</span></>;
 }
-function Form({ title, value, isNew, yes, onClose, onSubmit, children }: { title: string; value: StaffInput; isNew: boolean; yes: string; onClose: () => void; onSubmit: () => Promise<void>; children: (busy: boolean) => React.ReactNode }) {
+function Form({ title, value, yes, onClose, onSubmit, children }: { title: string; value: StaffInput; yes: string; onClose: () => void; onSubmit: () => Promise<void>; children: (busy: boolean) => React.ReactNode }) {
  const [busy, setBusy] = useState(false), [error, setError] = useState("");
  async function submit(e: FormEvent) {
   e.preventDefault();
-  const wrong = staffError(value, isNew);
+  const wrong = staffError(value);
   if (wrong || busy) { setError(wrong); return; }
   setBusy(true); setError("");
   try { await onSubmit(); } catch (e) { setError((e as Error).message); setBusy(false); }
@@ -90,15 +90,8 @@ function Form({ title, value, isNew, yes, onClose, onSubmit, children }: { title
  return <Dialog ariaLabel={title} className="eq-app eq-dlg" onClose={() => { if (!busy) onClose(); }}><form className="ne" onSubmit={e => void submit(e)}><h3>{title}</h3>{children(busy)}{error && <p role="alert" className="ne-err">{error}</p>}<div className="ne-row"><button type="button" className="eq-btn" disabled={busy} onClick={onClose}>Отмена</button><button type="submit" className="eq-btn pri" disabled={busy}>{yes}</button></div></form></Dialog>;
 }
 function EditRule({ person: p, today, onClose, onSaved }: { person: ScheduleStaff; today: string; onClose: () => void; onSaved: () => void }) {
- const [v, setV] = useState<StaffInput>({ name: p.name, store_id: p.store_id, post: p.post, phone: p.phone, rule: p.rule, rule_from: p.rule_from || today, shift_from: p.shift_from, shift_to: p.shift_to });
- return <Form title={`График: ${p.name}`} value={v} isNew={false} yes="Сохранить" onClose={onClose} onSubmit={async () => { await saveStaff(p.id, { ...v, post: v.post.trim(), phone: v.phone.trim() }); onSaved(); }}>{busy => <><StaffFields value={v} busy={busy} onChange={setV} /><span className="dim small">Прошедшие дни останутся как были. Дни, отмеченные вручную, правило не меняет.</span></>}</Form>;
-}
-export function NewStaff({ stores, store, today, onClose, onAdded }: { stores: ScheduleStore[]; store: string; today: string; onClose: () => void; onAdded: (id: number, name: string) => void }) {
- const [v, setV] = useState<StaffInput>({ name: "", store_id: store, post: "", phone: "", rule: "c", rule_from: shiftDay(today, 1), shift_from: "", shift_to: "" });
- return <Form title="Новый сотрудник" value={v} isNew yes="Добавить" onClose={onClose} onSubmit={async () => { const name = v.name.trim().replace(/\s+/g, " "), { id } = await addStaff({ ...v, name, post: v.post.trim(), phone: v.phone.trim() }); onAdded(id, name); }}>{busy => <>
-  <label className="rq-f"><span className="rq-lbl">ФИО</span><input className="eq-inp" data-autofocus maxLength={200} placeholder="Фамилия Имя" autoComplete="off" value={v.name} disabled={busy} onChange={e => setV({ ...v, name: e.target.value })} /></label>
-  <label className="rq-f"><span className="rq-lbl">Магазин</span><select className="eq-inp" value={v.store_id} disabled={busy} onChange={e => setV({ ...v, store_id: e.target.value })}><option value="">— выберите —</option>{stores.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-  <StaffFields value={v} busy={busy} onChange={setV} /></>}</Form>;
+ const [v, setV] = useState<StaffInput>({ post: p.post, phone: p.phone, rule: p.rule, rule_from: p.rule_from || today, shift_from: p.shift_from, shift_to: p.shift_to });
+ return <Form title={`График: ${p.name}`} value={v} yes="Сохранить" onClose={onClose} onSubmit={async () => { await saveStaff(p.id, { ...v, post: v.post.trim(), phone: v.phone.trim() }); onSaved(); }}>{busy => <><StaffFields value={v} busy={busy} onChange={setV} /><span className="dim small">Прошедшие дни останутся как были. Дни, отмеченные вручную, правило не меняет.</span></>}</Form>;
 }
 
 // The badge of a seller to send to the phone: a picture with the barcode the store scans, the next shifts under it.
