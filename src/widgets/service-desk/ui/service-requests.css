@@ -1,6 +1,12 @@
 /* «Заявки» in «Сервис-деск»: on the styles of the journal of the temperatures. */
 .sr{display:grid;gap:8px;--pc:#c85f0c}
 :root[data-theme="dark"] .sr{--pc:#f0964a}
+/* The title, the number and «+» in a line, the states under them. «+» stands over the tile: a button cannot be inside a button. */
+.sr-top{position:relative}.sr-top>.tt-tile{display:grid;grid-template-columns:36px minmax(0,1fr) auto auto 32px;gap:2px 8px}
+.sr-top .txt{display:contents}.sr-top .ico{grid-row:1/3;margin-right:4px}.sr-top .txt>b{grid-area:1/2;line-height:32px}.sr-top .txt>small{grid-area:2/2/3/-1}
+.sr-top .sr-n{grid-area:1/3}.sr-top .sr-ch{grid-area:1/4;padding:0 2px}
+.sr-add{position:absolute;right:12px;top:12px;width:32px;height:32px;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--muted);font-size:18px;font-weight:800;line-height:1;cursor:pointer}
+.sr-add:hover{border-color:var(--pc);color:var(--pc)}.sr-add:focus-visible{outline:2px solid var(--pc);outline-offset:1px}
 .sr-list{display:grid;gap:8px;padding-left:12px;border-left:2px solid var(--line)}
 .sr-list .tt-tile{gap:10px;padding:10px 12px}.sr-list .ico{display:none}
 .sr-n{min-width:24px;height:24px;padding:0 7px;border-radius:999px;display:grid;place-items:center;background:var(--pc);color:var(--on);font-size:12.5px;font-weight:700}

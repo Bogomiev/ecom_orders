@@ -6,7 +6,7 @@ import {
   ConfirmOrderItemAction,
   type Order
 } from "@/entities/order";
-import { getStoredCurrentSeller } from "@/entities/seller";
+import { getStoredCurrentSeller, sellerProblem } from "@/entities/seller";
 import type { PageNotificationTone } from "@/shared/ui/page-notification";
 import {
   cancelOrder,
@@ -30,13 +30,10 @@ type Options = {
 
 export function requireCurrentSeller(notify: Notify) {
   const currentSeller = getStoredCurrentSeller();
-  if (currentSeller !== null) return currentSeller;
+  const problem = sellerProblem(currentSeller);
+  if (!problem) return currentSeller;
 
-  notify(
-    "Не выбран продавец!",
-    "Нажмите на кнопку выбора продавца и отсканируйте штрихкод на бейдже.",
-    "error"
-  );
+  notify(problem.title, problem.text, "error");
   return null;
 }
 

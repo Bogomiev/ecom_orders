@@ -24,7 +24,7 @@
 .tt-tile .un{display:flex;flex-wrap:wrap;align-items:center;gap:2px 7px;font-size:12.5px;margin-top:2px}
 .tt-tile em{font-style:normal;font-weight:700;white-space:nowrap}.tt-tile em.warn{color:var(--warn)}.tt-tile em.crit{color:var(--crit)}.tt-tile em.aft{color:var(--good)}
 .tt-tile .due{text-align:right;white-space:nowrap}.tt-tile .due b{font-size:15px;font-variant-numeric:tabular-nums}.tt-tile.late .due b{color:var(--crit)}
-.tt-pill{border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600;white-space:nowrap}.tt-pill.g{background:var(--good-soft);color:var(--good)}.tt-pill.c{background:var(--panel);color:var(--crit)}
+.tt-pill{border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600;white-space:nowrap}.tt-pill.g{background:var(--good-soft);color:var(--good)}
 .tt-msg{margin:0;font-size:13px;color:var(--good);font-weight:600}
 /* the window */
 /* The window is at the top: it does not move while the hints appear. */

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useOrderHistoryDays } from "@/entities/order";
 import type { Product } from "@/entities/product";
-import { getStoredCurrentSeller } from "@/entities/seller";
+import { getStoredCurrentSeller, sellerProblem } from "@/entities/seller";
 import { usePageNotifications } from "@/shared/lib/use-page-notifications";
 import { LoadingDots } from "@/shared/ui/loading-dots";
 import { PageNotificationStack } from "@/shared/ui/page-notification";
@@ -159,7 +159,8 @@ export function ReturnRequests({ storeId }: { storeId?: string }) {
     if (!draft || !storeId || statusCheck !== "confirmed" || !canSave) return;
     void run("Сохранение заявки", async () => {
       const seller = getStoredCurrentSeller();
-      if (!seller) throw new Error("Выберите продавца и отсканируйте штрихкод на бейдже");
+      const problem = sellerProblem(seller);
+      if (!seller || problem) throw new Error(problem?.text);
       const result = await saveReturnRequest(storeId, draft.id, draft.existing, seller.userId, items);
       setDraft(null);
       setRevision((value) => value + 1);

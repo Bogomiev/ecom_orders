@@ -41,9 +41,9 @@ export function SellerBarcodeModal({
     let shouldRestoreFocus = false;
 
     try {
-      const seller = await findSellerByBarcode(normalizedBarcode);
+      const { seller, refused } = await findSellerByBarcode(normalizedBarcode);
       if (seller === null) {
-        setError("Продавец с таким штрихкодом не найден");
+        setError(refused || "Продавец с таким штрихкодом не найден");
         shouldRestoreFocus = true;
         return;
       }

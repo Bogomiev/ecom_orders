@@ -16,7 +16,7 @@ export function labelPayload(id: number) { return `EQ-${id}`; }
 
 const esc = (v: string) => v.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 // A line of text; a line wider than max (by an estimate of the glyph width) is squeezed to fit.
-function text(x: number, y: number, size: number, value: string, max: number, o: { bold?: boolean; color?: string; middle?: boolean } = {}) {
+export function text(x: number, y: number, size: number, value: string, max: number, o: { bold?: boolean; color?: string; middle?: boolean } = {}) {
  const width = value.length * size * (o.bold ? 0.6 : 0.55);
  const fit = width > max ? ` textLength="${max}" lengthAdjust="spacingAndGlyphs"` : "";
  return `<text x="${x}" y="${y}" font-size="${size}"${o.bold ? ' font-weight="700"' : ""}${o.middle ? ' text-anchor="middle"' : ""} fill="${o.color ?? "#000"}"${fit}>${esc(value)}</text>`;

@@ -38,7 +38,10 @@ describe("equipment types", () => {
  });
  it("builds the input from the editor form", () => {
   const draft = typeDraft(type({}));
-  expect(typeInput({ ...draft, name: " Новый ", code: " Ш ", groups: [2], mode: { ...draft.mode, set: "1,5", alarm_lo: "" } }, [type({})], null)).toEqual({ input: { name: "Новый", kind: "trade", class: "cool", mode: { set: 1.5, lo: 0, hi: 4, alarm_lo: null, alarm_hi: 6, delay: 30 }, code: "Ш", color: "teal", frames: 2, hint: "", group_ids: [2], icon_group_id: null } });
+  expect(typeInput({ ...draft, name: " Новый ", code: " Ш ", groups: [2], mode: { ...draft.mode, set: "1,5", alarm_lo: "" } }, [type({})], null)).toEqual({ input: { name: "Новый", kind: "trade", class: "cool", mode: { set: 1.5, lo: 0, hi: 4, alarm_lo: null, alarm_hi: 6, delay: 30 }, code: "Ш", color: "teal", frames: 2, hint: "", orient: "", dist_from: null, dist_to: null, group_ids: [2], icon_group_id: null } });
+  expect(typeInput({ ...draft, orient: "v", from: "1,5", to: "2" }, [], null)).toMatchObject({ input: { orient: "v", dist_from: 1.5, dist_to: 2 } });
+  expect(typeInput({ ...draft, from: "3", to: "2" }, [], null)).toHaveProperty("error");
+  expect(typeDraft(type({ orient: "h", dist_from: 2.5, dist_to: 3 }), [])).toMatchObject({ orient: "h", from: "2,5", to: "3" });
   // Equipment of another class has no temperature mode and no storage groups.
   const furniture = changeKind({ ...draft, groups: [1] }, "furniture");
   expect(typeInput({ ...furniture, name: "Стол" }, [], null)).toMatchObject({ input: { kind: "furniture", class: "none", mode: null, group_ids: [] } });

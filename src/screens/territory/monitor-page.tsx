@@ -14,6 +14,8 @@ import { Dialog } from "@/shared/ui/dialog";
 import { ManagerShell } from "../admin/manager-shell";
 import { Help } from "../equipment/equipment-ui";
 import { StoreCardFields } from "../admin/store-card-fields";
+import { PhotoReports } from "./photo-reports";
+import { Schedules } from "./schedules";
 import "./monitor.css";
 
 // «Мониторинг магазинов» of «АРМ ТУ» (from the «АРМ территориального управляющего» prototype): how the stores work now —
@@ -23,7 +25,9 @@ import "./monitor.css";
 // RMS has: no incidents with their states, schedules of the sellers or link with the cash desks yet. For the admins and the
 // roles given «АРМ ТУ».
 export function MonitorPage() {
- const tasks = useSearchParams().get("section") === "tasks";
+ const section = useSearchParams().get("section"), tasks = section === "tasks";
+ if (section === "schedules") return <ManagerShell active="schedules" title="Графики и табели">{() => <Schedules />}</ManagerShell>;
+ if (section === "photo") return <ManagerShell active="photoReports" title="Фотоотчёты">{() => <PhotoReports />}</ManagerShell>;
  return <ManagerShell active={tasks ? "storeTasks" : "monitor"} title={tasks ? "Задания магазинов" : "Мониторинг магазинов"}>{() => <Monitor section={tasks ? "tasks" : "monitor"} />}</ManagerShell>;
 }
 

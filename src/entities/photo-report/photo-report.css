@@ -1,0 +1,6 @@
+/* The marks of the photo reports, for the office and the store. */
+.ph-ic{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ph-spec{display:inline-flex;flex-wrap:wrap;gap:3px 12px;align-items:center;font-size:12.5px;color:var(--muted)}
+.ph-spec:empty{display:none}
+.ph-spec span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.ph-spec .ph-ic{width:16px;height:16px}

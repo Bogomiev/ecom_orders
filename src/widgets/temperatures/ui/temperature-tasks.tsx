@@ -38,7 +38,7 @@ export function TemperatureTasks({ storeID, onCount }: { storeID: string; onCoun
   return <button key={name} type="button" className={`tt tt-tile${done ? "" : late ? " act late" : " act"}`} onClick={() => setOpened({ slot: name })}>
    <span className="ico"><Glyph name="journal" /></span>
    <span className="txt"><b>Журнал температур</b><small>{slotTitles[name]} · {done ? `сдан в ${clock(s.at)}` : late ? `срок был до ${s.due}` : `до ${s.due}`}</small></span>
-   {done ? <span className="tt-pill g">Выполнено</span> : late && <span className="tt-pill c">Просрочено</span>}</button>;
+   {done ? <span className="tt-pill g">Выполнено</span> : null}</button>;
  };
  const brokenTile = (u: TemperatureUnit) => <button key={u.id} type="button" className="tt tt-tile" onClick={() => setOpened({ unit: u.id })}>
   <span className="ico"><Glyph name="thermometer" /></span>

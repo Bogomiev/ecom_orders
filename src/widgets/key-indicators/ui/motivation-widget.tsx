@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { loadMotivationCards } from "@/entities/motivation/api";
-import { byEarn, period, rub, sameSeller, type MotCard, type MotCards } from "@/entities/motivation/model";
+import { byEarn, rub, sameSeller, shortDate, type MotCard, type MotCards } from "@/entities/motivation/model";
 import { AwardIcon, MotCardView, MotDetailsBody, MotFileView } from "@/entities/motivation/ui";
 import { useCurrentSeller } from "@/entities/seller";
 import { Dialog } from "@/shared/ui/dialog";
@@ -52,19 +52,20 @@ export function MotivationWidget({ storeId }: { storeId: string }) {
  </div>;
 }
 
-function Head({ card, sub, onClose }: { card: MotCard; sub: string; onClose: () => void }) {
+const days = (card: MotCard) => `${shortDate(card.from)} – ${shortDate(card.to)}`;
+function Head({ title, sub, onClose }: { title: string; sub: string; onClose: () => void }) {
  return <div className="sw-rt-head">
   <div className="sw-rt-ic" aria-hidden="true"><AwardIcon /></div>
-  <div className="sw-rt-tt" id="mwd-title">{card.name}<small>{sub}</small></div>
+  <div className="sw-rt-tt" id="mwd-title">{title}<small>{sub}</small></div>
   <button type="button" className="sw-rt-x" aria-label="Закрыть" onClick={onClose}>×</button>
  </div>;
 }
 
-// «Подробнее»: the conditions of the action for this store.
+// «Подробнее»: the conditions of the action for this store, in the colours of the dashboard.
 function DetailsDialog({ card, onClose }: { card: MotCard; onClose: () => void }) {
- return <Dialog ariaLabelledBy="mwd-title" onClose={onClose} className="sw-rt mwd">
-  <Head card={card} sub={`${period(card.from, card.to)}${card.group ? ` · группа «${card.group}»` : ""}`} onClose={onClose} />
-  <div className="sw-rt-body mwd-body"><MotDetailsBody card={card} /></div>
+ return <Dialog ariaLabelledBy="mwd-title" onClose={onClose} className="mwd">
+  <Head title={card.name} sub={`${days(card)}${card.group ? ` · группа «${card.group}»` : ""}`} onClose={onClose} />
+  <div className="mwd-body"><MotDetailsBody card={card} /></div>
  </Dialog>;
 }
 
@@ -77,9 +78,8 @@ function ResultsDialog({ card, seller, onClose }: { card: MotCard; seller: strin
  const list = top ? rows.slice(0, 10) : rows;
  const me = rows.findIndex(v => sameSeller(v.seller, seller));
  const max = rows[0]?.earn || 1;
- const listRef = useRef<HTMLDivElement>(null);
  return <Dialog ariaLabelledBy="mwd-title" onClose={onClose} className="sw-rt">
-  <Head card={card} sub={`Итоги · ${period(card.from, card.to)}`} onClose={onClose} />
+  <Head title={`Итоги · ${card.name}`} sub={`${r?.mode === "file" ? "" : "Лучшие продавцы · "}${days(card)}`} onClose={onClose} />
   <div className="sw-rt-body">
    {!r ? <p className="sw-rt-empty">Итогов пока нет.</p>
     : r.mode === "file" ? r.file ? <div className="mwd-file"><MotFileView file={r.file} /></div> : <p className="sw-rt-empty">Итогов пока нет.</p>
@@ -89,10 +89,9 @@ function ResultsDialog({ card, seller, onClose }: { card: MotCard; seller: strin
       <div className="sw-rt-names">{[1, 0, 2].map(i => { const v = rows[i]; return <div key={i} className={`sw-rt-nm p${i + 1}`}>
        <div className="pl">{i + 1} место</div><div className="who">{v?.seller ?? "—"}</div><div className="pc">{v ? `+${rub(v.earn)} ₽` : ""}</div><div className="where">{v?.store ?? ""}</div></div>; })}</div>
      </div>}
-     {me >= 0 && <button type="button" className="sw-rt-mine" onClick={() => listRef.current?.querySelector(".me")?.scrollIntoView({ block: "center", behavior: "smooth" })}>
-      Вы — <b>{me + 1} место</b> из {rows.length}, доплата {rub(rows[me].earn)} ₽{(!top || me < 10) && <> <u>Показать в списке</u></>}</button>}
+     {me >= 0 && <div className="sw-rt-mine mwd-mine">Вы — <b>{me + 1} место</b> из {rows.length}, доплата {rub(rows[me].earn)} ₽</div>}
      {top && <div className="sw-rt-count">Топ-10 продавцов из {rows.length}</div>}
-     <div className="sw-rt-list" ref={listRef}>{list.map((v, i) => { const mine = i === me; return <div key={i} className={`sw-rt-row${mine ? " me" : ""}`}>
+     <div className="sw-rt-list">{list.map((v, i) => { const mine = i === me; return <div key={i} className={`sw-rt-row${mine ? " me" : ""}`}>
       <span className={`sw-rt-rk${i < 3 ? ` g${i + 1}` : ""}`}>{i + 1}</span>
       <span className="sw-rt-main"><span className="sw-rt-n">{v.seller}{mine && <span className="sw-rt-you">вы</span>}</span><span className="sw-rt-bar"><i style={{ width: `${Math.max(3, v.earn / max * 100).toFixed(1)}%` }} /></span></span>
       <span className="sw-rt-val"><b>+{rub(v.earn)} ₽</b><small>{v.store}</small></span>
