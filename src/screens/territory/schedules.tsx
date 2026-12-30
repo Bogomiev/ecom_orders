@@ -8,7 +8,7 @@ import {
 } from "@/entities/schedule/model";
 import { shiftDay } from "@/entities/temperature/model";
 import { Help } from "../equipment/equipment-ui";
-import { NewStaff, StaffCard } from "./schedule-staff";
+import { StaffCard } from "./schedule-staff";
 import { useStoreScope } from "./store-scope";
 import { Timesheet } from "./timesheet";
 import "./schedules.css";
@@ -31,7 +31,7 @@ export function Schedules() {
  const [data, setData] = useState<Schedule | null>(null), [error, setError] = useState(""), [version, setVersion] = useState(0), [toast, setToast] = useState("");
  const [shut, setShutState] = useState<string[]>(() => read(shutKey, [])), setShut = (v: string[]) => { setShutState(v); keep(shutKey, v); };
  const [gapsOnly, setGapsOnly] = useState(false), [store, setStore] = useState(""), [day, setDay] = useState("");
- const [opened, setOpened] = useState<{ id: number; month: string } | null>(null), [adding, setAdding] = useState<string | null>(null);
+ const [opened, setOpened] = useState<{ id: number; month: string } | null>(null);
  const sheet = mode === "fact" ? periodDays(month, half) : null;
  const from = sheet ? sheet[0] : narrow ? `${month}-01` : week, to = sheet ? sheet[sheet.length - 1] : narrow ? monthEnd(month) : shiftDay(week, 6);
  useEffect(() => {
@@ -72,10 +72,9 @@ export function Schedules() {
   {ix && <div className={`sc-body${stale ? " old" : ""}`} aria-busy={stale}>
    {mode === "fact" ? <Timesheet ix={ix} stores={shown} empty={empty} narrow={narrow} month={month} half={half} picked={picked} shut={shut} stale={stale} onMonth={setMonth} onHalf={setHalf} onPick={setStore} onShut={setShut} onOpen={open} onReload={reload} onToast={setToast} />
     : !shown.length ? <p className="eq-card eq-empty">{empty}</p>
-    : narrow ? <Month ix={ix} stores={shown} store={picked} month={month} day={day} onMonth={m => { setMonth(m); setDay(""); }} onStore={id => { setStore(id); setDay(""); }} onDay={setDay} onToggle={toggle} onOpen={open} onAdd={() => setAdding(picked.id)} />
-    : <Week ix={ix} stores={shown} week={week} current={weekStart(ix.today)} shut={shut} gapsOnly={gapsOnly} onWeek={setWeek} onShut={setShut} onGaps={setGapsOnly} onToggle={toggle} onOpen={open} onAdd={() => setAdding("")} />}</div>}
+    : narrow ? <Month ix={ix} stores={shown} store={picked} month={month} day={day} onMonth={m => { setMonth(m); setDay(""); }} onStore={id => { setStore(id); setDay(""); }} onDay={setDay} onToggle={toggle} onOpen={open} />
+    : <Week ix={ix} stores={shown} week={week} current={weekStart(ix.today)} shut={shut} gapsOnly={gapsOnly} onWeek={setWeek} onShut={setShut} onGaps={setGapsOnly} onToggle={toggle} onOpen={open} />}</div>}
   {opened && data && <StaffCard key={opened.id} id={opened.id} month={opened.month} version={version} narrow={narrow} onClose={() => setOpened(null)} onSave={save} onReload={reload} onToast={setToast} />}
-  {adding !== null && data && <NewStaff stores={data.stores} store={adding} today={today} onClose={() => setAdding(null)} onAdded={(id, name) => { setAdding(null); reload(); setToast(`${name}: сотрудник добавлен`); setOpened({ id, month: monthOf(today) }); }} />}
   {toast && <div className="sc-toast" role="status">{toast}</div>}
  </>;
 }
@@ -90,13 +89,13 @@ export function StoreCell({ store, note, shut, onToggle }: { store: ScheduleStor
 }
 export const flip = (list: string[], id: string) => list.includes(id) ? list.filter(v => v !== id) : [...list, id];
 
-type Edit = { onToggle: (p: ScheduleStaff, day: string, at: string) => void; onOpen: (p: ScheduleStaff) => void; onAdd: () => void };
-function Week({ ix, stores, week, current, shut, gapsOnly, onWeek, onShut, onGaps, onToggle, onOpen, onAdd }: Edit & { ix: Index; stores: ScheduleStore[]; week: string; current: string; shut: string[]; gapsOnly: boolean; onWeek: (v: string) => void; onShut: (v: string[]) => void; onGaps: (v: boolean) => void }) {
+type Edit = { onToggle: (p: ScheduleStaff, day: string, at: string) => void; onOpen: (p: ScheduleStaff) => void };
+function Week({ ix, stores, week, current, shut, gapsOnly, onWeek, onShut, onGaps, onToggle, onOpen }: Edit & { ix: Index; stores: ScheduleStore[]; week: string; current: string; shut: string[]; gapsOnly: boolean; onWeek: (v: string) => void; onShut: (v: string[]) => void; onGaps: (v: boolean) => void }) {
  const days = daysOf(week, shiftDay(week, 6)), gaps = new Map(stores.map(s => [s.id, gapsOf(ix, s.id, days).length])), total = [...gaps.values()].reduce((a, b) => a + b, 0), only = gapsOnly && total > 0;
  const allShut = stores.every(s => shut.includes(s.id)), td = (d: string) => d === ix.today ? "td" : undefined, name = (id: string) => ix.stores.get(id)?.name ?? "закрытый магазин";
  return <>
   <div className="sc-bar"><div className="sc-nav"><button type="button" className="eq-btn" aria-label="Предыдущая неделя" onClick={() => onWeek(shiftDay(week, -7))}>‹</button><b>{weekTitle(week)}</b><button type="button" className="eq-btn" aria-label="Следующая неделя" onClick={() => onWeek(shiftDay(week, 7))}>›</button>{week !== current && <button type="button" className="eq-btn ghost" onClick={() => onWeek(current)}>Текущая неделя</button>}</div>
-   <button type="button" className="eq-btn" onClick={() => onShut(allShut ? [] : [...new Set([...shut, ...stores.map(s => s.id)])])}>{allShut ? "Развернуть все" : "Свернуть все"}</button><button type="button" className="eq-btn pri" onClick={onAdd}>+ Новый сотрудник</button><span className="sp" />
+   <button type="button" className="eq-btn" onClick={() => onShut(allShut ? [] : [...new Set([...shut, ...stores.map(s => s.id)])])}>{allShut ? "Развернуть все" : "Свернуть все"}</button><span className="sp" />
    {total ? <button type="button" className={`sc-flag${only ? " on" : ""}`} aria-pressed={only} title={only ? "Показать все магазины" : "Показать только магазины с днями без сотрудника"} onClick={() => onGaps(!gapsOnly)}>Дней без сотрудника: {total}{only ? " · показать все" : ""}</button> : <span className="eq-chip g">Все дни закрыты сменами</span>}</div>
   <div className="eq-card eq-tw"><table className="sch"><colgroup><col style={{ width: 230 }} />{days.map(d => <col key={d} />)}<col style={{ width: 56 }} /></colgroup>
    <thead><tr><th className="sc-n">Магазин / сотрудник</th>{days.map(d => <th key={d} className={`${td(d) ?? ""}${isWeekend(d) ? " we" : ""}`}><b>{weekdaysShort[weekdayNo(d)]}</b><small>{dayNo(d)}</small></th>)}<th>Смен</th></tr></thead>
@@ -109,15 +108,15 @@ function Week({ ix, stores, week, current, shut, gapsOnly, onWeek, onShut, onGap
        const say = here ? `выход ${shiftText(shift)} — нажмите, чтобы снять смену` : plan.at ? `работает в «${name(plan.at)}» — нажмите, чтобы поставить смену сюда` : `${a ? a[0].toLowerCase() : "выходной"} — нажмите, чтобы поставить смену`;
        return <td key={d} className={td(d)}><button type="button" disabled={gone} className={`sc-cell${here ? " on" : plan.at ? " away" : a ? ` a-${plan.absence}` : guest ? " gst" : ""}`} style={here ? { background: color } : undefined} title={gone ? "Исполнитель заблокирован" : `${p.name}, ${dayLabel(d)}: ${say}`} aria-label={`${p.name}, ${dayLabel(d)}: ${say}`} onClick={() => onToggle(p, d, s.id)}>{here ? shiftShort(shift) : plan.at ? `→ ${name(plan.at)}` : a ? a[2] : ""}</button></td>; })}
       <td className="num sc-c">{days.filter(d => planOf(ix, p, d).at === s.id).length}</td></tr>)}
-     {!hidden && !crew.length && <tr className="sc-p"><td className="sc-none" colSpan={9}>Сотрудников нет: они появятся после первого входа по бейджу, или добавьте вручную.</td></tr>}</tbody>;
+     {!hidden && !crew.length && <tr className="sc-p"><td className="sc-none" colSpan={9}>Сотрудников нет: они появятся после первого входа по бейджу.</td></tr>}</tbody>;
    })}</table></div></>;
 }
 
 // The month of one store on a phone: the color of a day — of those who come out; a day pressed opens who does.
-function Month({ ix, stores, store, month, day, onMonth, onStore, onDay, onToggle, onOpen, onAdd }: Edit & { ix: Index; stores: ScheduleStore[]; store: ScheduleStore; month: string; day: string; onMonth: (m: string) => void; onStore: (id: string) => void; onDay: (d: string) => void }) {
+function Month({ ix, stores, store, month, day, onMonth, onStore, onDay, onToggle, onOpen }: Edit & { ix: Index; stores: ScheduleStore[]; store: ScheduleStore; month: string; day: string; onMonth: (m: string) => void; onStore: (id: string) => void; onDay: (d: string) => void }) {
  const days = daysOf(ix.data.from, ix.data.to), crew = crewOf(ix, store.id, days), gaps = gapsOf(ix, store.id, days).length, name = (id: string) => ix.stores.get(id)?.name ?? "закрытый магазин";
  return <>
-  <div className="sc-top"><select className="eq-inp" aria-label="Магазин" value={store.id} onChange={e => onStore(e.target.value)}>{stores.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select><button type="button" className="eq-btn pri" onClick={onAdd}>+ Новый</button></div>
+  <div className="sc-top"><select className="eq-inp" aria-label="Магазин" value={store.id} onChange={e => onStore(e.target.value)}>{stores.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
   <div className="eq-card sc-month"><MonthNav month={month} onMonth={onMonth} /><div className="cal7">{weekdaysShort.map(w => <span key={w} className="dw">{w}</span>)}{Array.from({ length: weekdayNo(days[0]) }, (_, i) => <span key={i} />)}
    {days.map(d => { const list = onDuty(ix, store.id, d, crew), gap = isGap(ix, store.id, d, crew); return <button key={d} type="button" className={`cd${gap ? " gap" : list.length ? "" : " off"}${d === ix.today ? " td" : ""}${d === day ? " sel" : ""}`} style={list.length ? fill(list) : undefined} aria-label={`${dayLabel(d)}: ${list.length ? list.map(c => c.p.name).join(", ") : gap ? "никто не выходит" : "магазин закрыт"}`} onClick={() => onDay(d === day ? "" : d)}><b>{dayNo(d)}</b>{gap && <i>!</i>}</button>; })}</div>
    {gaps > 0 && <p className="sc-warn">Дней без сотрудника: {gaps}</p>}</div>

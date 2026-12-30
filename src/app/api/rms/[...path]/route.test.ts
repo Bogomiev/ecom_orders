@@ -201,7 +201,7 @@ it.each<[Method, string]>([["POST", "supplies/setup"], ["GET", "supplies/items"]
   expect(proxyRMS).not.toHaveBeenCalled();
 });
 it.each<[Method, string, string?]>([
-  ["GET", "schedules?from=2026-12-14&to=2026-12-20", "schedules/?from=2026-12-14&to=2026-12-20"], ["PUT", "schedules/shifts"], ["PUT", "schedules/timesheets"], ["POST", "schedules/people"], ["PUT", "schedules/people/7"],
+  ["GET", "schedules?from=2026-12-14&to=2026-12-20", "schedules/?from=2026-12-14&to=2026-12-20"], ["PUT", "schedules/shifts"], ["PUT", "schedules/timesheets"], ["PUT", "schedules/people/7"],
   ["POST", "schedules/exports"], ["DELETE", "schedules/timesheets/7/2026-12-14"],
   ["GET", "photo_reports?day=2026-12-14", "photo_reports/?day=2026-12-14"], ["GET", "photo_reports/store?store_id=s"], ["GET", "photo_reports/config"], ["GET", "photo_reports/7"], ["PUT", "photo_reports/7/check"],
   ["PUT", "photo_reports/7/skip"], ["PUT", "photo_reports/7/late"], ["POST", "photo_reports/7/send"], ["DELETE", "photo_reports/7/photos/11111111-1111-1111-1111-111111111111"], ["PUT", "photo_reports/config/stores"],
@@ -213,7 +213,7 @@ it.each<[Method, string, string?]>([
   expect((await call(method, path)).status).toBe(200);
   expect(proxyRMS).toHaveBeenCalledWith(expect.any(Request), `/${target}`);
 });
-it.each<[Method, string]>([["POST", "schedules"], ["GET", "schedules/people"], ["DELETE", "schedules/timesheets/7"], ["DELETE", "photo_reports/7"], ["DELETE", "photo_reports/7/photos/3"], ["GET", "photo_reports/photos/3/content"],
+it.each<[Method, string]>([["POST", "schedules"], ["GET", "schedules/people"], ["POST", "schedules/people"], ["DELETE", "schedules/timesheets/7"], ["DELETE", "photo_reports/7"], ["DELETE", "photo_reports/7/photos/3"], ["GET", "photo_reports/photos/3/content"],
   ["PUT", "photo_reports/config"]])("does not proxy %s %s", async (method, path) => {
   expect((await call(method, path)).status).toBe(404);
   expect(proxyRMS).not.toHaveBeenCalled();

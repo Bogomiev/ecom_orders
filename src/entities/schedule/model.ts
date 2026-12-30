@@ -16,7 +16,7 @@ export type Mark = { executor_id: number; day: string; store_id: string; in: str
 export type DayEdit = { executor_id: number; day: string; code: Code; hours: number; comment: string; user: string; at: string };
 export type Exported = { store_id: string; from: string; to: string; sig: string; user: string; at: string };
 export type Schedule = { now: string; from: string; to: string; stores: ScheduleStore[]; people: ScheduleStaff[]; shifts: Shift[]; marks: Mark[]; days: DayEdit[]; exports: Exported[] };
-export type StaffInput = { name: string; store_id: string; post: string; phone: string; rule: Rule; rule_from: string; shift_from: string; shift_to: string };
+export type StaffInput = { post: string; phone: string; rule: Rule; rule_from: string; shift_from: string; shift_to: string };
 
 export const palette = ["#2F7FD0", "#E07B39", "#2E9E6A", "#9A55C9", "#C23B6E", "#5A6B12"];
 export const absenceNames: Record<Exclude<Absence, "">, [string, string, string]> = { vacation: ["Отпуск", "О", "отп."], sick: ["Больничный", "Б", "бол."], trip: ["Командировка", "К", "ком."] };
@@ -205,9 +205,7 @@ export function editError(code: Code, hours: number, comment: string) {
  if (code === "Я" && !(hours > 0 && hours <= 24)) return "Укажите часы: от 0,5 до 24";
  return code === "НН" && !comment.trim() ? "Для кода НН напишите, почему причина не выяснена" : "";
 }
-export function staffError(v: StaffInput, isNew: boolean) {
- if (isNew && v.name.trim().split(/\s+/).length < 2) return "Укажите фамилию и имя";
- if (isNew && !v.store_id) return "Выберите магазин";
+export function staffError(v: StaffInput) {
  if (v.rule !== "man" && !v.rule_from) return "Укажите первую смену";
  if (Boolean(v.shift_from) !== Boolean(v.shift_to)) return "Укажите начало и конец смены";
  return v.shift_from && v.shift_from >= v.shift_to ? "Смена должна заканчиваться позже, чем начинается" : "";

@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { deletePerson, executorCredentials, reissueBadge, savePerson } from "@/entities/executor/api";
 import { badgeSvg } from "@/entities/executor/badge";
-import { emptyPerson, inNow, maxBadgeLength, personCode, personError, personInput, personTypes, placeTime, storeTitle, typeName, type People, type Person, type PersonInput, type PersonType } from "@/entities/executor/model";
+import { emptyPerson, inNow, maxBadgeLength, personCode, personError, personInput, placeTime, storeTitle, typeName, typesFor, type People, type Person, type PersonInput, type PersonType } from "@/entities/executor/model";
 import { normalizeSellerBarcode } from "@/entities/seller";
 import { credentialsText } from "./user-credentials";
 
@@ -54,7 +54,7 @@ export function ExecutorCard({ data, person: p, error: outer, onClose, onSaved, 
   <form id="ex-form" className="eq-card" onSubmit={e => { e.preventDefault(); if (dirty && !wrong) void save(); }}><h2 className="ex-h">Исполнитель</h2><div className="ex-form">
    <div className="rq-f ex-w"><span className="rq-lbl">Статус</span><div className="eq-seg ex-status" role="radiogroup" aria-label="Статус">{([[false, "Работает"], [true, "Заблокирован"]] as const).map(([v, l]) => <button key={l} type="button" role="radio" aria-checked={draft.blocked === v} className={draft.blocked === v ? "on" : ""} disabled={busy || !p} onClick={() => set({ blocked: v })}>{l}</button>)}</div>{p?.blocked && p.blocked_on && <span className="dim small">с {dayText(p.blocked_on)}</span>}</div>
    {field("ФИО", <input className="eq-inp" maxLength={200} autoComplete="off" value={draft.name} disabled={busy} onChange={e => set({ name: e.target.value })} />, p && draft.type === "picker" ? "Собранные заявки считаются по имени: после смены прошлые останутся под старым." : undefined)}
-   {field("Тип исполнителя", <select className="eq-inp" value={draft.type} disabled={busy || p?.type === "technician"} onChange={e => set({ type: e.target.value as PersonType, user_id: null, region_ids: [] })}>{personTypes.filter(([k]) => !p || (k === "technician") === (p.type === "technician")).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>)}
+   {field("Тип исполнителя", <select className="eq-inp" value={draft.type} disabled={busy || p?.type === "technician"} onChange={e => set({ type: e.target.value as PersonType, user_id: null, region_ids: [] })}>{typesFor(p).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>, p ? undefined : "Продавцов здесь не создают: они появляются сами после первого входа в магазине по бейджу из 1С.")}
    {field("Базовый магазин", <select className="eq-inp" value={draft.store_id} disabled={busy} onChange={e => set({ store_id: e.target.value })}><option value="">— не выбран —</option>{draft.store_id && !stores.has(draft.store_id) && <option value={draft.store_id}>закрытый магазин</option>}{data.stores.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select>)}
    {technician ? field("Пользователь системы", <input className="eq-inp" readOnly value={p?.user_id ? personOption(p.user_id) : "создаётся вместе с мастером"} />)
     : field("Пользователь системы", <select className="eq-inp" value={draft.user_id ?? ""} disabled={busy} onChange={e => set({ user_id: Number(e.target.value) || null })}><option value="">— нет, только исполнитель —</option>{data.users.map(u => <option key={u.id} value={u.id} disabled={linked.has(u.id)}>{personOption(u.id)}{linked.has(u.id) ? " (уже исполнитель)" : ""}</option>)}</select>)}

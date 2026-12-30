@@ -58,7 +58,7 @@ const supplyPhoto = /^supplies\/items\/[1-9]\d*\/photo$/;
 // A seller of a store comes in or out (the site of the store); the favourite stores of the user («АРМ ТУ»).
 const territoryRoutes: [RegExp, string[]][] = [[/^sellers\/(events|activity|check|admin)$/, ["POST"]], [/^favorite_stores$/, ["GET", "PUT"]],
   // «Графики и табели»: the shifts, the people and the timesheets of the stores.
-  [/^schedules$/, ["GET"]], [/^schedules\/(shifts|timesheets)$/, ["PUT"]], [/^schedules\/(people|exports)$/, ["POST"]], [/^schedules\/people\/[1-9]\d*$/, ["PUT"]], [/^schedules\/timesheets\/[1-9]\d*\/\d{4}-\d\d-\d\d$/, ["DELETE"]],
+  [/^schedules$/, ["GET"]], [/^schedules\/(shifts|timesheets)$/, ["PUT"]], [/^schedules\/exports$/, ["POST"]], [/^schedules\/people\/[1-9]\d*$/, ["PUT"]], [/^schedules\/timesheets\/[1-9]\d*\/\d{4}-\d\d-\d\d$/, ["DELETE"]],
   // The photo reports: of a store (any signed-in user) and their check by the territorial manager; the pictures have a branch
   // of their own.
   [/^photo_reports(\/(store|config))?$/, ["GET"]], [/^photo_reports\/[1-9]\d*$/, ["GET"]], [/^photo_reports\/[1-9]\d*\/(check|skip|late)$/, ["PUT"]], [/^photo_reports\/[1-9]\d*\/(photos|send)$/, ["POST"]],
