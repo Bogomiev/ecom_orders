@@ -50,10 +50,19 @@ const temperatureRoutes: [RegExp, string[]][] = [[/^temperatures$/, ["GET"]], [/
 const equipmentRequestRoutes: [RegExp, string[]][] = [[/^equipment_requests$/, ["GET"]], [/^equipment_requests\/[1-9]\d*$/, ["GET"]], [/^equipment_requests\/[1-9]\d*\/assign$/, ["PUT"]],
   [/^equipment_requests\/contractors$/, ["POST"]], [/^equipment_requests\/contractors\/[1-9]\d*$/, ["PUT"]], [/^equipment_requests\/(store|service)$/, ["GET"]],
   [/^equipment_requests\/service\/[1-9]\d*$/, ["GET", "PUT"]], [/^equipment_requests\/service\/units\/[1-9]\d*$/, ["GET"]],
-  [/^admin\/executors$/, ["GET"]], [/^admin\/executors\/(technicians|pickers)$/, ["POST"]], [/^admin\/executors\/(technicians|pickers)\/[1-9]\d*$/, ["PUT"]]];
+  [/^admin\/executors$/, ["GET"]], [/^admin\/executors\/people$/, ["GET", "POST"]], [/^admin\/executors\/people\/[1-9]\d*$/, ["PUT", "DELETE"]],
+  [/^admin\/executors\/people\/[1-9]\d*\/badge$/, ["POST"]], [/^admin\/executors\/printed$/, ["POST"]]];
+// A photo of a report; it is never changed, so the browser keeps it.
+const reportPhoto = /^photo_reports\/photos\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\/content$/;
 const supplyPhoto = /^supplies\/items\/[1-9]\d*\/photo$/;
 // A seller of a store comes in or out (the site of the store); the favourite stores of the user («АРМ ТУ»).
-const territoryRoutes: [RegExp, string[]][] = [[/^sellers\/(events|activity)$/, ["POST"]], [/^favorite_stores$/, ["GET", "PUT"]],
+const territoryRoutes: [RegExp, string[]][] = [[/^sellers\/(events|activity|check|admin)$/, ["POST"]], [/^favorite_stores$/, ["GET", "PUT"]],
+  // «Графики и табели»: the shifts, the people and the timesheets of the stores.
+  [/^schedules$/, ["GET"]], [/^schedules\/(shifts|timesheets)$/, ["PUT"]], [/^schedules\/(people|exports)$/, ["POST"]], [/^schedules\/people\/[1-9]\d*$/, ["PUT"]], [/^schedules\/timesheets\/[1-9]\d*\/\d{4}-\d\d-\d\d$/, ["DELETE"]],
+  // The photo reports: of a store (any signed-in user) and their check by the territorial manager; the pictures have a branch
+  // of their own.
+  [/^photo_reports(\/(store|config))?$/, ["GET"]], [/^photo_reports\/[1-9]\d*$/, ["GET"]], [/^photo_reports\/[1-9]\d*\/(check|skip|late)$/, ["PUT"]], [/^photo_reports\/[1-9]\d*\/(photos|send)$/, ["POST"]],
+  [/^photo_reports\/[1-9]\d*\/photos\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/, ["DELETE"]], [/^photo_reports\/config\/stores$/, ["PUT"]], [/^photo_reports\/config\/areas$/, ["POST"]], [/^photo_reports\/config\/areas\/[1-9]\d*$/, ["PUT", "DELETE"]],
   // A testing store sees what is hidden from the others.
   [/^stores\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\/testing$/i, ["GET"]]];
 const stopperRoutes: [RegExp, string[]][] = [[/^stoppers$/, ["GET", "POST"]], [/^stoppers\/[1-9]\d*$/, ["PUT", "DELETE"]], [/^stoppers\/positions$/, ["GET", "POST"]], [/^stoppers\/positions\/(stopper|period)$/, ["PUT"]], [/^stoppers\/products$/, ["GET"]]];
@@ -103,11 +112,17 @@ async function handle(request: Request, context: Context) {
     else if (!kind.startsWith("application/pdf")) response.headers.set("Content-Security-Policy", "default-src 'none'");
     return response;
   }
-  // The photo of a position of «Хозснабжение»: its address has the stamp of the photo, so the browser may keep it.
-  if (supplyPhoto.test(resource) && request.method === "GET") {
+  // A photo is up to 8 MB in base64: the phone of a store may send it slowly.
+  if (/^photo_reports\/[1-9]\d*\/photos$/.test(resource) && request.method === "POST") {
     const error = await requireSession(request);
     if (error) return error;
-    const response = await proxyRMS(request, `/${resource}`);
+    return proxyRMS(request, `/${resource}`, false, 60_000);
+  }
+  // The photo of a position of «Хозснабжение»: its address has the stamp of the photo, so the browser may keep it.
+  if ((supplyPhoto.test(resource) || reportPhoto.test(resource)) && request.method === "GET") {
+    const error = await requireSession(request);
+    if (error) return error;
+    const response = await proxyRMS(request, `/${resource}${reportPhoto.test(resource) ? new URL(request.url).search : ""}`);
     if (!response.ok) return response;
     response.headers.set("X-Content-Type-Options", "nosniff");
     response.headers.set("Cache-Control", "private, max-age=2592000");
@@ -123,7 +138,7 @@ async function handle(request: Request, context: Context) {
   if (!((/^task_types\/[1-9]\d*\/generate$/.test(resource) && request.method === "POST") || (resource === "tasks/current" && request.method === "GET") || (/^tasks\/[1-9]\d*\/(start|cancel|complete)$/.test(resource) && request.method === "POST") || (/^(users|roles|positions|task_types|task_scheduling|tasks|task_status_history)(\/[1-9]\d*)?$/.test(resource) && ["GET", "POST", "PUT", "DELETE"].includes(request.method) && (!resource.includes("/") ? ["GET","POST"].includes(request.method) : ["GET","PUT","DELETE"].includes(request.method))) || (["products","stores","product_hierarchy","product_categories"].includes(resource) && request.method === "GET") || [...userRoutes, ...taskRoutes, ...stopperRoutes, ...storageGroupRoutes, ...markdownRoutes, ...salesRoutes, ...territoryRoutes, ...motivationRoutes, ...supplyRoutes, ...temperatureRoutes,...equipmentRequestRoutes].some(([pattern, methods]) => pattern.test(resource) && methods.includes(request.method)))) return authError(404, 1, "Метод RMS не найден");
   const error = await requireSession(request);
   if (error) return error;
-  return proxyRMS(request, `/${resource}${["users","roles","positions","task_types","task_scheduling","tasks","task_status_history","stoppers","storage_groups","equipment_types","equipment_models","store_equipment","markdowns","goods_requests","request_rules","shelf_life","sales_plans","franchise/stores","motivation","temperatures","equipment_requests","admin/executors"].includes(resource) ? "/" : ""}${new URL(request.url).search}`);
+  return proxyRMS(request, `/${resource}${["users","roles","positions","task_types","task_scheduling","tasks","task_status_history","stoppers","storage_groups","equipment_types","equipment_models","store_equipment","markdowns","goods_requests","request_rules","shelf_life","sales_plans","franchise/stores","motivation","temperatures","equipment_requests","admin/executors","schedules","photo_reports"].includes(resource) ? "/" : ""}${new URL(request.url).search}`);
 }
 export const GET = handle;
 export const POST = handle;

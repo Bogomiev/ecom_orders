@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { sendMarkdowns } from "@/entities/markdown/api";
 import { displayName, formatDate, formatQuantity, kindTexts, shortCode, type Markdown } from "@/entities/markdown/model";
-import { getStoredCurrentSeller } from "@/entities/seller";
+import { getStoredCurrentSeller, sellerProblem } from "@/entities/seller";
 
 const maxDocument = 100;
 
@@ -21,7 +21,7 @@ export function MarkdownSend({ storeId, kind, list, onCancel, onSent }: {
  const seller = kind === "return" ? getStoredCurrentSeller() : null;
  const ids = approved.filter(v => picked.includes(v.id)).map(v => v.id);
  const all = ids.length === approved.length && approved.length > 0;
- const why = !ids.length ? "Отметьте хотя бы одну партию." : kind === "return" && !seller ? "Выберите продавца и отсканируйте штрихкод на бейдже." : "";
+ const why = !ids.length ? "Отметьте хотя бы одну партию." : kind === "return" ? sellerProblem(seller)?.text ?? "" : "";
  const toggle = (id: number) => setPicked(v => v.includes(id) ? v.filter(x => x !== id) : [...v, id]);
 
  async function send() {

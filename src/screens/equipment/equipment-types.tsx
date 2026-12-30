@@ -9,8 +9,8 @@ import { Help, modeFields, ScaleLegend, StorageIconView, TempScale, TypeBadge } 
 type Editor = { type: EquipmentType | null; draft: TypeDraft; confirmDelete: boolean };
 
 // «Типы оборудования» of the equipment prototype: the class of equipment, the default temperature mode, the storage
-// groups a type is allowed for (set by hand, a mismatch by temperature is marked) and the rules of shooting with the
-// bot. The list goes by storage groups. Dimensions belong to models.
+// groups a type is allowed for (set by hand, a mismatch by temperature is marked) and the rules of shooting for
+// the photo reports. The list goes by storage groups. Dimensions belong to models.
 export function EquipmentTypes({ types, models, groups, loading, reload }: { types: EquipmentType[]; models: EquipmentModel[]; groups: StorageGroup[]; loading: boolean; reload: () => Promise<void> }) {
  const [editor, setEditor] = useState<Editor | null>(null);
  const [busy, setBusy] = useState(false);
@@ -59,7 +59,7 @@ export function EquipmentTypes({ types, models, groups, loading, reload }: { typ
  return <>
   <div className="eq-head"><div><h1>Типы оборудования <Help>
    <p><b>Класс</b> — торговое оборудование (для хранения товара), ИТ-оборудование, мебель, инженерное или прочее. Температурный режим и группы хранения есть только у торгового.</p>
-   <p><b>Тип</b> задаёт температурный режим по умолчанию, группы хранения, которые на нём можно держать, и правила съёмки для бота. Габариты — у модели: на план ставится конкретное оборудование.</p>
+   <p><b>Тип</b> задаёт температурный режим по умолчанию, группы хранения, которые на нём можно держать, и правила съёмки для фотоотчёта. Габариты — у модели: на план ставится конкретное оборудование.</p>
    <p><b>Группы хранения</b> отмечаются вручную — в карточке типа или галочками в таблице совместимости групп хранения. Если допустимый диапазон типа не укладывается в условия группы, рядом пометка «не по температуре». ★ — тип по умолчанию для группы.</p>
    <p>Список идёт по группам хранения, в их порядке; типы без группы — в конце, по классам. <b>Код</b> на значке — свой код типа или его номер внутри группы хранения.</p>
   </Help></h1></div><span className="sp" /><button type="button" className="eq-btn pri" disabled={loading || busy} onClick={() => open(null)}>+ Добавить тип</button></div>
@@ -104,7 +104,7 @@ export function EquipmentTypes({ types, models, groups, loading, reload }: { typ
       <small className="dim">Иконка одной из отмеченных групп хранения: по ней тип узнают на плане и в списках, внутри её группы нумеруется код. Авто — группа, где тип по умолчанию, иначе первая отмеченная.</small></div>; })()}
     <div className="eq-sec"><span className="eq-sec-t">Цвет</span><div className="eq-icpick" role="radiogroup" aria-label="Цвет">{typeColorKeys.map(key => <button key={key} type="button" role="radio" aria-checked={draft.color === key} className={`eq-colb eq-tc-${key}${draft.color === key ? " on" : ""}`} title={typeColors[key]} aria-label={typeColors[key]} onClick={() => update({ color: key })}><i /></button>)}</div>
      <div className="dim small">Так тип будет выглядеть на плане и в списках: <TypeBadge type={preview} group={typeGroup(preview, previewGroups)} code={typeCode(preview, previewList, previewGroups)} /></div></div>
-    <div className="eq-sec"><span className="eq-sec-t">Съёмка через бота</span><div className="eq-form"><label className="eq-fl"><span>Кадров на съёмку</span><input className="eq-inp num" type="number" min={1} max={maxFrames} value={draft.frames} onChange={e => update({ frames: e.target.value })} /></label><label className="eq-fl wide"><span>Подсказка продавцу в боте</span><input className="eq-inp" maxLength={maxHintLength} value={draft.hint} onChange={e => update({ hint: e.target.value })} /></label></div></div>
+    <div className="eq-sec"><span className="eq-sec-t">Съёмка для фотоотчёта</span><div className="eq-form"><label className="eq-fl"><span>Кадров на съёмку</span><input className="eq-inp num" type="number" min={1} max={maxFrames} value={draft.frames} onChange={e => update({ frames: e.target.value })} /></label><label className="eq-fl"><span>Положение телефона</span><select className="eq-inp" value={draft.orient} onChange={e => update({ orient: e.target.value as TypeDraft["orient"] })}><option value="">Любое</option><option value="v">Вертикально</option><option value="h">Горизонтально</option></select></label><div className="eq-fl"><span>Расстояние, м</span><div className="eq-pair"><input className="eq-inp num" inputMode="decimal" maxLength={4} placeholder="от" aria-label="Расстояние от, метров" value={draft.from} onChange={e => update({ from: e.target.value })} />–<input className="eq-inp num" inputMode="decimal" maxLength={4} placeholder="до" aria-label="Расстояние до, метров" value={draft.to} onChange={e => update({ to: e.target.value })} /></div></div><label className="eq-fl full"><span>Подсказка продавцу перед съёмкой</span><input className="eq-inp" maxLength={maxHintLength} value={draft.hint} onChange={e => update({ hint: e.target.value })} /></label></div></div>
     {typeModels.length > 0 && <div className="eq-sec"><span className="eq-sec-t">Модели этого типа</span><div className="eq-chips">{typeModels.map(v => <span key={v.id} className={`eq-chip${v.standard ? " w" : ""}`}>{v.name}{v.mode ? " · свой режим" : ""}</span>)}</div></div>}
     {error && <p role="alert" className="eq-error">{error}</p>}
    </form>

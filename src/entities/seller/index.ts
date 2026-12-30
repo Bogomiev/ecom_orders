@@ -14,5 +14,6 @@ export {
   sellerExpiresAt,
   setStoredCurrentSeller
 } from "./model/current-seller";
+export { dropAdminSeller, isAdminSeller, sellerProblem } from "./model/admin-seller";
 export { useCurrentSeller } from "./model/use-current-seller";
 export { normalizeSellerBarcode } from "./model/normalize-seller-barcode";

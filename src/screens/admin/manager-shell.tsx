@@ -34,6 +34,8 @@ const icons = {
  franchiseMonitor: "<path d=\"M3 12.5h3.5l2.5-6 4 12 2.8-8 1.7 2H21\"/>",
  storeTasks: "<path d=\"M10 6h10M10 12h10M10 18h10M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5 2.5-2.5M3.5 18l1.5 1.5 2.5-2.5\"/>",
  shops: "<path d=\"M3 9l1.5-5h15L21 9M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM5 13v8h14v-8M10 21v-5h4v5\"/>",
+ schedules: "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"15.5\" rx=\"2\"/><path d=\"M3.5 9.5h17M8 3v4M16 3v4M7.5 13h3M7.5 16.5h3M14 14.8l1.6 1.6 2.9-3\"/>",
+ photoReports: "<path d=\"M4 8h3.2l1.6-2.5h6.4L16.8 8H20a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z\"/><circle cx=\"12\" cy=\"13.5\" r=\"3.6\"/>",
  executors: "<circle cx=\"9\" cy=\"7.5\" r=\"3.5\"/><path d=\"M2.5 20c.8-3.8 3.4-5.8 6.5-5.8 1.3 0 2.5.3 3.5 1M14 18.5l2.3 2.3L21.5 15\"/>",
  positions: "<rect x=\"3\" y=\"7\" width=\"18\" height=\"13\" rx=\"2\"/><path d=\"M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18\"/>",
  roles: "<circle cx=\"8\" cy=\"15\" r=\"4\"/><path d=\"M10.8 12.2 20 3M16 7l3 3M14 9l2 2\"/>",
@@ -96,9 +98,11 @@ type Service = { key: string; name: string; note: string; color: string; icon: s
 const storeService: Service = { key: "store", name: "В магазин", note: "Панель магазина", color: "#0F7A3D", icon: glyphs.home, href: "/", items: [] };
 const services: Service[] = [
  { key: "stoppers", name: "Стопперы", note: "Акционные товары", color: "#C8641A", icon: icons.stoppers, href: "/stoppers", app: "stoppers", items: [{ key: "stoppers", label: "Управление стопперами", href: "/stoppers" }] },
- // «АРМ ТУ» (from the «АРМ территориального управляющего» prototype): for now only the monitoring of the stores.
+ // «АРМ ТУ» (from the «АРМ территориального управляющего» prototype): the monitoring of the stores and their tasks, the schedules
+ // with the timesheets of the sellers and the photo reports of the stores.
  { key: "territory", name: "АРМ ТУ", note: "Территориальный управляющий", color: "#1D5FA8", icon: glyphs.armTu, href: "/territory", app: "territory", items: [
-  { key: "monitor", label: "Мониторинг магазинов", href: "/territory" }, { key: "storeTasks", label: "Задания магазинов", href: "/territory?section=tasks" }] },
+  { key: "monitor", label: "Мониторинг магазинов", href: "/territory" }, { key: "storeTasks", label: "Задания магазинов", href: "/territory?section=tasks" },
+  { key: "schedules", label: "Графики и табели", href: "/territory?section=schedules" }, { key: "photoReports", label: "Фотоотчёты", href: "/territory?section=photo" }] },
  { key: "equipment", name: "Оборудование", note: "Точки и справочники", color: "#5D6D74", icon: glyphs.equipment, href: "/equipment?section=stores", app: "equipment", items: [
   { key: "stores", label: "Оборудование", href: "/equipment?section=stores" }, { key: "temps", label: "Журналы температур", href: "/equipment?section=temps" }, { key: "equipmentRequests", label: "Заявки", href: "/equipment?section=equipmentRequests" },
   { key: "types", label: "Типы оборудования", href: "/equipment?section=types" },

@@ -6,6 +6,7 @@ export enum TaskService {
  WithoutService = "without_service",
  Stoppers = "stoppers",
  ShelfLife = "shelf_life",
+ PhotoReport = "photo_report",
 }
 export const taskServiceLabels: Record<TaskService, string> = {
  [TaskService.CashCollection]: "Инкассация",
@@ -13,6 +14,7 @@ export const taskServiceLabels: Record<TaskService, string> = {
  [TaskService.WithoutService]: "Отсутствует",
  [TaskService.Stoppers]: "Стопперы",
  [TaskService.ShelfLife]: "Контроль сроков годности",
+ [TaskService.PhotoReport]: "Фотоотчёт",
 };
 export type TaskType = { id: number; name: string; short_name: string; service: TaskService; icon: string | null; color: string; color_dark: string; is_active: boolean; sort_order: number; custom_fields: Record<string, unknown> };
 export type Schedule = { id: number; task_type_id: number; frequency: number; period_from: string; period_to: string; days: number[]; time: string | null; is_active: boolean; stores: string[] };

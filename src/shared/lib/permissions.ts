@@ -40,7 +40,7 @@ export function usePermissions() {
  }, []);
  return (service: Service) => canViewWithStore(user, service, store !== null);
 }
-const isAdminUser = (user: User | null) => user?.role === "admin" || (user?.roles ?? []).some(r => r.name === "admin");
+export const isAdminUser = (user: User | null) => user?.role === "admin" || (user?.roles ?? []).some(r => r.name === "admin");
 // The office applications a role may open (given to the roles in the administration; the administration itself is for
 // the admins): «Стопперы», «АРМ ТУ», «Оборудование», «Планы продаж».
 export const OFFICE_APPS = ["stoppers", "territory", "equipment", "sales-plans", "merchandiser", "pricing", "franchise", "supplies"] as const;

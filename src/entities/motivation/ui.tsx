@@ -24,10 +24,10 @@ function Chip({ card, today, onResults }: { card: MotCard; today: string; onResu
 export function MotCardView({ card, today, count = 1, index = 0, onPick, onMore, onResults }: {
  card: MotCard; today: string; count?: number; index?: number; onPick?: (i: number) => void; onMore?: () => void; onResults?: () => void;
 }) {
- const dark = !card.image && isDark(card.background);
+ const tone = isDark(card.background) ? " mdk" : card.background ? " mlt" : "";
  const sub = card.sub.trim() || autoSub(card.items.map(i => ({ unit: i.unit, pays: [i.pay] })));
  const chip = <Chip card={card} today={today} onResults={onResults} />;
- return <div className={`mw${dark ? " mdk" : ""}`} style={card.background && !card.image ? { background: card.background } : undefined}>
+ return <div className={`mw${tone}`} style={card.background ? { background: card.background } : undefined}>
   {card.image && <div className="mw-img">
    {/* The picture of the action is a file of RMS (no optimization of Next for it). */}
    {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -57,13 +57,15 @@ export function MotFileView({ file, className = "" }: { file: MotFile; className
  return <a className="mf-link" href={url} target="_blank" rel="noreferrer">{file.name}</a>;
 }
 
-// «Подробнее»: the note and the products with the pay of the group of the store, or the file of the action.
+// «Подробнее»: the picture, the note and the products with the pay of the group of the store, or the file of the action.
 export function MotDetailsBody({ card }: { card: MotCard }) {
  if (card.details === "file") return card.details_file ? <MotFileView file={card.details_file} /> : <div className="mf-empty">Файл не загружен</div>;
  return <>
+  {/* eslint-disable-next-line @next/next/no-img-element */}
+  {card.image && <div className="md-ban" style={card.background ? { background: card.background } : undefined}><img src={motivationFileURL(card.image)} alt="" /></div>}
   {card.note.trim() && <p className="md-txt">{card.note}</p>}
   {card.items.length ? <table className="md-tab"><thead><tr><th>Товар</th><th className="r">Доплата продавцу</th></tr></thead>
-   <tbody>{card.items.map(i => <tr key={i.code + i.name}><td><span className="a">{i.code}</span>{i.name}</td><td className="r"><b>{payText(i.pay, i.unit)}</b></td></tr>)}</tbody></table>
+   <tbody>{card.items.map(i => <tr key={i.code + i.name}><td><span className="a">{i.code}</span>{i.name}</td><td className="r"><b>{payText(i.pay, i.unit)}{i.unit === "pct" && i.pay > 0 && " от суммы"}</b></td></tr>)}</tbody></table>
    : <div className="mf-empty">Товаров пока нет</div>}
   {card.mine && <div className="md-me">Ваш результат: продано на <b>{rub(card.mine.sum)} ₽</b>, доплата <b>{rub(card.mine.earn)} ₽</b></div>}
  </>;

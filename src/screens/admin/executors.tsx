@@ -1,138 +1,90 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-import { deleteExecutor, executorCredentials, loadExecutors, savePicker, saveTechnician } from "@/entities/executor/api";
-import { hoursText, lastMonth, maxBadgeLength, periodError, personMatches, sortBy, thisMonth, type ExecutorKind, type Executors, type Period, type Picker, type TechnicianResults } from "@/entities/executor/model";
-import { callLink } from "@/entities/equipment-request/model";
-import { normalizeSellerBarcode } from "@/entities/seller";
-import { shortDay } from "@/entities/temperature/model";
-import { Drawer } from "@/screens/equipment/drawer";
+import { useCallback, useEffect, useState } from "react";
+import { loadPeople, markPrinted } from "@/entities/executor/api";
+import { badgeSheets, type BadgeData } from "@/entities/executor/badge";
+import { inNow, inState, needsBadge, personCode, personMatches, personTypes, placeTime, storeTitle, typeName, type People, type Person, type PersonState, type PersonType } from "@/entities/executor/model";
+import { printSvgPages } from "@/entities/store-equipment/label";
 import { Help } from "@/screens/equipment/equipment-ui";
 import "@/screens/equipment/requests.css";
-import { credentialsText } from "./user-credentials";
+import { ExecutorCard, StoreGlyph } from "./executor-card";
+import { ExecutorsReport } from "./executors-report";
 import "./executors.css";
 
-const kinds: [ExecutorKind, string][] = [["sellers", "Продавцы"], ["pickers", "Сборщики"], ["technicians", "Мастера"]];
 const PAGE = 100;
-const whole = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 });
-const storesText = (list: string[]) => list.length > 2 ? `${list.slice(0, 2).join(", ")} и ещё ${list.length - 2}` : list.join(", ") || "—";
+const states: [PersonState, string][] = [["on", "Работают"], ["now", "Сейчас в системе"], ["nobadge", "Без бейджа"], ["off", "Заблокированы"], ["all", "Все"]];
+const dayText = (day: string) => `${day.slice(8)}.${day.slice(5, 7)}.${day.slice(0, 4)}`;
+export const badgeOf = (p: Person, stores: Map<string, string>): BadgeData => ({ store: storeTitle(stores.get(p.store_id) ?? "") || typeName(p.type), name: p.name, code: personCode(p) });
 
-// «Исполнители» of the administration: what the sellers, the pickers of the warehouse and the technicians did for a period.
-// The sellers come from 1C, the pickers (with their badges) and the technicians (with the phone and the regions) are made and
-// changed here: RMS keeps them as users with the positions «Сборщик» and «Мастер».
+// «Исполнители» of the administration: the sellers, the people of the warehouse, the couriers, the pickers and the technicians
+// with their badges and the stores they came in at; «Результаты» — what they did for a period.
 export function ExecutorsSection() {
- const [kind, setKind] = useState<ExecutorKind>("sellers"), [period, setPeriod] = useState<Period | null>(null), [query, setQuery] = useState("");
- const [data, setData] = useState<Executors | null>(null), [error, setError] = useState(""), [version, setVersion] = useState(0);
- // The picker or the technician opened, 0 — a new one.
+ const [tab, setTab] = useState<"people" | "report">("people");
+ const [data, setData] = useState<People | null>(null), [error, setError] = useState("");
+ // The card opened, 0 — a new one.
  const [opened, setOpened] = useState<number | null>(null);
- const wrong = period ? periodError(period) : "";
- useEffect(() => {
-  if (wrong) return;
-  let active = true;
-  loadExecutors(period).then(v => { if (active) { setData(v); setError(""); } }, (e: Error) => { if (active) setError(e.message); });
-  return () => { active = false; };
- }, [period, wrong, version]);
- const shown = period ?? (data ? { from: data.from, to: data.to } : { from: "", to: "" });
- const close = () => setOpened(null), saved = () => setVersion(v => v + 1);
- // The counts and the rows are of the period loaded last: till the new one comes they are dimmed.
- const stale = data !== null && (data.from !== shown.from || data.to !== shown.to) && !error;
- const quick = (label: string, p: Period) => { const on = shown.from === p.from && shown.to === p.to; return <button type="button" className={on ? "on" : ""} aria-pressed={on} onClick={() => setPeriod(p)}>{label}</button>; };
- const pick = (k: ExecutorKind) => { setKind(k); setQuery(""); setOpened(null); };
+ const [query, setQuery] = useState(""), [store, setStore] = useState(""), [type, setType] = useState<PersonType | "">(""), [state, setState] = useState<PersonState>("on"), [size, setSize] = useState(PAGE);
+ const [chosen, setChosen] = useState<Set<number>>(new Set());
+ const load = useCallback(() => loadPeople().then(v => { setData(v); setError(""); }, (e: Error) => setError(e.message)), []);
+ useEffect(() => { void load(); }, [load]);
+
+ const all = data?.executors ?? [], stores = new Map(data?.stores.map(s => [s.id, s.name])), users = new Map(data?.users.map(u => [u.id, u.name])), managers = new Map(data?.stores.map(s => [s.id, s.tu_id]));
+ function print(list: Person[]) {
+  const ready = list.filter(p => personCode(p)).slice(0, 1000);
+  if (!ready.length) { setError("У отмеченных исполнителей нет штрихкода."); return; }
+  setError("");
+  printSvgPages(badgeSheets(ready.map(p => badgeOf(p, stores))), "a4", "Бейджи", ok => {
+   if (!ok) { setError("Браузер не открыл печать."); return; }
+   void markPrinted(ready.map(p => p.id)).then(load, (e: Error) => setError(e.message));
+  });
+ }
+ if (data && opened !== null) return <ExecutorCard key={opened} data={data} person={all.find(p => p.id === opened)} onClose={() => { setOpened(null); window.scrollTo(0, 0); }} onSaved={async id => { await load(); if (id) setOpened(id); }} onPrint={p => print([p])} error={error} />;
+
+ const found = all.filter(p => inState(p, state) && (!store || p.store_id === store) && (!type || p.type === type) && personMatches(`${p.name} ${p.tab_no} ${personCode(p)} ${p.onec_badge} ${stores.get(p.store_id) ?? ""}`, query));
+ const marked = found.filter(p => chosen.has(p.id)), withCode = found.filter(p => personCode(p)), allOn = withCode.length > 0 && withCode.every(p => chosen.has(p.id));
+ const counts: Partial<Record<PersonState, number>> = { now: all.filter(inNow).length, nobadge: all.filter(needsBadge).length };
+ const mark = (ids: number[], on: boolean) => setChosen(old => { const next = new Set(old); for (const id of ids) if (on) next.add(id); else next.delete(id); return next; });
+ const boss = (p: Person) => { const id = p.boss_id ?? managers.get(p.store_id) ?? null; return id && users.get(id); };
  return <>
   <div className="eq-head"><div><h1>Исполнители <Help>
-   <p><b>Продавцы</b> приходят из 1С: по бейджу и чекам. Здесь те, кто работал в выбранные дни. Смена — день, когда сотрудник работал под своим бейджем в магазине или пробивал чеки. Замеры — сданные журналы температур.</p>
-   <p><b>Сборщики</b> — заявки «Хозснабжения», которые сотрудник склада собрал и отгрузил. Сборщика заводят здесь: по бейджу он входит на странице сборки. Устройство склада остаётся подключённым под отдельным пользователем.</p>
-   <p><b>Мастера</b> — заявки на ремонт оборудования. «В работе» и «Просрочено» — на сейчас, закрытые и среднее время — за период. Мастера заводят здесь, он получает личную ссылку и ПИН.</p></Help></h1></div><span className="sp" />
-   {data && kind !== "sellers" && <button type="button" className="eq-btn pri" onClick={() => setOpened(0)}>{kind === "pickers" ? "+ Добавить сборщика" : "+ Добавить мастера"}</button>}</div>
-  <div className="eq-toolbar"><div className="eq-seg" role="group" aria-label="Кого показать">{kinds.map(([k, l]) => <button key={k} type="button" className={kind === k ? "on" : ""} aria-pressed={kind === k} onClick={() => pick(k)}>{l}{data && <span className="num">{data[k].length}</span>}</button>)}</div>
-   {data && <div className="eq-seg" role="group" aria-label="Период">{quick("Этот месяц", thisMonth(data.today))}{quick("Прошлый месяц", lastMonth(data.today))}</div>}
-   <label className="eq-rlab">с <input type="date" className="eq-inp" value={shown.from} max={data?.today} onChange={e => setPeriod({ ...shown, from: e.target.value })} /></label>
-   <label className="eq-rlab">по <input type="date" className="eq-inp" value={shown.to} max={data?.today} onChange={e => setPeriod({ ...shown, to: e.target.value })} /></label>
-   <input type="search" className="eq-inp eq-search" placeholder={kind === "sellers" ? "Имя или магазин" : kind === "technicians" ? "Имя или регион" : "Имя или бейдж"} aria-label="Найти исполнителя" value={query} onChange={e => setQuery(e.target.value)} /></div>
-  {(wrong || error) && <p role="alert" className="eq-error">{wrong || error}</p>}
+   <p>Исполнители — продавцы, сотрудники склада, курьеры, сборщики и мастера. Продавцы и сборщики входят на устройстве по бейджу со штрихкодом, мастер — по личной ссылке и ПИН. Один человек может быть и исполнителем, и пользователем системы: тогда под ФИО видно «пользователь».</p>
+   <p><b>Продавцы</b>, которые входили по бейджу 1С, появляются здесь сами, их бейдж из 1С продолжает работать. Если выпустить продавцу новый бейдж, старый перестанет действовать.</p>
+   <p>Отметьте нескольких и нажмите «Печать бейджей», чтобы напечатать их на одном листе. «Не напечатан» — штрихкод выпущен, но бейдж ещё не печатали.</p>
+   <p>«Базовый магазин» — где исполнитель работает постоянно, войти он может и в другом. Руководитель, если он не указан, — территориальный управляющий магазина.</p>
+   <p>Уволенного заблокируйте: бейдж сразу перестанет работать, а история сохранится.</p></Help></h1></div><span className="sp" />
+   {data && tab === "people" && <button type="button" className="eq-btn pri" onClick={() => { setOpened(0); window.scrollTo(0, 0); }}>+ Новый исполнитель</button>}</div>
+  <div className="eq-seg eq-tabs" role="group" aria-label="Что показать">{([["people", "Исполнители"], ["report", "Результаты"]] as const).map(([k, l]) => <button key={k} type="button" className={tab === k ? "on" : ""} aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>)}</div>
+  {tab === "report" ? <ExecutorsReport /> : <>
+  {error && <p role="alert" className="eq-error">{error}</p>}
   {!data && !error && <p role="status" className="eq-empty">Загрузка…</p>}
-  {data && <div className={stale ? "ex-old" : ""} aria-busy={stale}>
-   {kind === "sellers" ? <Table key="s" list={data.sellers} query={query} text={v => `${v.name} ${v.stores.join(" ")}`} first="amount" empty="Продаж и смен за период нет."
-     columns={[["name", "Продавец", v => <b>{v.name}</b>], [null, "Магазины", v => <span title={v.stores.join(", ")}>{storesText(v.stores)}</span>], ["shifts", "Смены", v => v.shifts], ["receipts", "Чеки", v => whole.format(v.receipts)], ["amount", "Сумма чеков, ₽", v => whole.format(v.amount)], ["checks", "Замеры температур", v => v.checks || "—"], ["last", "Последний день", v => shortDay(v.last)]]} />
-    : kind === "pickers" ? <Table key="p" list={data.pickers} query={query} text={v => `${v.name} ${v.badge}`} first="requests" onOpen={v => setOpened(v.id)} empty="Сборщиков пока нет. Нажмите «+ Добавить сборщика»."
-     columns={[["name", "Сборщик", v => <><b>{v.name}</b>{!v.id && <small>нет в списке сборщиков</small>}</>], [null, "Бейдж", v => v.badge ? <span className="num">{v.badge}</span> : <span className="dim">{v.id ? "нет" : "—"}</span>], ["requests", "Собрано заявок", v => v.requests || "—"], ["positions", "Позиций", v => v.positions ? whole.format(v.positions) : "—"], ["pieces", "Единиц товара", v => v.pieces ? whole.format(v.pieces) : "—"], ["last", "Последний день", v => v.last ? shortDay(v.last) : "—"]]} />
-    : <Table key="t" list={data.technicians} query={query} text={v => `${v.name} ${v.regions.join(" ")}`} first="name" onOpen={v => setOpened(v.id)} empty="Мастеров пока нет. Нажмите «+ Добавить мастера»."
-     columns={[["name", "Мастер", v => <><b>{v.name}</b>{v.phone && <small className="num">{v.phone}</small>}</>], [null, "Регионы", v => v.regions.join(", ") || "все регионы"], ["work", "В работе", v => v.work || "—"], ["ext", "У подрядчиков", v => v.ext || "—"], ["late", "Просрочено", v => v.late ? <span className="eq-chip c num">{v.late}</span> : "—"], ["closed", "Закрыто", v => v.closed || "—"], ["hours", "Среднее время", v => hoursText(v.hours)], ["last", "Последняя закрыта", v => v.last ? shortDay(v.last) : "—"]]} />}</div>}
-  {data && opened !== null && kind === "pickers" && <PickerDrawer key={opened} picker={data.pickers.find(p => p.id === opened && opened > 0)} onClose={close} onSaved={saved} />}
-  {data && opened !== null && kind === "technicians" && <TechnicianDrawer key={opened} technician={data.technicians.find(t => t.id === opened)} regions={data.regions} onClose={close} onSaved={saved} />}
+  {data && <div className="eq-card">
+   <div className="eq-toolbar ex-bar">
+    <input type="search" className="eq-inp eq-search" placeholder="ФИО, таб. номер, штрихкод" aria-label="Найти исполнителя" value={query} onChange={e => { setQuery(e.target.value); setSize(PAGE); }} />
+    <select className="eq-inp" aria-label="Магазин" value={store} onChange={e => setStore(e.target.value)}><option value="">Все магазины</option>{data.stores.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+    <select className="eq-inp" aria-label="Тип исполнителя" value={type} onChange={e => setType(e.target.value as PersonType | "")}><option value="">Все типы</option>{personTypes.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+    <div className="eq-seg" role="group" aria-label="Состояние">{states.map(([k, l]) => <button key={k} type="button" className={state === k ? "on" : ""} aria-pressed={state === k} onClick={() => { setState(k); setSize(PAGE); }}>{l}{counts[k] ? <span className="num">{counts[k]}</span> : null}</button>)}</div>
+    <span className="sp" /><button type="button" className="eq-btn" disabled={!marked.length} onClick={() => print(marked)}>Печать бейджей{marked.length ? ` (${marked.length})` : ""}</button></div>
+   <div className="eq-tw"><table className="eq-t ex-t"><thead><tr><th className="ex-c"><input type="checkbox" aria-label="Отметить всех" checked={allOn} disabled={!withCode.length} onChange={() => mark(withCode.map(p => p.id), !allOn)} /></th><th>Исполнитель</th><th>Тип · магазин</th><th>Руководитель</th><th>Последние места авторизации</th><th>Бейдж</th></tr></thead>
+    <tbody>{found.slice(0, size).map(p => <tr key={p.id} className="row" tabIndex={0} onClick={() => { setOpened(p.id); window.scrollTo(0, 0); }} onKeyDown={e => { if (e.key === "Enter" && e.target === e.currentTarget) { setOpened(p.id); window.scrollTo(0, 0); } }}>
+     <td className="ex-c" onClick={e => e.stopPropagation()}><input type="checkbox" aria-label={`Отметить: ${p.name}`} title={personCode(p) ? undefined : "Штрихкода нет"} disabled={!personCode(p)} checked={chosen.has(p.id)} onChange={e => mark([p.id], e.target.checked)} /></td>
+     <td className="nm"><b>{inNow(p) && <i className="ex-now" title="Сейчас в системе" />}{p.name}</b><small>{p.tab_no ? `таб. ${p.tab_no}` : "—"}{p.user_id && p.type !== "technician" ? " · пользователь" : ""}</small>{p.blocked && <span className="eq-chip c">Заблокирован</span>}</td>
+     <td className="nm"><b>{typeName(p.type)}</b><small>{storeTitle(stores.get(p.store_id) ?? "") || "—"}</small></td>
+     <td>{boss(p) || <span className="ex-warn">без руководителя</span>}</td><td><Places person={p} stores={stores} today={data.today} /></td><td><BadgeState person={p} /></td></tr>)}</tbody></table>
+    {!found.length && <p className="eq-empty">{all.length ? "Никого не нашлось." : "Исполнителей пока нет."}</p>}</div>
+   <div className="eq-pager"><span>Показано {Math.min(size, found.length)} из {found.length}</span>{found.length > size && <button type="button" className="eq-btn" onClick={() => setSize(n => n + PAGE)}>Показать ещё</button>}</div></div>}</>}
  </>;
 }
 
-// A column: what to sort by (null — nothing), the title, the cell.
-type Column<T> = [Extract<keyof T, string> | null, string, (v: T) => ReactNode];
-const words = ["name", "stores", "regions"];
-function Table<T extends { name: string; id?: number }>({ list, columns, query, text, first, empty, onOpen }: { list: T[]; columns: Column<T>[]; query: string; text: (v: T) => string; first: Extract<keyof T, string>; empty: string; onOpen?: (v: T) => void }) {
- const [sort, setSort] = useState<{ key: Extract<keyof T, string>; back: boolean }>({ key: first, back: false }), [size, setSize] = useState(PAGE);
- const found = sortBy(list.filter(v => personMatches(text(v), query)), sort.key, sort.back);
- const left = (key: string | null) => key === null || words.includes(key);
- return <div className="eq-card"><div className="eq-tw"><table className="eq-t"><thead><tr>{columns.map(([key, title]) => <th key={title} className={left(key) ? "" : "r"} aria-sort={key && sort.key === key ? (key === "name") !== sort.back ? "ascending" : "descending" : undefined}>
-   {key ? <button type="button" className="ex-sort" onClick={() => setSort({ key, back: sort.key === key && !sort.back })}>{title}{sort.key === key && <span aria-hidden="true"> {(key === "name") !== sort.back ? "↑" : "↓"}</span>}</button> : title}</th>)}</tr></thead>
-  <tbody>{found.slice(0, size).map(v => <tr key={v.id || v.name} {...(onOpen && v.id ? { className: "row", tabIndex: 0, onClick: () => onOpen(v), onKeyDown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(v); } } } : {})}>
-   {columns.map(([key, title, cell]) => <td key={title} className={key === "name" ? "nm" : left(key) ? "" : "r num"}>{cell(v)}</td>)}</tr>)}</tbody></table>
-  {!found.length && <p className="eq-empty">{list.length ? "Никого не нашлось." : empty}</p>}</div>
-  <div className="eq-pager"><span>Показано {Math.min(size, found.length)} из {found.length}</span>{found.length > size && <button type="button" className="eq-btn" onClick={() => setSize(n => n + PAGE)}>Показать ещё</button>}</div></div>;
+// The two last stores the person came in at.
+function Places({ person: p, stores, today }: { person: Person; stores: Map<string, string>; today: string }) {
+ if (!p.places.length) return <span className="dim">{p.type === "technician" ? "работает по ссылке" : "на терминалах не входил"}</span>;
+ return <div className="ex-plc">{p.places.slice(0, 2).map(v => <div key={v.store_id}><span className={`ex-dev${v.now ? " live" : ""}`}><StoreGlyph /></span><span><b>{storeTitle(stores.get(v.store_id) ?? "закрытый магазин")}</b><small>{v.now ? <b className="ex-good">сейчас в системе</b> : placeTime(v.at, today)}</small></span></div>)}
+  {p.places.length > 2 && <small className="dim">ещё магазинов: {p.places.length - 2}</small>}</div>;
 }
-
-// Runs the changes of a card one at a time; the error of the last one is told in the footer.
-function useSteps() {
- const [busy, setBusy] = useState(false), [error, setError] = useState("");
- async function run(step: () => Promise<void>) {
-  if (busy) return;
-  setBusy(true); setError("");
-  try { await step(); } catch (e) { setError((e as Error).message); }
-  setBusy(false);
- }
- return { busy, error, run };
-}
-// The footer of a card: deleting asks once more; blocked — why the executor is not deleted now.
-function Footer({ id, form, busy, error, ready, blocked, onDelete, onClose }: { id?: number; form: string; busy: boolean; error: string; ready: boolean; blocked?: string; onDelete: () => void; onClose: () => void }) {
- const [asked, setAsked] = useState(false);
- return <>{error && <span role="alert" className="rq-err">{error}</span>}
-  {asked ? <div className="eq-confirm" role="alert"><span>Удалить? Войти сотрудник больше не сможет, его прошлые заявки останутся.</span><button type="button" className="eq-btn danger" disabled={busy} onClick={onDelete}>Удалить</button><button type="button" className="eq-btn" disabled={busy} onClick={() => setAsked(false)}>Отмена</button></div>
-   : <>{id && <button type="button" className="eq-btn danger" disabled={busy || Boolean(blocked)} title={blocked} onClick={() => setAsked(true)}>Удалить</button>}<span className="sp" /><button type="button" className="eq-btn" disabled={busy} onClick={onClose}>Отмена</button><button type="submit" form={form} className="eq-btn pri" disabled={busy || !ready}>{id ? "Сохранить" : "Добавить"}</button></>}</>;
-}
-
-// A picker of the warehouse: the name and the barcode of the badge, scanned into the field or typed.
-function PickerDrawer({ picker, onClose, onSaved }: { picker?: Picker; onClose: () => void; onSaved: () => void }) {
- const [name, setName] = useState(picker?.name ?? ""), [badge, setBadge] = useState(picker?.badge ?? ""), { busy, error, run } = useSteps();
- const done = () => { onSaved(); onClose(); };
- return <Drawer label={picker?.name ?? "Новый сборщик"} title={picker?.name ?? "Новый сборщик"} busy={busy} onClose={onClose}
-  footer={<Footer id={picker?.id} form="ex-picker" busy={busy} error={error} ready={Boolean(name.trim() && badge.trim())} onClose={onClose} onDelete={() => void run(async () => { await deleteExecutor(picker!.id); done(); })} />}>
-  <form id="ex-picker" className="eq-db-form" onSubmit={e => { e.preventDefault(); void run(async () => { await savePicker(picker?.id ?? 0, { name: name.trim(), badge: badge.trim() }); done(); }); }}>
-   {picker && !picker.badge && <div className="eq-note">У этого пользователя нет бейджа: под ним подключают устройство склада. Если это сотрудник, отсканируйте его бейдж.</div>}
-   <label className="rq-f"><span className="rq-lbl">Фамилия и имя</span><input className="eq-inp" maxLength={200} autoComplete="off" value={name} disabled={busy} onChange={e => setName(e.target.value)} />{picker && picker.requests > 0 && <span className="dim">Собранные заявки считаются по имени: после смены прошлые останутся под старым.</span>}</label>
-   {/* A scanner ends the code with Enter: with the name not typed yet it must not send the form. */}
-   <label className="rq-f"><span className="rq-lbl">Штрихкод бейджа</span><input className="eq-inp num" maxLength={maxBadgeLength} lang="en" autoCapitalize="none" autoComplete="off" spellCheck={false} placeholder="Отсканируйте бейдж" value={badge} disabled={busy} onChange={e => setBadge(normalizeSellerBarcode(e.target.value))} onKeyDown={e => { if (e.key === "Enter") e.preventDefault(); }} /><span className="dim">По нему сборщик входит на странице сборки.</span></label>
-  </form></Drawer>;
-}
-
-// A technician: the name, the phone and the regions; a new one gets a link and a PIN, shown to hand over.
-function TechnicianDrawer({ technician: t, regions, onClose, onSaved }: { technician?: TechnicianResults; regions: Executors["regions"]; onClose: () => void; onSaved: () => void }) {
- const [name, setName] = useState(t?.name ?? ""), [phone, setPhone] = useState(t?.phone ?? ""), [chosen, setChosen] = useState<number[]>(t?.region_ids ?? []), { busy, error, run } = useSteps();
- const [access, setAccess] = useState(""), [copied, setCopied] = useState(false), created = !t && access !== "";
- const show = (v: { user_token: string; pin: string | null }) => setAccess(credentialsText(window.location.origin, v.user_token, v.pin));
- async function save() {
-  const made = await saveTechnician(t?.id ?? 0, { name: name.trim(), phone: phone.trim(), region_ids: chosen });
-  onSaved();
-  if (!t && made) show(made); else onClose();
- }
- async function copy() { try { await navigator.clipboard.writeText(access); setCopied(true); } catch { setCopied(false); } }
- const handover = access && <div className="rq-f"><label className="rq-f"><span className="rq-lbl">Ссылка и ПИН для мастера</span><textarea className="eq-inp" readOnly rows={3} value={access} onFocus={e => e.currentTarget.select()} /></label>
-  <button type="button" className="eq-btn ex-copy" onClick={() => void copy()}>{copied ? "Скопировано" : "Скопировать"}</button></div>;
- return <Drawer label={t?.name ?? "Новый мастер"} title={created ? `Мастер добавлен: ${name.trim()}` : t?.name ?? "Новый мастер"} busy={busy} onClose={onClose} head={t && <div className="eq-chips"><span className="eq-chip">Мастер</span>{t.phone && <a className="rq-link" href={callLink(t.phone)}>{t.phone}</a>}</div>}
-  footer={created ? <><span className="sp" /><button type="button" className="eq-btn pri" onClick={onClose}>Готово</button></>
-   : <Footer id={t?.id} form="ex-technician" busy={busy} error={error} ready={Boolean(name.trim())} blocked={t && t.work + t.ext > 0 ? "Сначала передайте его заявки другому" : undefined} onClose={onClose} onDelete={() => void run(async () => { await deleteExecutor(t!.id); onSaved(); onClose(); })} />}>
-  {created ? <><p>Отправьте мастеру ссылку и ПИН. По ссылке откроется страница его заявок, лучше на телефоне.</p>{handover}</>
-   : <form id="ex-technician" className="eq-db-form" onSubmit={e => { e.preventDefault(); void run(save); }}>
-    <label className="rq-f"><span className="rq-lbl">Фамилия и имя</span><input className="eq-inp" maxLength={200} autoComplete="off" value={name} disabled={busy} onChange={e => setName(e.target.value)} /></label>
-    <label className="rq-f"><span className="rq-lbl">Телефон</span><input className="eq-inp" type="tel" maxLength={40} autoComplete="off" value={phone} disabled={busy} onChange={e => setPhone(e.target.value)} /></label>
-    {t && (handover || <div><button type="button" className="eq-btn" disabled={busy} onClick={() => void run(async () => show(await executorCredentials(t.id)))}>Показать ссылку и ПИН</button></div>)}
-    <div className="rq-f"><span className="rq-sec">Регионы · {chosen.length ? `выбрано ${chosen.length}` : "все"}</span><span className="dim">Мастер видит свободные заявки своих регионов. Если ничего не выбрано, он видит заявки всей сети.</span>
-     <div className="rq-stores ex-regions">{regions.map(r => <label key={r.id}><input type="checkbox" checked={chosen.includes(r.id)} disabled={busy} onChange={e => setChosen(all => e.target.checked ? [...all, r.id] : all.filter(id => id !== r.id))} /><span>{r.name}</span></label>)}</div></div></form>}
- </Drawer>;
+export function BadgeState({ person: p }: { person: Person }) {
+ const title = personCode(p) && `Штрихкод ${personCode(p)}`;
+ if (p.type === "technician") return <span className="dim">ссылка и ПИН</span>;
+ if (p.printed_at) return <><span className="eq-chip g" title={title}>Напечатан</span><small className="ex-sub num">{dayText(p.printed_at)}</small></>;
+ if (p.badge) return <span className="eq-chip w" title={title}>Не напечатан</span>;
+ return p.onec ? <span className="eq-chip" title={title || "Штрихкод станет известен после следующего входа"}>Бейдж 1С</span> : <span className="eq-chip w">Не выпущен</span>;
 }

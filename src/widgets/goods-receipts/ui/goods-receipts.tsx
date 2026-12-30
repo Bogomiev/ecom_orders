@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { GoodsReceipt } from "@/entities/goods-receipt";
 import type { Product } from "@/entities/product";
-import { getStoredCurrentSeller } from "@/entities/seller";
+import { getStoredCurrentSeller, sellerProblem } from "@/entities/seller";
 import { usePageNotifications } from "@/shared/lib/use-page-notifications";
 import { LoadingDots } from "@/shared/ui/loading-dots";
 import { PageNotificationStack } from "@/shared/ui/page-notification";
@@ -55,8 +55,9 @@ export function GoodsReceipts({ storeId, receipts }: { storeId?: string; receipt
   async function acceptReceipt() {
     if (!receipt || receipt.status.toUpperCase() !== "SHIPPED" || busyRef.current) return;
     const seller = getStoredCurrentSeller();
-    if (!seller) {
-      notify({ title: "Не выбран продавец!", body: "Нажмите на кнопку выбора продавца и отсканируйте штрихкод на бейдже.", tone: "error" });
+    const problem = sellerProblem(seller);
+    if (!seller || problem) {
+      if (problem) notify({ title: problem.title, body: problem.text, tone: "error" });
       return;
     }
     busyRef.current = true;

@@ -1,13 +1,14 @@
 // Equipment types of stores: the default temperature mode and the rules of shooting with the bot. Stored in
 // RMS (see RMS docs/equipment_types.md).
 import { formatTemp, type StorageGroup } from "../storage-group/model";
+import { distanceInput, type Orient } from "../photo-report/model";
 
 export type EquipmentClass = "cool" | "low" | "frz" | "none";
 // The class of equipment (kind): only trade equipment holds products — it has a temperature mode and storage groups.
 export type EquipmentKind = "trade" | "it" | "furniture" | "engineering" | "other";
 export type TemperatureMode = { set: number; lo: number; hi: number; alarm_lo: number | null; alarm_hi: number | null; delay: number };
 // icon_group_id: the storage group whose icon marks the type, chosen by hand (null — automatically).
-export type EquipmentType = { id: number; name: string; kind: EquipmentKind; class: EquipmentClass; mode: TemperatureMode | null; code: string; color: TypeColor; frames: number; hint: string; icon_group_id?: number | null };
+export type EquipmentType = { id: number; name: string; kind: EquipmentKind; class: EquipmentClass; mode: TemperatureMode | null; code: string; color: TypeColor; frames: number; hint: string; icon_group_id?: number | null; orient?: Orient; dist_from?: number | null; dist_to?: number | null };
 // group_ids: the storage groups the type is allowed for (left out — kept as they are).
 export type EquipmentTypeInput = Omit<EquipmentType, "id"> & { group_ids?: number[] };
 
@@ -98,11 +99,12 @@ export function modeErrors(mode: Partial<Record<keyof TemperatureMode, number | 
 // The editor form keeps the numbers as typed.
 export type ModeDraft = Record<keyof TemperatureMode, string>;
 // icon: the group chosen for the icon (null — automatically).
-export type TypeDraft = { name: string; kind: EquipmentKind; groups: number[]; icon: number | null; class: EquipmentClass; mode: ModeDraft; code: string; color: TypeColor; frames: string; hint: string };
+const metre = (v: number | null | undefined) => v == null ? "" : String(v).replace(".", ",");
+export type TypeDraft = { name: string; kind: EquipmentKind; groups: number[]; icon: number | null; class: EquipmentClass; mode: ModeDraft; code: string; color: TypeColor; frames: string; hint: string; orient: Orient; from: string; to: string };
 export const modeDraft = (m: TemperatureMode): ModeDraft => ({ set: String(m.set), lo: String(m.lo), hi: String(m.hi), alarm_lo: m.alarm_lo === null ? "" : String(m.alarm_lo), alarm_hi: m.alarm_hi === null ? "" : String(m.alarm_hi), delay: String(m.delay) });
 export function typeDraft(type?: EquipmentType, groups: StorageGroup[] = []): TypeDraft {
- if (!type) return { name: "", kind: "trade", groups: [], icon: null, class: "cool", mode: modeDraft(classModes.cool), code: "", color: "gray", frames: "2", hint: "" };
- return { name: type.name, kind: type.kind ?? "trade", groups: typeGroups(type, groups).map(g => g.id), icon: type.icon_group_id ?? null, class: type.class, mode: modeDraft(type.mode ?? classModes.cool), code: type.code, color: type.color, frames: String(type.frames), hint: type.hint };
+ if (!type) return { name: "", kind: "trade", groups: [], icon: null, class: "cool", mode: modeDraft(classModes.cool), code: "", color: "gray", frames: "2", hint: "", orient: "", from: "", to: "" };
+ return { name: type.name, kind: type.kind ?? "trade", groups: typeGroups(type, groups).map(g => g.id), icon: type.icon_group_id ?? null, class: type.class, mode: modeDraft(type.mode ?? classModes.cool), code: type.code, color: type.color, frames: String(type.frames), hint: type.hint, orient: type.orient ?? "", from: metre(type.dist_from), to: metre(type.dist_to) };
 }
 // A class change takes the starting mode of the new class when the mode was not edited (it is the starting
 // mode of the old class) or the old class had no mode; an edited mode stays.
@@ -128,6 +130,8 @@ export function typeInput(draft: TypeDraft, types: EquipmentType[], id: number |
  if (types.some(t => t.id !== id && t.name.trim().toLowerCase() === name.toLowerCase())) return { error: "Тип с таким названием уже есть." };
  if (code.length > maxCodeLength) return { error: `Код — не длиннее ${maxCodeLength} символов.` };
  if (!Number.isInteger(frames) || frames < 1 || frames > maxFrames) return { error: `Кадров на съёмку — от 1 до ${maxFrames}.` };
+ const distance = distanceInput(draft.from, draft.to);
+ if ("error" in distance) return distance;
  if (hint.length > maxHintLength) return { error: `Подсказка — не длиннее ${maxHintLength} символов.` };
  let mode: TemperatureMode | null = null;
  if (draft.class !== "none") {
@@ -135,7 +139,7 @@ export function typeInput(draft: TypeDraft, types: EquipmentType[], id: number |
   if (errors.length) return { error: "Исправьте температурный режим." };
   mode = values as TemperatureMode;
  }
- return { input: { name, kind: draft.kind, class: draft.class, mode, code, color: draft.color, frames, hint, group_ids: draft.kind === "trade" ? draft.groups : [],
+ return { input: { name, kind: draft.kind, class: draft.class, mode, code, color: draft.color, frames, hint, orient: draft.orient, dist_from: distance.from, dist_to: distance.to, group_ids: draft.kind === "trade" ? draft.groups : [],
   icon_group_id: draft.kind === "trade" && draft.icon !== null && draft.groups.includes(draft.icon) ? draft.icon : null } };
 }
 

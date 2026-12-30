@@ -128,7 +128,7 @@ it.each<[Method, string, string]>([
   ["GET", "sales/stores", "/sales/stores"],
   ["GET", "sales/stores/7c140a67-43d7-11f1-95f7-00155d1a2b22/card", "/sales/stores/7c140a67-43d7-11f1-95f7-00155d1a2b22/card"],
   ["PUT", "sales/stores/7c140a67-43d7-11f1-95f7-00155d1a2b22/card", "/sales/stores/7c140a67-43d7-11f1-95f7-00155d1a2b22/card"],
-  ["POST", "sellers/events", "/sellers/events"],
+  ["POST", "sellers/events", "/sellers/events"], ["POST", "sellers/check", "/sellers/check"], ["POST", "sellers/admin", "/sellers/admin"],
   ["GET", "favorite_stores", "/favorite_stores"],
   ["PUT", "favorite_stores", "/favorite_stores"],
   ["GET", "stores/11111111-1111-1111-1111-111111111111/testing", "/stores/11111111-1111-1111-1111-111111111111/testing"],
@@ -201,6 +201,36 @@ it.each<[Method, string]>([["POST", "supplies/setup"], ["GET", "supplies/items"]
   expect(proxyRMS).not.toHaveBeenCalled();
 });
 it.each<[Method, string, string?]>([
+  ["GET", "schedules?from=2026-12-14&to=2026-12-20", "schedules/?from=2026-12-14&to=2026-12-20"], ["PUT", "schedules/shifts"], ["PUT", "schedules/timesheets"], ["POST", "schedules/people"], ["PUT", "schedules/people/7"],
+  ["POST", "schedules/exports"], ["DELETE", "schedules/timesheets/7/2026-12-14"],
+  ["GET", "photo_reports?day=2026-12-14", "photo_reports/?day=2026-12-14"], ["GET", "photo_reports/store?store_id=s"], ["GET", "photo_reports/config"], ["GET", "photo_reports/7"], ["PUT", "photo_reports/7/check"],
+  ["PUT", "photo_reports/7/skip"], ["PUT", "photo_reports/7/late"], ["POST", "photo_reports/7/send"], ["DELETE", "photo_reports/7/photos/11111111-1111-1111-1111-111111111111"], ["PUT", "photo_reports/config/stores"],
+  ["POST", "photo_reports/config/areas"], ["PUT", "photo_reports/config/areas/3"], ["DELETE", "photo_reports/config/areas/3"],
+])("passes %s %s of the schedules and the photo reports to RMS", async (method, path, target = path) => {
+  vi.mocked(requireSession).mockResolvedValueOnce(new NextResponse(null, { status: 401 }));
+  expect((await call(method, path)).status).toBe(401);
+  expect(proxyRMS).not.toHaveBeenCalled();
+  expect((await call(method, path)).status).toBe(200);
+  expect(proxyRMS).toHaveBeenCalledWith(expect.any(Request), `/${target}`);
+});
+it.each<[Method, string]>([["POST", "schedules"], ["GET", "schedules/people"], ["DELETE", "schedules/timesheets/7"], ["DELETE", "photo_reports/7"], ["DELETE", "photo_reports/7/photos/3"], ["GET", "photo_reports/photos/3/content"],
+  ["PUT", "photo_reports/config"]])("does not proxy %s %s", async (method, path) => {
+  expect((await call(method, path)).status).toBe(404);
+  expect(proxyRMS).not.toHaveBeenCalled();
+});
+it("gives a long upload to a photo of a report and keeps the photos with the browser", async () => {
+  const photo = "photo_reports/photos/11111111-1111-1111-1111-111111111111/content";
+  vi.mocked(requireSession).mockResolvedValueOnce(new NextResponse(null, { status: 401 })).mockResolvedValueOnce(new NextResponse(null, { status: 401 }));
+  expect([(await call("GET", photo)).status, (await call("POST", "photo_reports/7/photos")).status]).toEqual([401, 401]);
+  expect(proxyRMS).not.toHaveBeenCalled();
+  await call("POST", "photo_reports/7/photos");
+  expect(proxyRMS).toHaveBeenLastCalledWith(expect.any(Request), "/photo_reports/7/photos", false, 60_000);
+  const response = await call("GET", `${photo}?small=1`);
+  expect(proxyRMS).toHaveBeenLastCalledWith(expect.any(Request), `/${photo}?small=1`);
+  expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+  expect(response.headers.get("Cache-Control")).toContain("private");
+});
+it.each<[Method, string, string?]>([
   ["GET", "temperatures?day=2026-12-14", "temperatures/?day=2026-12-14"], ["GET", "temperatures/store?store_id=s"], ["POST", "temperatures/store"],
   ["GET", "temperatures/units/7"], ["GET", "temperatures/stores/11111111-1111-1111-1111-111111111111?day=2026-12-14"],
 ])("passes %s %s of the temperature journals to RMS", async (method, path, target = path) => {
@@ -213,14 +243,14 @@ it.each<[Method, string, string?]>([
 it.each<[Method, string, string?]>([
   ["GET", "equipment_requests", "equipment_requests/"], ["GET", "equipment_requests/7"], ["PUT", "equipment_requests/7/assign"], ["POST", "equipment_requests/contractors"], ["PUT", "equipment_requests/contractors/2"],
   ["GET", "equipment_requests/store?store_id=s"], ["GET", "equipment_requests/service"], ["GET", "equipment_requests/service/7"], ["PUT", "equipment_requests/service/7"], ["GET", "equipment_requests/service/units/42"],
-  ["GET", "admin/executors?from=2026-12-01&to=2026-12-14", "admin/executors/?from=2026-12-01&to=2026-12-14"], ["PUT", "admin/executors/technicians/5"], ["POST", "admin/executors/technicians"], ["POST", "admin/executors/pickers"], ["PUT", "admin/executors/pickers/5"],
+  ["GET", "admin/executors?from=2026-12-01&to=2026-12-14", "admin/executors/?from=2026-12-01&to=2026-12-14"], ["GET", "admin/executors/people"], ["POST", "admin/executors/people"], ["PUT", "admin/executors/people/5"], ["DELETE", "admin/executors/people/5"], ["POST", "admin/executors/people/5/badge"], ["POST", "admin/executors/printed"],
 ])("passes %s %s of the equipment requests to RMS", async (method, path, target = path) => {
   vi.mocked(requireSession).mockResolvedValueOnce(new NextResponse(null, { status: 401 }));
   expect((await call(method, path)).status).toBe(401);
   expect((await call(method, path)).status).toBe(200);
   expect(proxyRMS).toHaveBeenCalledWith(expect.any(Request), `/${target}`);
 });
-it.each<[Method, string]>([["POST", "equipment_requests"], ["PUT", "equipment_requests/7"], ["GET", "equipment_requests/contractors"], ["DELETE", "equipment_requests/contractors/2"], ["PUT", "equipment_requests/service/units/42"], ["GET", "admin/executors/technicians/5"], ["GET", "admin/executors/x"]])("rejects %s %s of the equipment requests", async (method, path) => {
+it.each<[Method, string]>([["POST", "equipment_requests"], ["PUT", "equipment_requests/7"], ["GET", "equipment_requests/contractors"], ["DELETE", "equipment_requests/contractors/2"], ["PUT", "equipment_requests/service/units/42"], ["GET", "admin/executors/people/5"], ["POST", "admin/executors/technicians"], ["GET", "admin/executors/printed"], ["GET", "admin/executors/x"]])("rejects %s %s of the equipment requests", async (method, path) => {
   expect((await call(method, path)).status).toBe(404);
   expect(proxyRMS).not.toHaveBeenCalled();
 });

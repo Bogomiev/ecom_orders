@@ -10,8 +10,10 @@ import { LoadingDots } from "@/shared/ui/loading-dots";
 import { Dialog } from "@/shared/ui/dialog";
 import { TaskIcon, taskTileClass } from "./ui/task-icon";
 import { TEMPERATURE_TASK_SHOWN } from "@/entities/temperature/model";
+import { PHOTO_REPORT_TASK_SHOWN } from "@/entities/photo-report/model";
 import { useTestingStore } from "@/entities/store/model/use-testing-store";
 import { TemperatureTasks } from "@/widgets/temperatures";
+import { PhotoReportTasks } from "@/widgets/photo-report";
 import { earlierStart, storeToday } from "./model/task-day";
 
 type CurrentTask = { id: number; name: string; short_name: string; icon: string | null; color: string; color_dark: string; status: "new"|"in_progress"; service: string; start?: string; custom_fields: Record<string, unknown>; price_tags_pending?: number };
@@ -32,7 +34,9 @@ function StoreTasks({storeID}:{storeID?:string}) {
  const [opened,setOpened]=useState<number|null>(null);
  const [creating,setCreating]=useState(false);
  const [temperatures,setTemperatures]=useState(0);
- const measures=useTestingStore(storeID)||TEMPERATURE_TASK_SHOWN;
+ const [photoReports,setPhotoReports]=useState(0);
+ const testing=useTestingStore(storeID);
+ const measures=testing||TEMPERATURE_TASK_SHOWN,photos=testing||PHOTO_REPORT_TASK_SHOWN;
  const version=useRef(0);
  const mounted=useRef(true);
  const actionLock=useRef(false);
@@ -60,9 +64,11 @@ function StoreTasks({storeID}:{storeID?:string}) {
  const add=<button type="button" className="app-border app-surface-muted app-muted grid h-8 w-8 shrink-0 place-items-center rounded-lg border text-lg font-black leading-none transition hover:border-blue-400 hover:text-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50" title="Создать задание" aria-label="Создать задание" disabled={!storeID} onClick={()=>setCreating(true)}>+</button>;
  return <WidgetPanel title="Задания" icon="check" accent="purple" headerAction={add}>
  {!storeID&&<p>Выберите магазин</p>}{error&&<p role="alert">{error}</p>}
- {storeID&&!visible.length&&!temperatures&&<p>Нет текущих заданий</p>}
+ {storeID&&!visible.length&&!temperatures&&!photoReports&&<p>Нет текущих заданий</p>}
  <div className="flex flex-col gap-2">
  {measures&&storeID&&<TemperatureTasks storeID={storeID} onCount={setTemperatures} />}
+ {/* The task «Фотоотчёт» is shown by its report: it stays till the photos are accepted. */}
+ {photos&&storeID&&<PhotoReportTasks storeID={storeID} onCount={setPhotoReports} />}
  {visible.map(task=>task.service!==TaskService.WithoutService ? <ServiceTile key={task.id} task={task} onOpen={()=>setOpened(task.id)} /> : <article key={task.id} className="app-border app-surface-muted app-text flex flex-col gap-2 rounded-xl border px-3 py-3 text-sm" aria-busy={busy===task.id}>
  <div className="flex items-center gap-3"><TaskIcon service={task.service} /><h3 className="min-w-0 flex-1 font-extrabold">{task.name}</h3></div>
  <div className="flex gap-2 pl-12">
@@ -82,13 +88,13 @@ type AvailableType={id:number;name:string;short_name:string;service:string;icon:
 // Why RMS marks a type unavailable today: the task would be empty.
 const emptyTaskMessages:Record<string,string>={[TaskService.Stoppers]:"На сегодня нет стопперов, которые нужно проверить или снять",[TaskService.PricePrint]:"На сегодня нет ценников для печати",[TaskService.ShelfLife]:"На сегодня нет товаров для контроля сроков годности"};
 const emptyTaskMessage=(service:string)=>emptyTaskMessages[service]??"На сегодня это задание создать нельзя";
-const manualTypes=(types:AvailableType[])=>types.filter(v=>v.service!==TaskService.CashCollection);
+const manualTypes=(types:AvailableType[])=>types.filter(v=>v.service!==TaskService.CashCollection&&v.service!==TaskService.PhotoReport);
 function typeBlock(type:AvailableType,activeServices:string[]){
  if(taskServiceInfo(type.service).oneActive&&activeServices.includes(type.service))return "Уже есть активное задание на сегодня";
  return type.available===false?emptyTaskMessage(type.service):"";
 }
-// Store users create a task of any active type for the selected store; it starts now. Cash collection comes
-// only by schedule: its types are not offered here.
+// Store users create a task of any active type for the selected store; it starts now. Cash collection and
+// the photo reports come only by schedule: their types are not offered here.
 function CreateTaskDialog({storeID,activeServices,onCreated,onClose}:{storeID:string;activeServices:string[];onCreated:(task:{id:number;service:string})=>void;onClose:()=>void}) {
  const [types,setTypes]=useState<AvailableType[]|null>(null);
  const [error,setError]=useState("");
